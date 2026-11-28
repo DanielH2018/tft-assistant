@@ -165,8 +165,9 @@ h1 .augment-icon { width: 36px; height: 36px; }
 .saved-card { cursor: pointer; }
 .saved-card:hover .board { border-color: var(--mauve); }
 .saved-card .note { margin: 3px 0 0; }
-.early-boards { display: grid; grid-template-columns: repeat(5, max-content); justify-content: start; gap: 6px 22px; align-items: center; }
-.early-cell { display: flex; gap: 10px; cursor: pointer; padding: 3px 5px; border: 1px solid transparent; border-radius: 6px; }
+.early-boards { display: flex; flex-wrap: wrap; gap: 12px 30px; }
+.early-stage { display: grid; grid-template-columns: max-content repeat(2, minmax(min-content, max-content)); justify-content: start; gap: 6px 18px; align-items: center; }
+.early-cell { display: flex; flex-wrap: wrap; gap: 3px 10px; cursor: pointer; padding: 3px 5px; border: 1px solid transparent; border-radius: 6px; }
 .early-cell:hover { border-color: var(--mauve); }
 .early-row { display: flex; gap: 3px; }
 .early-holder .unit { outline: 2px solid var(--yellow); outline-offset: -1px; border-radius: 5px; }
@@ -320,7 +321,7 @@ main { padding: 16px 22px 16px 10px; overflow-x: hidden; overflow-y: auto; scrol
 .flow > section.half { flex-basis: 480px; }
 /* A section of short rows, which leaves the rest of its row to the section after it. */
 .flow > section.narrow { flex: 0 1 auto; }
-.flow > section.rest { flex-basis: 340px; }
+.flow > section.rest { flex-basis: max-content; }
 /* A folded section keeps a row to itself, so folding one does not move its neighbours onto its row. */
 .flow > section.folded { flex: 0 0 100%; }
 section > h2 .last { white-space: nowrap; }
@@ -337,7 +338,8 @@ section > h2 .last { white-space: nowrap; }
 }
 main h1 { font-size: 22px; margin: 0; display: flex; align-items: center; gap: 10px; }
 main header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 20px; margin-bottom: 10px; }
-.stats { color: var(--subtext); margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stats { color: var(--subtext); margin: 0; font-variant-numeric: tabular-nums; }
+.stats > * { white-space: nowrap; }
 .stats b { color: var(--text); font-weight: 600; }
 /* A heading takes 90 pixels, or the width of its longest word where a font makes that wider, so a
    heading never runs into its section. */
@@ -371,7 +373,7 @@ section.folded { grid-template-columns: 1fr; }
 .unit.m .stars { font-size: 10px; top: -6px; }
 
 .package { display: flex; align-items: center; gap: 6px; padding: 4px 8px; background: var(--mantle); border: 1px solid var(--surface0); border-radius: 6px; }
-.title { display: flex; align-items: center; gap: 12px; }
+.title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .title button { flex: none; white-space: nowrap; }
 #maximize {
   width: 26px; height: 26px; padding: 4px; background: none; color: var(--subtext); border: 1px solid var(--surface1);
@@ -407,11 +409,12 @@ body.maximized #maximize .grow, body:not(.maximized) #maximize .shrink { display
 .needs { font-size: 11px; color: var(--muted); display: inline-flex; align-items: center; gap: 3px; margin-left: 4px; }
 .needs .item-icon { width: 23px; height: 23px; }
 .take { margin-bottom: 8px; align-items: center; }
-.specials { display: grid; grid-template-columns: repeat(5, max-content); gap: 5px 18px; align-items: center; justify-content: start; }
+.specials { display: grid; grid-template-columns: repeat(5, minmax(min-content, max-content)); gap: 5px 18px; align-items: center; justify-content: start; }
 .special-label { font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
 .special-item .figures { margin-left: 8px; font-size: 12px; color: var(--subtext); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .special-item .figures b { color: var(--text); }
-.specials .part { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; min-height: 26px; }
+.specials .part { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 26px; }
+.specials .part .note, .specials .figures { white-space: nowrap; }
 .specials .part .unit-name { display: none; }
 .spare { margin-top: 8px; }
 .spare .row { align-items: center; gap: 4px 12px; margin-top: 4px; }
