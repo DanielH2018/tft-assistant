@@ -777,12 +777,14 @@ around by Riot's own ids, which are the ids the set's data uses.
 
 On the page a comp shows its guide's augments until the reader chooses their own. The first
 change copies the guide's list into the reader's edit with that change made, so the reader's
-list starts from the guide's. A line under the augments names the guide, links to it, and
-gives the order of the kinds. "Use the guide's" drops the reader's list. The comp list's
+list starts from the guide's. "Use the guide's", beside the augments, drops the reader's list. The comp list's
 filter and the Augments tab read whichever list shows.
 
-A comp's page has a Guide section with the guide's advice: a line of tips on the comp, then
-a line for Stage 2, 3 and 4, in the guide's words, with a link to the guide.
+The guide's advice is the first of the comp's notes: its tips, a line for each of Stage 2, 3
+and 4, and a line with the order it takes the kinds of augment in, "Take Items, then Econ,
+then Combat augments." They are derived lines like the ones from the comp's boards, so the
+reader rewords or removes one and the rest keep following the guide. The advice was a section
+of its own for one release, 0.2.40, until the owner asked for it among the notes.
 
 The build writes no edit: the guide's augments are part of the snapshot, and the reader's
 list stays the reader's. The crawler therefore calls one more host, `tftacademy.com`, whose
