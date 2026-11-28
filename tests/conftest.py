@@ -36,7 +36,7 @@ def planted_static():
             "Stone": Item("Stone", "Stone", ("Vest", "Vest"), None, None, False, is_defensive=True),
             "Cape": Item("Cape", "Cape", ("Vest", "Belt"), None, None, False, is_defensive=True),
         },
-        augments={"Hunt": Augment("Hunt", "The Hunt", "Gain 4 gold.", None, 1, ("T", "T_Unplayed"))},
+        augments={"Hunt": Augment("Hunt", "The Hunt", "Gain 4 gold.", None, 1, ("T", "T_Unplayed"), (2, 3))},
     )
 
 

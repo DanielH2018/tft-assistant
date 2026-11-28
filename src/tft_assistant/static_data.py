@@ -181,28 +181,39 @@ class Augment:
     """1 for silver, 2 for gold, 3 for prismatic; None where the data does not say."""
     traits: tuple[str, ...] = ()
     """The traits the data ties the augment to."""
+    stages: tuple[int, ...] = ()
+    """Which of a game's three augment picks offer it: 1 is the pick at stage 2-1, 2 at 3-2, 3 at 4-2."""
 
 
+_TIER_TAGS = {"{d11fd6d5}": 1, "{ce1fd21c}": 2, "{cf1fd3af}": 3}
+"""The tag that gives an augment's tier. The data hides a tag's name behind a hash; these three
+are on one augment each, and agree with the tier in the name of the picture's file."""
+_STAGE_TAGS = {"{d02ae323}": 1, "{d12ae4b6}": 2, "{d22ae649}": 3}
+"""The tags read as the picks that offer an augment. Their names are hidden too. Their hashes
+are those of three names that end in consecutive characters, and an augment has any number of
+them whatever its tier, which is how an offer at the first, second or third pick would look."""
 _TIER_MARKS = {"i": 1, "ii": 2, "iii": 3, "t1": 1, "t2": 2, "t3": 3}
 _TIER_MARK = re.compile(r"[-_](iii|ii|i|t[123])$")
 _NO_PICTURE = re.compile(r"^missing-t[123]$")
 
 
 def _augment(record: dict[str, Any], trait_by_name: Mapping[str, str]) -> Augment:
-    """An augment of the set. The data states no tier: the name of the icon's file ends with it.
+    """An augment of the set. Its tier is a tag, or else the end of the name of its icon's file.
 
-    An augment with no picture of its own has the file of its tier's placeholder, which still
-    gives the tier, and gets no icon.
+    An augment with no picture of its own has the file of its tier's placeholder, and gets no icon.
     """
     file = (record.get("icon") or "").lower().rsplit("/", 1)[-1].removesuffix(".tex")
     mark = _TIER_MARK.search(file)
+    tags = record.get("tags") or ()
+    tagged = [_TIER_TAGS[tag] for tag in tags if tag in _TIER_TAGS]
     return Augment(
         record["apiName"],
         record.get("name") or record["apiName"],
         render(record.get("desc"), record.get("effects") or {}),
         None if _NO_PICTURE.match(file) else _icon_url(record.get("icon")),
-        _TIER_MARKS[mark.group(1)] if mark else None,
+        tagged[0] if tagged else _TIER_MARKS[mark.group(1)] if mark else None,
         tuple(trait_by_name[name] for name in record.get("associatedTraits") or () if name in trait_by_name),
+        tuple(sorted(_STAGE_TAGS[tag] for tag in tags if tag in _STAGE_TAGS)),
     )
 
 
@@ -217,7 +228,9 @@ def _one_per_name(augments: Iterable[Augment]) -> dict[str, Augment]:
     for augment in sorted(augments, key=lambda augment: (not augment.description, augment.icon is None, augment.api_name)):
         first = kept.get((augment.name, augment.tier))
         kept[(augment.name, augment.tier)] = (
-            augment if first is None else replace(first, icon=first.icon or augment.icon, traits=first.traits or augment.traits)
+            augment
+            if first is None
+            else replace(first, icon=first.icon or augment.icon, traits=first.traits or augment.traits, stages=first.stages or augment.stages)
         )
     return {augment.api_name: augment for augment in kept.values()}
 

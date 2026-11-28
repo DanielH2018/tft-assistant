@@ -54,6 +54,7 @@ function itemIcon(id, { note = "" } = {}) {
 
 // The units that hold an item on the largest share of their itemised boards, the largest first.
 const TIP_HOLDERS = 6;
+const STAT_HOLDERS = 4;
 function itemHolders(item) {
   const shares = new Map();
   for (const group of snap().item_groups || []) {
@@ -73,7 +74,7 @@ function searchedNames(comp) {
     ...comp.key_units.flatMap((key) => key.build.map((note) => note.item)),
     ...comp.specials.map((special) => special.item),
   ].map((id) => (snap().items[id] || { name: id }).name);
-  const names = [nameOf(comp), comp.name, comp.style, `level ${comp.roll_level}`, ...units, ...built, ...comp.traits.map((t) => traitName(t.trait)), ...categoriesOf(comp).map(categoryName)];
+  const names = [nameOf(comp), comp.name, comp.style, `level ${comp.roll_level}`, ...units, ...built, ...comp.traits.map((t) => traitName(t.trait)), ...categoriesOf(comp).map(categoryName), ...augmentsOf(comp).map((id) => augmentOf(id).name)];
   return names.map((name) => name.toLowerCase());
 }
 
@@ -197,19 +198,43 @@ function categoriesHtml(comp) {
 // the set's augments from the static data, and the reader says which ones a comp wants: a comp's
 // edit holds their ids in its `augments` field, in the order they were added.
 const TIER_NAMES = { 1: "Silver", 2: "Gold", 3: "Prismatic" };
-Object.assign(state, { augmentFilters: [], augmentFilter: "", augmentTier: null, augment: null });
+// A game offers augments at three picks. The data marks which of them offer an augment.
+const STAGE_NAMES = { 1: "2-1", 2: "3-2", 3: "4-2" };
+Object.assign(state, { augmentFilters: [], augmentFilter: "", augmentTier: null, augmentStage: null, augment: null, picker: null });
 const augmentOf = (id) => (snap().augments || {})[id];
 const compOf = (id) => snap().comps.find((comp) => comp.id === id);
 const augmentsOf = (comp) => ((edits && edits[comp.id] && edits[comp.id].augments) || "").split(",").filter(augmentOf);
+let augmentSaves = Promise.resolve();
+// The page's own copy changes at once, and the request follows, each after the one before it: a second click made before the
+// server answers the first then builds on the first, and does not undo it. A request the server
+// refuses is followed by a fresh read of what it holds.
 function setAugment(comp, id, member) {
   const kept = augmentsOf(comp).filter((other) => other !== id);
-  return putEdit(comp.id, "augments", (member ? [...kept, id] : kept).join(",")).then(renderList);
+  const augments = (member ? [...kept, id] : kept).join(",");
+  edits[comp.id] = { ...edits[comp.id], augments };
+  renderList();
+  if (state.picker) drawPicker();
+  augmentSaves = augmentSaves.then(() => putEdit(comp.id, "augments", augments)).catch(loadEdits);
+  return augmentSaves;
 }
-// The augment a typed name means, among those the comp does not have yet.
-function augmentNamed(text, comp) {
-  const wanted = text.trim().toLowerCase();
-  const mine = augmentsOf(comp);
-  return Object.keys(snap().augments || {}).find((id) => !mine.includes(id) && augmentOf(id).name.toLowerCase() === wanted);
+// Whether an augment is of the tier and the pick asked for and holds every phrase in its name,
+// its text, its tier or a trait it is tied to. An augment the data marks no pick for passes only
+// when no pick is asked for.
+function augmentMatches(id, { tier, stage, phrases }) {
+  const augment = augmentOf(id);
+  if (tier !== null && augment.tier !== tier) return false;
+  if (stage !== null && !augment.stages.includes(stage)) return false;
+  const words = [augment.name, augment.desc, TIER_NAMES[augment.tier] || "", ...augment.traits.map(traitName)].join(" ").toLowerCase();
+  return phrases.every((phrase) => words.includes(phrase));
+}
+// The tier buttons and the pick buttons, for the tab's list and for the picker.
+function augmentButtons(tier, stage) {
+  const row = (attribute, names, on, all) =>
+    [[null, all], ...Object.entries(names).map(([value, name]) => [Number(value), name])]
+      .map(([value, name]) => `<button ${attribute}="${value === null ? "" : value}" class="${value === on ? "on" : ""}">${name}</button>`)
+      .join("");
+  return `<div class="stat-kinds">${row("data-augment-tier", TIER_NAMES, tier, "All tiers")}</div>
+    <div class="stat-kinds" ${tipOf("The pick that offers an augment: the first at stage 2-1, the second at 3-2, the third at 4-2.", "Read from marks in the game's data whose names are hidden, so treat it as likely, not certain.")}>${row("data-augment-stage", STAGE_NAMES, stage, "Any stage")}</div>`;
 }
 const tintedHtml = (text) => esc(text).replace(STAT_WORDS, (word) => `<b class="stat-${STAT_TINTS.find(([name]) => name === word)[1]}">${word}</b>`);
 
@@ -229,22 +254,42 @@ function augmentsHtml(comp) {
       edits ? `<button data-unaugment="${esc(id)}" data-comp="${comp.id}" data-tip="Take this augment off the comp">×</button>` : ""
     }</span>`,
   );
-  const known = Object.keys(snap().augments || {}).filter((id) => !mine.includes(id));
-  const add = edits
-    ? `<input class="add-augment" data-comp="${comp.id}" list="known-augments" maxlength="60" placeholder="add an augment" ${tipOf("Type an augment's name and press Enter to put it on this comp.")}>
-       <datalist id="known-augments">${[...new Set(known.map((id) => augmentOf(id).name))].map((name) => `<option value="${esc(name)}">`).join("")}</datalist>`
-    : "";
+  const add = edits ? `<button class="pick-augments" data-pick-augments="${comp.id}" ${tipOf("Open the augments, with their pictures, to put some on this comp or take some off.")}>${mine.length ? "Edit" : "Add augments"}</button>` : "";
   return `<div class="augment-row">${chips.join("")}${add}</div>`;
 }
-const AUGMENTS_INFO = "The augments you recommend for this comp. No match records augments, so the page derives none.\nType a name and press Enter to add one, and use an augment's × to take it off. The Augments tab lists them all.";
+const AUGMENTS_INFO = "The augments you recommend for this comp. No match records augments, so the page derives none.\nThe button opens every augment with its picture: click one to put it on the comp, and again to take it off. An augment's × takes it off too.";
+
+// The picker: every augment as a picture with its name, over the page. A click puts an augment on
+// the comp or takes it off, and the comp's page behind follows. The search box, the tier buttons
+// and the pick buttons narrow the pictures.
+function openPicker(compId) {
+  state.picker = { comp: compId, search: "", tier: null, stage: null };
+  const box = document.body.appendChild(Object.assign(document.createElement("div"), { id: "picker" }));
+  box.innerHTML = `<div class="picker-box"><div class="picker-top"><input id="picker-search" type="search" placeholder="Search for an augment…" autocomplete="off"><button id="picker-close">Close</button></div>
+    <div id="picker-buttons"></div><div id="picker-chosen"></div><div id="picker-grid"></div></div>`;
+  drawPicker();
+  box.querySelector("#picker-search").focus();
+}
+function closePicker() {
+  state.picker = null;
+  document.getElementById("picker")?.remove();
+  showTip(null);
+}
+function drawPicker() {
+  const { comp: compId, search, tier, stage } = state.picker;
+  const comp = compOf(compId);
+  if (!comp) return closePicker();
+  const mine = augmentsOf(comp);
+  const phrases = search.toLowerCase().split(/\s+/).filter(Boolean);
+  const tile = (id) => `<button class="picker-tile ${mine.includes(id) ? "on" : ""}" data-picker-toggle="${esc(id)}">${augmentIcon(id)}<span>${esc(augmentOf(id).name)}</span></button>`;
+  const shown = Object.keys(snap().augments || {}).filter((id) => augmentMatches(id, { tier, stage, phrases }));
+  document.getElementById("picker-buttons").innerHTML = augmentButtons(tier, stage);
+  document.getElementById("picker-chosen").innerHTML = `<p class="note">${esc(nameOf(comp))}: ${mine.length} augment${mine.length === 1 ? "" : "s"}</p><div class="picker-tiles">${mine.map(tile).join("") || `<span class="note">Click an augment below to put it on this comp.</span>`}</div>`;
+  document.getElementById("picker-grid").innerHTML = `<div class="picker-tiles">${shown.map(tile).join("") || `<span class="note">No augment passes the search and the buttons.</span>`}</div>`;
+}
 
 const augmentPhrases = () => [...state.augmentFilters, state.augmentFilter].map((phrase) => phrase.trim().toLowerCase()).filter(Boolean);
-function augmentPasses(id) {
-  const augment = augmentOf(id);
-  if (state.augmentTier !== null && augment.tier !== state.augmentTier) return false;
-  const words = [augment.name, augment.desc, TIER_NAMES[augment.tier] || "", ...augment.traits.map(traitName)].join(" ").toLowerCase();
-  return augmentPhrases().every((phrase) => words.includes(phrase));
-}
+const augmentPasses = (id) => augmentMatches(id, { tier: state.augmentTier, stage: state.augmentStage, phrases: augmentPhrases() });
 
 // The list of augments beside one augment's page: what it does, the comps it is on, and the
 // comps of the traits the data ties it to.
@@ -255,9 +300,6 @@ function renderAugments() {
   for (const comp of snap().comps) for (const id of augmentsOf(comp)) users.set(id, [...(users.get(id) || []), comp]);
   const listed = all.filter(augmentPasses);
   if (!listed.includes(state.augment)) state.augment = listed[0] || null;
-  const tiers = [[null, "All"], ...Object.entries(TIER_NAMES).map(([tier, name]) => [Number(tier), name])]
-    .map(([tier, name]) => `<button data-augment-tier="${tier === null ? "" : tier}" class="${tier === state.augmentTier ? "on" : ""}">${name}</button>`)
-    .join("");
   const rows = listed
     .map((id) => {
       const count = (users.get(id) || []).length;
@@ -265,7 +307,7 @@ function renderAugments() {
         <span class="note">${count ? `${count} comp${count === 1 ? "" : "s"}` : ""}</span></li>`;
     })
     .join("");
-  el("augments").innerHTML = `<div class="stat-kinds">${tiers}</div><ol>${rows || `<li class="note">No augment passes the filters.</li>`}</ol>`;
+  el("augments").innerHTML = `${augmentButtons(state.augmentTier, state.augmentStage)}<ol>${rows || `<li class="note">No augment passes the filters.</li>`}</ol>`;
   const id = state.augment;
   if (!id) {
     el("detail").innerHTML = `<p class="empty">${MAXIMIZE} ${all.length ? "No augment passes the filters." : "This snapshot lists no augments."}</p>`;
@@ -294,7 +336,7 @@ function renderAugments() {
       }</span>`,
     )
     .join("");
-  const facts = [TIER_NAMES[augment.tier] || "tier not stated", ...augment.traits.map(traitName)].join(" · ");
+  const facts = [TIER_NAMES[augment.tier] || "tier not stated", augment.stages.length ? `offered at ${augment.stages.map((stage) => STAGE_NAMES[stage]).join(", ")}` : "", ...augment.traits.map(traitName)].filter(Boolean).join(" · ");
   el("detail").innerHTML = `<div id="sheet">
     <header><div class="title">${MAXIMIZE}<h1>${augmentIcon(id)}${esc(augment.name)}</h1></div><p class="stats">${esc(facts)}</p></header>
     ${section("What it does", `<div class="augment-text">${tintedHtml(augment.desc || "The data has no text for this augment.")}</div>`)}
@@ -467,6 +509,8 @@ function exploreStats(boards, holder, starred) {
 const EXPLORE_COLUMNS = [
   ["play", "Play", (a, b) => b[1][0] - a[1][0]],
   ["avg", "Avg", (a, b) => a[1][1] / a[1][0] - b[1][1] / b[1][0]],
+  // The delta is the average less one number for the whole table, so it sorts as the average does.
+  ["delta", "Delta", (a, b) => a[1][1] / a[1][0] - b[1][1] / b[1][0]],
   ["top4", "Top 4", (a, b) => b[1][2] / b[1][0] - a[1][2] / a[1][0]],
   ["win", "Win", (a, b) => b[1][3] / b[1][0] - a[1][3] / a[1][0]],
 ];
@@ -490,9 +534,8 @@ function exploreTable(title, counts, total, show, ask) {
     });
   const head = EXPLORE_COLUMNS.map(([key, label]) => {
     const arrow = key === state.exploreSort ? `<span class="arrow">${state.exploreAscending ? "▲" : "▼"}</span>` : "";
-    // The delta is the average less the boards' own, so it sorts as the average does.
-    const delta = key === "avg" ? `<th ${tipOf("The average placement less that of all these boards.")}><button data-explore-sort="avg">Delta</button></th>` : "";
-    return `<th class="${key === state.exploreSort ? "sorted" : ""}"><button data-explore-sort="${key}">${label}${arrow}</button></th>${delta}`;
+    const tip = key === "delta" ? tipOf("The average placement less that of all these boards.") : "";
+    return `<th class="${key === state.exploreSort ? "sorted" : ""}" ${tip}><button data-explore-sort="${key}">${label}${arrow}</button></th>`;
   }).join("");
   return `<table class="explore-table"><caption>${title}</caption><thead><tr><th></th>${head}</tr></thead>
     <tbody>${rows.join("") || `<tr><td colspan="6" class="note">Nothing is on ${Math.ceil(floor)} of these boards.</td></tr>`}</tbody></table>`;
@@ -569,7 +612,7 @@ function renderFilters() {
   el("chips").innerHTML = state[kept]
     .map((filter, index) => `<span class="filter-chip ${state.view === "explorer" && !exploreCondition(filter) ? "unmatched" : ""}">${esc(filter)}<button data-remove="${index}" data-tip="Remove this filter">×</button></span>`)
     .join("");
-  const asks = { items: "unit, cost or trait", explorer: "unit, item, trait, level 8, 3 star unit, or unit: item", augments: "name, text, trait or tier" }[state.view] || "unit, trait, item or level";
+  const asks = { items: "unit, cost or trait", explorer: "unit, item, trait, level 8, 3 star unit, or unit: item", augments: "name, text, trait or tier" }[state.view] || "unit, trait, item, augment or level";
   el("filter").placeholder = state[kept].length ? "add a filter" : asks;
   renderList();
 }
@@ -706,8 +749,8 @@ function bothItemsHtml([first, second], phrases) {
     });
   const head = EXPLORE_COLUMNS.map(([key, label]) => {
     const arrow = key === state.pairSort ? `<span class="arrow">${state.pairAscending ? "▲" : "▼"}</span>` : "";
-    const delta = key === "avg" ? `<th ${tipOf("The average placement less that of all the boards with both items.")}><button data-pair-sort="avg">Delta</button></th>` : "";
-    return `<th class="${key === state.pairSort ? "sorted" : ""}"><button data-pair-sort="${key}">${label}${arrow}</button></th>${delta}`;
+    const tip = key === "delta" ? tipOf("The average placement less that of all the boards with both items.") : "";
+    return `<th class="${key === state.pairSort ? "sorted" : ""}" ${tip}><button data-pair-sort="${key}">${label}${arrow}</button></th>`;
   }).join("");
   const summary = `<p class="note">${holding.toLocaleString()} boards hold both · ${overall.toFixed(2)} avg</p>`;
   const none = `<tr><td colspan="7" class="note">No pair of holders is on ${Math.ceil(floor)} of them${phrases.length ? " and passes the filters" : ""}.</td></tr>`;
@@ -838,17 +881,19 @@ function itemStatsHtml() {
     .map(
       (stat) => `<tr data-slam="${esc(stat.item)}" class="${state.items.includes(stat.item) ? "picked" : ""}" ${tipOf(`On ${stat.boards.toLocaleString()} boards. Click to list the units that hold it.`)}>
         <td><span class="stat-item">${itemIcon(stat.item)} ${itemName(stat.item)}</span></td>
+        <td><span class="stat-holders">${stat.kind === "other" ? "" : itemHolders(stat.item).slice(0, STAT_HOLDERS).map((id) => unitTile(id, "s")).join("")}</span></td>
         <td class="num">${stat.avg_placement.toFixed(2)}</td><td class="num">${pct(stat.top4)}</td>
         <td class="num">${pct(stat.win_rate)}</td><td class="num">${(stat.share * 100).toFixed(1)}%</td>
       </tr>`,
     );
   const head = STAT_COLUMNS.map(([label, key]) => {
     const arrow = key === state.statSort ? `<span class="arrow">${state.statAscending ? "▲" : "▼"}</span>` : "";
-    return `<th class="${key === "name" ? "" : "num"} ${key === state.statSort ? "sorted" : ""}"><button data-stat-sort="${key}">${label}${arrow}</button></th>`;
+    const holders = key === "name" ? `<th ${tipOf("The units that hold the item on the largest share of their itemised boards.")}>Holders</th>` : "";
+    return `<th class="${key === "name" ? "" : "num"} ${key === state.statSort ? "sorted" : ""}"><button data-stat-sort="${key}">${label}${arrow}</button></th>${holders}`;
   }).join("");
   return `<h3 class="stats-title">Item stats <span class="info" tabindex="0" ${tipOf("How the boards that hold an item place. A board holds an artifact or a radiant item because it was ahead or was offered one, so their figures say less about the item.")}>i</span></h3>
     <div class="stat-kinds">${kinds}</div>${emblems}
-    <table class="stats"><thead><tr>${head}</tr></thead><tbody>${rows.join("") || `<tr><td colspan="5" class="note">No item of this kind is on 50 boards.</td></tr>`}</tbody></table>`;
+    <table class="stats"><thead><tr>${head}</tr></thead><tbody>${rows.join("") || `<tr><td colspan="6" class="note">No item of this kind is on 50 boards.</td></tr>`}</tbody></table>`;
 }
 
 function renderItems() {
@@ -1002,7 +1047,7 @@ function boardHtml(comp) {
       const id = at[`${row},${column}`];
       const unit = id && unitOf(id);
       const image = unit && unit.icon ? `<img src="${esc(unit.icon)}" alt="" draggable="false">` : "";
-      return `<span class="hex" data-hex="${row},${column}" ${id && edits ? `draggable="true"` : ""} ${id ? unitTip(id) : ""}>${image}</span>`;
+      return `<span class="hex" data-hex="${row},${column}" ${id && edits ? `draggable="true"` : ""} ${id ? `data-unit="${esc(id)}" ${unitTip(id)}` : ""}>${image}</span>`;
     });
     return `<div class="line">${hexes.join("")}</div>`;
   });
@@ -1766,7 +1811,7 @@ function drawUnit(marked, unit) {
 function drawAugment(marked, augment) {
   const head = made("div", "tip-head");
   const words = made("div", "");
-  words.append(made("b", "tip-title", augment.name), made("span", "tip-stats", [TIER_NAMES[augment.tier], ...augment.traits.map(traitName)].filter(Boolean).join(" · ")));
+  words.append(made("b", "tip-title", augment.name), made("span", "tip-stats", [TIER_NAMES[augment.tier], augment.stages.length ? `at ${augment.stages.map((stage) => STAGE_NAMES[stage]).join(", ")}` : "", ...augment.traits.map(traitName)].filter(Boolean).join(" · ")));
   const face = made("span", `augment-icon tier${augment.tier || 0}`);
   face.append(augment.icon ? Object.assign(made("img", ""), { src: augment.icon, alt: "" }) : made("span", "blank", augment.name.slice(0, 1)));
   head.append(face, words);
@@ -2327,7 +2372,7 @@ function plannerHtml(board) {
       const id = board[`${row},${column}`];
       const unit = id && unitOf(id);
       const image = unit && unit.icon ? `<img src="${esc(unit.icon)}" alt="" draggable="false">` : "";
-      return `<span class="hex" data-hex="${row},${column}" ${id ? `draggable="true" ${unitTip(id, "Drag to move it. Click to take it off the board.")}` : ""}>${image}</span>`;
+      return `<span class="hex" data-hex="${row},${column}" ${id ? `draggable="true" data-unit="${esc(id)}" ${unitTip(id, "Drag to move it. Click to take it off the board.")}` : ""}>${image}</span>`;
     });
     return `<div class="line">${hexes.join("")}</div>`;
   });
@@ -2711,26 +2756,41 @@ document.addEventListener("click", (event) => {
   const tier = event.target.closest("[data-augment-tier]");
   const pick = event.target.closest("[data-augment-pick]");
   const open = event.target.closest("[data-augment-open]");
-  if (off) setAugment(compOf(off.dataset.comp), off.dataset.unaugment, false);
+  const stage = event.target.closest("[data-augment-stage]");
+  const asked = (button, name) => (button.dataset[name] === "" ? null : Number(button.dataset[name]));
+  const toggle = event.target.closest("[data-picker-toggle]");
+  if (event.target.id === "picker" || event.target.id === "picker-close") closePicker();
+  else if (toggle) {
+    const comp = compOf(state.picker.comp);
+    setAugment(comp, toggle.dataset.pickerToggle, !augmentsOf(comp).includes(toggle.dataset.pickerToggle));
+  } else if (event.target.closest("[data-pick-augments]")) openPicker(event.target.closest("[data-pick-augments]").dataset.pickAugments);
+  else if (off) setAugment(compOf(off.dataset.comp), off.dataset.unaugment, false);
   else if (add) setAugment(compOf(add.dataset.comp), add.dataset.augmentAdd, true);
-  else if (tier) {
-    state.augmentTier = tier.dataset.augmentTier === "" ? null : Number(tier.dataset.augmentTier);
-    renderAugments();
+  else if (tier || stage) {
+    // The buttons are the picker's while it is open, and the tab's list's otherwise.
+    const kept = state.picker || state;
+    const [tierKey, stageKey] = state.picker ? ["tier", "stage"] : ["augmentTier", "augmentStage"];
+    if (tier) kept[tierKey] = asked(tier, "augmentTier");
+    else kept[stageKey] = asked(stage, "augmentStage");
+    if (state.picker) drawPicker();
+    else renderAugments();
   } else if (pick || open) {
     Object.assign(state, { augment: (pick || open).dataset.augmentPick || open.dataset.augmentOpen, augmentFilters: open ? [] : state.augmentFilters, augmentFilter: open ? "" : state.augmentFilter });
-    if (open) state.augmentTier = null;
+    if (open) Object.assign(state, { augmentTier: null, augmentStage: null });
     if (state.view === "augments") renderAugments();
     else setView("augments");
   }
 });
+document.addEventListener("input", (event) => {
+  if (event.target.id !== "picker-search") return;
+  state.picker.search = event.target.value;
+  drawPicker();
+});
 document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && state.picker) closePicker();
   if (event.key !== "Enter") return;
   const box = event.target;
-  if (box.classList.contains("add-augment")) {
-    const comp = compOf(box.dataset.comp);
-    const id = augmentNamed(box.value, comp);
-    if (id) setAugment(comp, id, true);
-  } else if (box.classList.contains("add-augment-comp")) {
+  if (box.classList.contains("add-augment-comp")) {
     const comp = snap().comps.find((candidate) => nameOf(candidate).toLowerCase() === box.value.trim().toLowerCase());
     if (comp) setAugment(comp, box.dataset.augmentFor, true);
   }

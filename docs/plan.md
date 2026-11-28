@@ -244,7 +244,8 @@ under "Recommended holders" on every item's card, an emblem's included. A trait'
 on its picture and name, then what it does, a line for each breakpoint with the one reached
 in full and the others dimmed, and the pictures of the units that have the trait, with the
 ones on this board or in this comp lit. A unit's card opens on its picture, name, cost and
-traits. A stat's name in an item's text or a unit's ability takes the
+traits. The Items tab's stats list draws each item's four commonest holders beside it, except for the
+items under Other. A stat's name in an item's text or a unit's ability takes the
 stat's colour: attack damage orange, ability power purple, health green, mana a darker blue and
 magic resist a lighter one. It names no comp: the operator asked for holders alone on 2026-11-28.
 
@@ -660,9 +661,12 @@ the page derives nothing about them, and Riot's policy forbids showing an augmen
 any case. What the page shows comes from two places:
 
 - **The static data lists the set's augments**, with a name, a text, the numbers for the text
-  and a picture (`static_data.Augment`). It states no tier: the name of the picture's file ends
-  with `-i`, `-ii` or `-iii`, and an augment with no picture has the file of its tier's
-  placeholder, which still gives the tier. The data lists an augment a set brought back twice,
+  and a picture (`static_data.Augment`). An augment's tags are hashes of hidden names. Three of
+  them are on one augment each and agree with the tier in the name of the picture's file for
+  511 of 527 augments: they give the tier. Three more have the hashes of names that end in
+  consecutive characters, and an augment has any number of them whatever its tier: they are
+  read as the picks that offer it, at stages 2-1, 3-2 and 4-2. That reading is inferred from
+  the structure, since the names could not be recovered, and the page says so. The data lists an augment a set brought back twice,
   under the set's id and under the id of the set it came from, and either record may lack the
   text or the picture: the two are merged into one. Set 18 has 410 augments after the merge, 365
   with a picture, and 17 tied to a trait.
@@ -672,8 +676,11 @@ any case. What the page shows comes from two places:
 The *Augments* tab lists the augments, with a filter box that reads a name, a text, a trait or a
 tier, and buttons for the three tiers. An augment's page gives what it does, the comps it is on
 with a box that adds it to another, and the comps of a trait the data ties it to, each with a
-button that adds it. A comp's page has an *Augments* section with the same chips and a box that
-adds one by name. The planner shows that section for the comp its board was built from, for as
+button that adds it. A comp's page has an *Augments* section with the same chips and a button that
+opens the picker: every augment as a picture with its name, over the page, with a search box,
+tier buttons and pick buttons. A click in the picker puts an augment on the comp or takes it
+off. The comp list's filter box reads a comp's augments, so an augment's name lists the comps
+it is on. The planner shows that section for the comp its board was built from, for as
 long as it shows the comp's button. The three places write the same field.
 
 An augment does not yet re-rank the comp list, and encounters have no data: the file Riot's
