@@ -417,9 +417,9 @@ better partly because only a winning player reaches it.
 
 ### Emblems and artifacts
 
-The section is a grid: a line names the item and how its boards place, and the line under it
-has four columns that line up down the section, labelled once at the top: the holder, the
-items beside it, and the units that come in and go out. The names switch hides the item's and
+The section is a grid with a line for each item, in five columns that line up down the
+section and are labelled once at the top: the item and how its boards place, the unit that
+holds it, the items beside it, and the units that come in and go out. The names switch hides the item's and
 the holder's names. A comp lists the emblems and the artifacts its boards hold: up to three emblems, then up to two
 artifacts, commonest first. An item is listed once 20 boards and 3% of the comp hold it. Each
 row gives the unit that most often holds it, the finished items that unit builds beside it, and
