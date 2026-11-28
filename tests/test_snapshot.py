@@ -1,4 +1,5 @@
 import dataclasses
+import importlib.metadata
 import json
 from datetime import UTC, datetime
 
@@ -34,6 +35,7 @@ def snapshot(planted_boards, planted_static, tmp_path_factory):
 
 def test_a_snapshot_states_its_selection_and_its_sample(snapshot):
     assert (snapshot["schema"], snapshot["label"], snapshot["boards"]) == (SCHEMA, "Patch 19.1", 200)
+    assert snapshot["version"] == importlib.metadata.version("tft-assistant")
     assert snapshot["selection"] == {"set": 19, "since": NOW.isoformat(), "until": None, "platforms": []}
     assert snapshot["unclassified"] == pytest.approx(0.10)
     assert snapshot == json.loads(json.dumps(snapshot))

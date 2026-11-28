@@ -24,6 +24,11 @@ function traitText(trait) {
   return [found.desc, ...(found.rows || [])].filter(Boolean).join("\n");
 }
 
+// What a trait's picture or chip hands its hover card: the trait, how many units field it here,
+// the units of it to light, and a line about this place on the page.
+const traitCard = (trait, { count = 0, units = [], note = "" } = {}) =>
+  `${tipOf(traitName(trait), note, traitText(trait))} data-trait="${esc(trait)}" data-trait-count="${count}" data-tip-units="${esc(units.join(" "))}" data-tip-note="${esc(note)}"`;
+
 // A unit's hover card names the unit, its cost and its traits. `note` adds what this place on the
 // page says about the unit.
 function unitTip(id, note = "") {
@@ -39,11 +44,11 @@ function unitTile(id, size = "l", options = {}) {
 }
 
 // An item's hover card names the item and the components it is built from, says what it gives,
-// then `note`. `holders` are units the card draws under the text.
-function itemIcon(id, { note = "", holders = [] } = {}) {
+// then `note`. The card draws the units that hold the item most.
+function itemIcon(id, { note = "" } = {}) {
   const item = snap().items[id] || { name: id };
   const tip = tipOf(item.name, (item.recipe || []).join(" + "), item.desc, note);
-  const drawn = `data-item="${esc(id)}" data-tip-note="${esc(note)}" data-tip-units="${esc(holders.join(" "))}"`;
+  const drawn = `data-item="${esc(id)}" data-tip-note="${esc(note)}"`;
   return item.icon ? `<img class="item-icon" src="${esc(item.icon)}" alt="" ${tip} ${drawn} loading="lazy">` : "";
 }
 
@@ -413,7 +418,7 @@ function renderExplorer() {
   // The two long tables fill the page. The short ones go under the figures in the list pane,
   // which is otherwise empty below them.
   const short = `${one.length === 1 ? exploreTable(`${esc(unitOf(one[0]).name)} by stars`, levels, all, (stars) => `${unitTile(one[0], "s")}${"★".repeat(stars)}`, (stars) => `${stars} star ${unitOf(one[0]).name}`) : ""}
-    ${exploreTable("Traits", traits, all, (key) => ((s.traits[traitOf(key)] || {}).icon ? `<img src="${esc(s.traits[traitOf(key)].icon)}" alt="" ${tipOf(traitName(traitOf(key)), traitText(traitOf(key)))}>${parseInt(key, 10)} ${esc(traitName(traitOf(key)))}` : `${parseInt(key, 10)} ${esc(traitName(traitOf(key)))}`), (key) => `${parseInt(key, 10)} ${traitName(traitOf(key))}`)}`;
+    ${exploreTable("Traits", traits, all, (key) => ((s.traits[traitOf(key)] || {}).icon ? `<img src="${esc(s.traits[traitOf(key)].icon)}" alt="" ${traitCard(traitOf(key), { count: parseInt(key, 10) })}>${parseInt(key, 10)} ${esc(traitName(traitOf(key)))}` : `${parseInt(key, 10)} ${esc(traitName(traitOf(key)))}`), (key) => `${parseInt(key, 10)} ${traitName(traitOf(key))}`)}`;
   el("explore").innerHTML = all[0]
     ? `<p class="big">${all[0].toLocaleString()} boards</p>
        <p class="note">of ${boards.length.toLocaleString()} in ${esc(s.label)}: ${pct(all[0] / boards.length)}</p>
@@ -513,7 +518,7 @@ function slamGridHtml() {
     if (!item) return `<td class="${lit}"></td>`;
     const built = users.get(item) || [];
     const tone = built.length >= strong.length / 3 ? "safe" : built.length ? "" : "unused";
-    return `<td class="slam ${tone} ${lit} ${state.items.includes(item) ? "picked" : ""}" data-slam="${esc(item)}">${itemIcon(item, { holders: itemHolders(item) })}<b>${built.length || ""}</b></td>`;
+    return `<td class="slam ${tone} ${lit} ${state.items.includes(item) ? "picked" : ""}" data-slam="${esc(item)}">${itemIcon(item)}<b>${built.length || ""}</b></td>`;
   };
   const part = (id) =>
     `<th class="${id === state.component ? "lit" : ""}" data-component="${esc(id)}">${itemIcon(id, { note: "Click to light up its row and column." })}</th>`;
@@ -749,6 +754,7 @@ function renderList() {
   // A crawl goes below Master when the top of the ladder is thin, as it is when a set starts.
   const ranks = (s.below_master || []).map(([platform, tier]) => `${capitalised(tier.split(" ")[0])} ${tier.split(" ")[1] || ""} on ${platform.toUpperCase()}`.replace("  ", " "));
   const floor = ranks.length ? ` · ranks down to ${ranks.join(", ")}` : "";
+  el("version").textContent = s.version ? `v${s.version}` : "";
   el("health").textContent = `${s.boards.toLocaleString()} boards · ${pct(s.unclassified)} unclassified · ${age}${floor}`;
   el("health").title = ranks.length ? "The latest crawl found too few players in Master and above, so it read lower ranks too." : "";
   // Every view has an open comp, the one the comps tab shows: a click that opens a comp from
@@ -1258,15 +1264,13 @@ function detailHtml(comp) {
   const top = Math.max(...tiered.map((t) => t.tier / t.tiers), 0);
   const traits = comp.traits
     .map((t) => {
-      const { icon, breakpoints = [] } = snap().traits[t.trait] || {};
+      const { icon } = snap().traits[t.trait] || {};
       const full = t.tiers > 1 && t.tier / t.tiers === top;
-      const holders = comp.core.filter((id) => unitOf(id).traits.includes(t.trait)).map((id) => unitOf(id).name);
-      const tip = tipOf(
-        traitName(t.trait),
-        `${t.units} on a usual board${t.tiers > 1 ? `, tier ${t.tier} of ${t.tiers}` : ""}`,
-        holders.length && `Core units: ${holders.join(", ")}`,
-        traitText(t.trait) || (breakpoints.length && `Breakpoints: ${breakpoints.join(" / ")}`),
-      );
+      const tip = traitCard(t.trait, {
+        count: t.units,
+        units: comp.core.filter((id) => unitOf(id).traits.includes(t.trait)),
+        note: `${t.units} on a usual board${t.tiers > 1 ? `, tier ${t.tier} of ${t.tiers}` : ""}`,
+      });
       return `<span class="trait ${full ? "top" : ""}" ${tip}>${icon ? `<img src="${esc(icon)}" alt="">` : ""}${t.units} ${esc(traitName(t.trait))}</span>`;
     })
     .join("");
@@ -1553,7 +1557,7 @@ function drawTip(marked, blocks) {
 }
 
 // An item's card: its picture, name and stats, what it does, the components that make it, the
-// note of the place it is drawn in, and the units that place gives as its holders.
+// note of the place it is drawn in, and the units that hold it most.
 function drawItem(marked, item) {
   const picture = (src, className) => Object.assign(made("img", className), { src: src || "", alt: "" });
   const head = made("div", "tip-head");
@@ -1574,31 +1578,84 @@ function drawItem(marked, item) {
     parts.push(row);
   } else if ((item.recipe || []).length) parts.push(made("div", "tip-recipe", item.recipe.join(" + ")));
   if (marked.dataset.tipNote) parts.push(made("div", "tip-block", marked.dataset.tipNote));
-  const units = (marked.dataset.tipUnits || "").split(" ").filter(Boolean);
+  const units = itemHolders(marked.dataset.item);
   if (units.length) {
     const holders = made("div", "tip-holders");
-    const row = made("div", "tip-units");
-    for (const id of units) {
-      const tile = made("span", `cost${unitOf(id).cost}`);
-      tile.append(Object.assign(picture(unitOf(id).icon, ""), { alt: unitOf(id).name }));
-      row.append(tile);
-    }
-    holders.append(made("b", "", "Recommended holders"), row);
+    holders.append(made("b", "", "Recommended holders"), unitRow(units));
     parts.push(holders);
   }
   placeTip(marked, parts);
 }
 
-// A unit's ability is the same wherever it is drawn, so it is added here and not written into
-// every tile.
+// A row of unit pictures, each in its cost's colour. With `lit` units named, the others are dimmed.
+function unitRow(units, lit = []) {
+  const row = made("div", "tip-units");
+  for (const id of units) {
+    const tile = made("span", `cost${unitOf(id).cost} ${lit.length && !lit.includes(id) ? "dim" : ""}`);
+    tile.append(Object.assign(made("img", ""), { src: unitOf(id).icon || "", alt: unitOf(id).name }));
+    row.append(tile);
+  }
+  return row;
+}
+
+// A trait's card: its picture and name, what it does, a line for each breakpoint with the one
+// reached here in full and the others dimmed, and the units that have the trait.
+function drawTrait(marked, trait) {
+  const head = made("div", "tip-head");
+  const words = made("div", "");
+  words.append(made("b", "tip-title", trait.name), made("span", "tip-stats", marked.dataset.tipNote || ""));
+  head.append(Object.assign(made("img", "trait-icon"), { src: trait.icon || "", alt: "" }), words);
+  const parts = [head];
+  if (trait.desc) {
+    parts.push(made("div", "tip-block"));
+    parts[parts.length - 1].append(...tinted(trait.desc));
+  }
+  const reached = (trait.breakpoints || []).filter((needed) => needed <= Number(marked.dataset.traitCount)).length;
+  const rows = made("div", "tip-rows");
+  (trait.rows || []).forEach((line, index) => {
+    const row = made("div", index === reached - 1 ? "on" : "");
+    row.append(...tinted(line));
+    rows.append(row);
+  });
+  if (rows.children.length) parts.push(rows);
+  const units = rosterUnits().filter((id) => unitOf(id).traits.includes(marked.dataset.trait));
+  if (units.length) parts.push(unitRow(units, (marked.dataset.tipUnits || "").split(" ").filter(Boolean)));
+  placeTip(marked, parts);
+}
+
+// A unit's card: its picture, name, cost and traits, the note of the place it is drawn in, and
+// its ability. The ability is the same wherever the unit is drawn, so it is read here and not
+// written into every tile.
+function drawUnit(marked, unit) {
+  const head = made("div", "tip-head");
+  const words = made("div", "");
+  const [, , ...note] = marked.dataset.tip.split("\n");
+  words.append(made("b", "tip-title", unit.name), made("span", "tip-stats", [unit.cost && `${unit.cost} cost`, ...unit.traits.map(traitName)].filter(Boolean).join(" · ")));
+  const face = made("span", `tip-face cost${unit.cost}`);
+  face.append(Object.assign(made("img", ""), { src: unit.icon || "", alt: "" }));
+  head.append(face, words);
+  const parts = [head];
+  if (note.length) parts.push(made("div", "tip-block", note.join("\n")));
+  if (unit.ability) {
+    const [name, ...lines] = unit.ability.split("\n");
+    const block = made("div", "tip-block");
+    block.append(made("b", "", name), ...tinted(`\n${lines.join("\n")}`));
+    parts.push(block);
+  }
+  placeTip(marked, parts);
+}
+
 function showTip(target) {
   const marked = target && target.closest ? target.closest("[data-tip]") : null;
   tip.style.display = marked ? "block" : "none";
   if (!marked) return;
   const item = marked.dataset.item && snap().items[marked.dataset.item];
   if (item) return drawItem(marked, item);
+  const trait = marked.dataset.trait && snap().traits[marked.dataset.trait];
+  if (trait) return drawTrait(marked, trait);
   const unit = marked.dataset.unit && snap().units[marked.dataset.unit];
-  drawTip(marked, [marked.dataset.tip, unit && unit.ability].filter(Boolean));
+  if (unit) return drawUnit(marked, unit);
+  drawTip(marked, [marked.dataset.tip]);
 }
 document.addEventListener("mouseover", (event) => showTip(event.target));
 document.addEventListener("focusin", (event) => showTip(event.target));
@@ -1669,6 +1726,7 @@ el("detail").addEventListener("click", (event) => {
     // The comp's board as its page draws it, the reader's own places included.
     localStorage.setItem(plannerKey(), JSON.stringify(placesOf(comp)));
     localStorage.removeItem(emblemKey());
+    localStorage.setItem(compKey(), comp.id);
     Object.assign(state, { saveName: nameOf(comp), saveStage: "", saveComp: comp.id });
     setView("planner");
   } else if (event.target.closest("#copy-team")) {
@@ -1716,6 +1774,26 @@ function keepPlanner(board) {
 // so the page keeps the traits and not which unit holds which. The value is a count because a
 // saved board stores it as one.
 const emblemKey = () => `${plannerKey()}.emblems`;
+// The comp the board was built from: the one whose units a click put on it. The planner offers
+// its page while the board still holds `COMP_PART` of its core, and forgets it once it does not.
+const compKey = () => `${plannerKey()}.comp`;
+function plannedComp(units) {
+  const comp = snap().comps.find((candidate) => candidate.id === localStorage.getItem(compKey()));
+  const held = comp ? comp.core.filter((id) => units.includes(id)).length / comp.core.length : 0;
+  if (held >= COMP_PART) return comp;
+  localStorage.removeItem(compKey());
+  return null;
+}
+// Puts a comp's core on the board beside what is there, and makes it the board's comp.
+function planComp(comp, extra = []) {
+  const board = plannerBoard();
+  for (const id of [...comp.core, ...extra]) {
+    const hex = !Object.values(board).includes(id) && freeHexFor(id, board);
+    if (hex) board[hex] = id;
+  }
+  localStorage.setItem(compKey(), comp.id);
+  keepPlanner(board);
+}
 function plannerEmblems() {
   try {
     const kept = JSON.parse(localStorage.getItem(emblemKey()) || "{}");
@@ -2003,43 +2081,60 @@ function suggestions(units, emblems, items, context) {
 // Groups of units worth adding together, from the comps the board is closest to: the rest of a
 // comp's core, and its most played subcomp, which fills its board. A group lists only the units the
 // board lacks, and needs two of them.
-const GROUPS_SUGGESTED = 5;
+const BOARD_GROUPS = 3;
+const WHOLE_BOARDS = 2;
+const COMP_PART = 0.75;
 const REST_BOARDS = 5;
 const REST_SHARE = 0.02;
 function suggestedGroups(units, items, context) {
   const on = new Set(units);
   const buyable = new Set(rosterUnits());
-  const found = new Map();
-  const offer = (ids, score, label, why) => {
-    const add = ids.filter((id) => !on.has(id) && buyable.has(id));
-    const key = [...add].sort().join(",");
-    if (add.length < 2 || (found.has(key) && found.get(key).score >= score)) return;
-    found.set(key, { add, score, label, why });
+  const adding = (ids) => [...new Set(ids)].filter((id) => !on.has(id) && buyable.has(id));
+  const coreWith = (comp, add) => comp.core.filter((id) => on.has(id) || add.includes(id)).length;
+  // The comp a set of units makes with the board: the one whose core they fill most of, when
+  // they add to it and fill `COMP_PART` of it.
+  const compOf = (add) => {
+    const part = (comp) => coreWith(comp, add) / comp.core.length;
+    const best = snap()
+      .comps.filter((comp) => add.some((id) => comp.core.includes(id)))
+      .sort((a, b) => part(b) - part(a))[0];
+    return best && part(best) >= COMP_PART ? best : null;
   };
-  for (const [comp, shared, missing, , , close] of closestComps(units, items)) {
-    offer(missing, 2 * close, `the rest of ${nameOf(comp)}'s core`, `This board holds ${shared.length} of the ${comp.core.length} core units of ${nameOf(comp)}.`);
-    // One whole board a comp, its most played: two under one comp's name read as one row twice.
-    for (const sub of (comp.subcomps || []).slice(0, 1)) {
-      offer([...missing, ...sub.units], close * (1 + sub.share), `${nameOf(comp)}, a whole board`, `The core of ${nameOf(comp)} with the units on ${pct(sub.share)} of its boards, which place ${sub.avg_placement.toFixed(2)}.`);
-    }
-  }
-  // With real boards that hold the planner's units, the sets of units those boards add come
-  // first, and a comp's group stays only when it fits in the room those boards leave.
+  const rows = [];
+  const seen = new Set();
+  const push = (row) => {
+    const key = row.add.length ? [...row.add].sort().join(",") : `comp ${row.comp.id}`;
+    if (!seen.has(key)) rows.push(row);
+    seen.add(key);
+  };
   const fromBoards = context
-    ? [...context.rests.values()]
-        .filter((rest) => rest.boards >= REST_BOARDS && rest.boards / context.boards >= REST_SHARE)
-        .sort((a, b) => b.boards - a.boards)
-        .map((rest) => ({
-          add: rest.add,
-          label: "",
-          why: `${rest.boards.toLocaleString()} of the ${context.boards.toLocaleString()} boards that hold ${theseUnits(context)} add exactly these: ${pct(rest.boards / context.boards)} of them, placing ${(rest.placed / rest.boards).toFixed(2)}.`,
-        }))
+    ? [...context.rests.values()].filter((rest) => rest.boards >= REST_BOARDS && rest.boards / context.boards >= REST_SHARE).sort((a, b) => b.boards - a.boards)
     : [];
-  const listed = new Set(fromBoards.map((group) => group.add.join(",")));
-  const fromComps = [...found.values()]
-    .filter((group) => !listed.has([...group.add].sort().join(",")) && (!context || group.add.length <= context.room))
-    .sort((a, b) => b.score - a.score || a.add.length - b.add.length);
-  return [...fromBoards, ...fromComps].slice(0, GROUPS_SUGGESTED);
+  for (const rest of fromBoards.slice(0, BOARD_GROUPS)) {
+    const comp = compOf(rest.add);
+    push({
+      add: rest.add,
+      comp,
+      note: comp ? `makes ${coreWith(comp, rest.add)} of ${comp.core.length} core` : "",
+      why: `${rest.boards.toLocaleString()} of the ${context.boards.toLocaleString()} boards that hold ${theseUnits(context)} add exactly these: ${pct(rest.boards / context.boards)} of them, placing ${(rest.placed / rest.boards).toFixed(2)}.`,
+    });
+  }
+  closestComps(units, items).forEach(([comp, shared, missing, held, built], index) => {
+    const add = adding(missing);
+    const note = [
+      `${shared.length} of ${comp.core.length} core`,
+      held.length && `${unitOf(held[0]).name} holds for ${unitOf(comp.carries[0]).name}`,
+      built.length && `builds ${built.length} of your item${items.length === 1 ? "" : "s"}`,
+    ].filter(Boolean);
+    push({ add, comp, note: note.join(" · "), why: add.length ? `The rest of the core of ${nameOf(comp)}.` : "" });
+    // One whole board a comp, its most played, for the closest comps, where the real boards leave room for it.
+    const sub = index < WHOLE_BOARDS && (comp.subcomps || [])[0];
+    const whole = sub ? adding([...missing, ...sub.units]) : [];
+    if (whole.length > add.length && (!context || whole.length <= context.room)) {
+      push({ add: whole, comp, note: "a whole board", why: `The core of ${nameOf(comp)} with the units on ${pct(sub.share)} of its boards, which place ${sub.avg_placement.toFixed(2)}.` });
+    }
+  });
+  return rows;
 }
 
 // What a unit on the board usually holds, and the comps it matters in. The items are the ones it
@@ -2105,7 +2200,7 @@ function plannerHtml(board) {
   const emblemRow = emblemItems()
     .map(([trait, item]) => {
       const held = emblems[trait] || 0;
-      return `<span class="emblem ${held ? "on" : ""}" data-emblem="${esc(trait)}" ${tipOf(`${traitName(trait)} Emblem${held ? ": on the board" : ""}`, held ? "Click to take it off." : "Click to add it.")}>${itemIcon(item)}</span>`;
+      return `<span class="emblem ${held ? "on" : ""}" data-emblem="${esc(trait)}" >${itemIcon(item, { note: held ? "On the board. Click to take it off." : "Click to add it." })}</span>`;
     })
     .join("");
   const selected = plannerItems();
@@ -2116,11 +2211,15 @@ function plannerHtml(board) {
         `<span class="pick offer" data-pick="${id}">${unitTile(id, "m", { note: [...reasons.slice(0, 4), ...selectedOn(id, selected).map(([item, held, avg]) => `Holds ${itemName(item)} on ${pct(held)} of its itemised boards, placing ${avg.toFixed(2)}.`), "Click to add it."].join("\n") })}${share ? `<span class="note offer-share">${pct(share)}</span>` : ""}<span class="offer-items">${selectedOn(id, selected).map(([item]) => itemIcon(item)).join("")}</span></span>`,
     )
     .join("");
+  const boardComp = plannedComp(units);
   const groups = suggestedGroups(units, selected, context)
-    .map(
-      ({ add, label, why }) => `<div class="suggest-group" data-picks="${add.join(",")}" ${tipOf(why, "Click to add them all.")}>
-        <span class="group-tiles">${add.map((id) => unitTile(id, "s")).join("")}</span>${label ? `<span class="note">${esc(label)}</span>` : ""}</div>`,
-    )
+    .map(({ add, comp, note, why }) => {
+      const tiles = add.length
+        ? `<span class="group-tiles" data-picks="${add.join(",")}" data-picks-comp="${comp ? comp.id : ""}" ${tipOf(why, add.length > 1 ? "Click to add them all." : "Click to add it.")}>${add.map((id) => unitTile(id, "s")).join("")}</span>`
+        : `<span class="group-tiles note">core on the board</span>`;
+      const chip = comp ? `<span class="plays" data-plan-comp="${comp.id}" ${tipOf(nameOf(comp), "Click to put its core on the board.")}><span class="tier t${comp.tier}">${comp.tier}</span>${esc(nameOf(comp))}</span>` : "";
+      return `<div class="suggest-group">${tiles}${chip}${note ? `<span class="note">${esc(note)}</span>` : ""}</div>`;
+    })
     .join("");
   const fielded = [...new Set(units)]
     .sort((a, b) => unitOf(b).cost - unitOf(a).cost || unitOf(a).name.localeCompare(unitOf(b).name))
@@ -2128,7 +2227,7 @@ function plannerHtml(board) {
       const { items, comps } = unitAdvice(id);
       const held = items.map(([item, share, avg]) => itemIcon(item, { note: `${itemName(item)}: on ${pct(share)} of its itemised boards, placing ${avg.toFixed(2)} there.` })).join("");
       const plays = comps
-        .map(([comp, role]) => `<span class="plays" data-open="${comp.id}" ${tipOf(`${role} in ${nameOf(comp)}.`, "Click to open the comp.")}><span class="tier t${comp.tier}">${comp.tier}</span>${esc(nameOf(comp))}</span>`)
+        .map(([comp, role]) => `<span class="plays" data-plan-comp="${comp.id}" ${tipOf(`${role} in ${nameOf(comp)}.`, "Click to put its core on the board.")}><span class="tier t${comp.tier}">${comp.tier}</span>${esc(nameOf(comp))}</span>`)
         .join("");
       return `<div class="fielded">${unitTile(id, "s")}<span class="suggest-name">${esc(unitOf(id).name)}</span>
         <span class="fielded-items">${held || `<span class="note">no usual items</span>`}</span><span class="fielded-comps">${plays}</span></div>`;
@@ -2137,25 +2236,12 @@ function plannerHtml(board) {
   const traits = activeTraits(units, emblems)
     .map(({ trait, count, breakpoints, reached, next }) => {
       const { icon } = snap().traits[trait] || {};
-      const tip = tipOf(
-        traitName(trait),
-        reached ? `${count} reaches ${breakpoints[reached - 1]}` : `${count} of the ${breakpoints[0] || "?"} it needs`,
-        next ? `${next - count} more for ${next}` : "",
-        traitText(trait) || (breakpoints.length ? `Breakpoints: ${breakpoints.join(" / ")}` : ""),
-      );
+      const tip = traitCard(trait, {
+        count,
+        units: units.filter((id) => unitOf(id).traits.includes(trait)),
+        note: [reached ? `${count} reaches ${breakpoints[reached - 1]}` : `${count} of the ${breakpoints[0] || "?"} it needs`, next ? `${next - count} more for ${next}` : ""].filter(Boolean).join(" · "),
+      });
       return `<span class="trait ${reached ? "top" : ""}" ${tip}>${icon ? `<img src="${esc(icon)}" alt="">` : ""}${count}${next ? `/${next}` : ""} ${esc(traitName(trait))}</span>`;
-    })
-    .join("");
-  const closest = closestComps(units, selected)
-    .map(([comp, shared, missing, held, built]) => {
-      const why = [
-        `${shared.length} of ${comp.core.length}`,
-        held.length && `${unitOf(held[0]).name} holds for ${unitOf(comp.carries[0]).name}`,
-        built.length && `builds ${built.length} of your item${selected.length === 1 ? "" : "s"}`,
-      ].filter(Boolean);
-      return `<div class="closest" data-open="${comp.id}" ${tipOf(`${shared.length} of its ${comp.core.length} core units are on the board.`, held.length ? `${held.map((id) => unitOf(id).name).join(", ")} builds as its carry ${unitOf(comp.carries[0]).name} does, and costs less.` : "", built.length ? `It builds ${built.map(itemName).join(", ")}.` : "", "Click to open the comp.")}>
-        <span class="tier t${comp.tier}">${comp.tier}</span><span class="closest-name">${esc(nameOf(comp))}</span>
-        <span class="note">${esc(why.join(" · "))}${missing.length ? ", missing" : ""}</span>${missing.map((id) => unitTile(id, "s")).join("")}</div>`;
     })
     .join("");
   // A carry's items come first: they decide the comp, and a tank takes what is left.
@@ -2193,21 +2279,22 @@ function plannerHtml(board) {
   return `<div id="sheet">
     <header><div class="title">${MAXIMIZE}<h1>Planner</h1>
       <button id="copy-plan" ${tipOf(teamCodeOf(units), cut)}>Copy team code</button>
-      <button id="clear-plan" ${tipOf("Take every unit off the board.")}>Clear</button></div>
+      <button id="clear-plan" ${tipOf("Take every unit off the board.")}>Clear</button>${
+        boardComp ? `<button id="open-comp" data-open="${boardComp.id}" ${tipOf(`The board holds ${boardComp.core.filter((id) => units.includes(id)).length} of the ${boardComp.core.length} core units of ${nameOf(boardComp)}.`, "Click to open its page.")}>Open ${esc(nameOf(boardComp))}</button>` : ""
+      }</div>
       <p class="stats">${units.length} unit${units.length === 1 ? "" : "s"} on the board. Click a unit in the roster to add it, and drag it on the board to place it.</p></header>
     <div class="flow">
       ${section("Board", `<div class="board planner-board" ${tipOf("The front row is at the top.")}>${lines.join("")}</div>`)}
       ${section("Traits", `<div class="row">${traits || `<span class="note">no unit on the board</span>`}</div>`, { width: "wraps" })}
       ${itemRow ? section("Items", `<div>${itemRow}</div>`, { width: "wraps wide", info: "Items you have or expect, on no unit in particular, each kind with its most held first.\nTank: the recipe has a defensive component and no offensive one. Carry: every other item.\nA selected item brings forward the comps that build it and the units that hold it." }) : ""}
       ${section("Emblems", `<div class="row emblems">${emblemRow || `<span class="note">This set's data names no emblem.</span>`}</div>`, { width: "wraps" })}
-      ${fielded ? section("On the board", `<div>${fielded}</div>`, { info: "Each unit on the board, with the items it holds most on real boards and the comps it carries, tanks or holds items for.\nClick a comp to open it." }) : ""}
-      ${groups ? section("Suggested groups", `<div>${groups}</div>`, { info: "Units worth adding together.\nA group with no label is a set the real boards that hold every unit here add, exactly; its hover card gives the share and the placement. The others are the rest of a close comp's core or a whole board of that comp, kept only when they fit in what those boards add.\nClick a group to add all of it." }) : ""}
+      ${fielded ? section("On the board", `<div>${fielded}</div>`, { info: "Each unit on the board, with the items it holds most on real boards and the comps it carries, tanks or holds items for.\nClick a comp to put its core on the board." }) : ""}
+      ${section("Suggested groups", `<div>${groups || `<span class="note">No comp is close to this board.</span>`}</div>`, {
+        info: "Units worth adding together, each row with the comp it makes.\nThe first rows are sets the real boards that hold every unit here add, exactly; the hover card gives the share and the placement. A comp is named beside one when the board and the set hold three quarters of its core.\nThe other rows are the comps this board is close to, each with the core units still missing, and for the two closest a whole board. A comp is close when the board holds two of its core units or one of its key units, when a unit on the board is an early holder for its carry, or when it builds a selected item.\nClick the units to add them all, and the comp to put its core on the board. A button at the top then opens the comp's page, for as long as the board holds three quarters of its core.",
+      })}
       ${section("Suggested units", `<div><div class="row suggested">${suggested || `<span class="note">${context ? "The boards that hold these units add no unit often enough to name." : "Put a unit on the board or select an item."}</span>`}</div></div>`, {
         info: "Units worth adding next.\nA unit with a share under it is one the real boards that hold every unit here add, on a twentieth of them or more. When those boards add two units or fewer, only such units are listed.\nA unit with no share is listed because a comp this board is close to has it in its core or plays it often, because it holds a selected item, or because it takes a trait on the board to its next breakpoint.\nA selected item is drawn under each unit that holds it on real boards.\nClick one to add it.",
         width: "wraps",
-      })}
-      ${section("Closest comps", `<div>${closest || `<span class="note">No comp is close to this board.</span>`}</div>`, {
-        info: "The comps this board is close to, each with the core units still missing.\nA comp is close when the board holds two of its core units or one of its key units, when a unit on the board is an early holder for its carry, or when it builds a selected item.\nClick one to open it.",
       })}
       ${saving ? section("Saved boards", `<div>${saving}</div>`, { info: "Boards kept by the server, each with a name and a stage.\nA board attached to a comp also shows on that comp's page." }) : ""}
     </div></div>`;
@@ -2261,18 +2348,24 @@ el("detail").addEventListener("click", (event) => {
     if (emblems[trait]) delete emblems[trait];
     else emblems[trait] = 1;
     keepEmblems(emblems);
+  } else if (event.target.closest("[data-plan-comp]")) {
+    planComp(snap().comps.find((comp) => comp.id === event.target.closest("[data-plan-comp]").dataset.planComp));
   } else if (event.target.closest("[data-picks]")) {
+    const picked = event.target.closest("[data-picks]").dataset;
+    const comp = snap().comps.find((candidate) => candidate.id === picked.picksComp);
     const board = plannerBoard();
-    for (const id of event.target.closest("[data-picks]").dataset.picks.split(",")) {
+    for (const id of picked.picks.split(",")) {
       const hex = !Object.values(board).includes(id) && freeHexFor(id, board);
       if (hex) board[hex] = id;
     }
+    if (comp) localStorage.setItem(compKey(), comp.id);
     keepPlanner(board);
   } else if (event.target.closest("[data-pick]")) {
     togglePlanned(event.target.closest("[data-pick]").dataset.pick);
   } else if (event.target.closest("#clear-plan")) {
     localStorage.removeItem(emblemKey());
     localStorage.removeItem(selectedKey());
+    localStorage.removeItem(compKey());
     keepPlanner({});
   } else if (event.target.closest("#copy-plan")) {
     copyText(teamCodeOf(Object.values(plannerBoard()))).then(() => {
