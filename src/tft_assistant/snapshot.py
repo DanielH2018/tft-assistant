@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from datetime import datetime
+from importlib.metadata import version
 from typing import Any
 
 from tft_assistant.boards import Board
@@ -349,6 +350,7 @@ def build_snapshot(
 
     return {
         "schema": SCHEMA,
+        "version": version("tft-assistant"),
         "label": label,
         "team_code_set": static.mutator,
         "selection": {

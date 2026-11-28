@@ -238,9 +238,13 @@ other component names, so the components in play are the ones the comps' own ite
 The number on an item is how many comps of tier B or better build it, counted from each comp's
 item priority, its key units' builds and its emblems. An item a third of those comps build is
 outlined as safe. An item none builds is dimmed. An item's hover card, here and wherever an item is drawn, opens on its picture, its name and
-the stats it adds, then what it does and the pictures of its components. In the grid the card
+the stats it adds, then what it does and the pictures of its components. The card
 also draws the six units that hold the item on the largest share of their itemised boards,
-under "Recommended holders". A stat's name in an item's text or a unit's ability takes the
+under "Recommended holders" on every item's card, an emblem's included. A trait's card opens
+on its picture and name, then what it does, a line for each breakpoint with the one reached
+in full and the others dimmed, and the pictures of the units that have the trait, with the
+ones on this board or in this comp lit. A unit's card opens on its picture, name, cost and
+traits. A stat's name in an item's text or a unit's ability takes the
 stat's colour: attack damage orange, ability power purple, health green, mana a darker blue and
 magic resist a lighter one. It names no comp: the operator asked for holders alone on 2026-11-28.
 
@@ -736,8 +740,22 @@ unit swaps the two, and a click takes it off. The pane shows:
 
 A comp is close to the board when the board holds two of its core units or one of its key
 units, when a unit on the board is an early holder for its main carry, or when it builds a
-selected item. The closest
-comps, the suggested units and the suggested groups all read the same list.
+selected item. The suggested units and the suggested groups read the same list.
+
+The planner has one section for groups and close comps, because a close comp's missing core is
+a group. Each row of *Suggested groups* is a set of units to add, with the comp it makes beside
+it. The first rows are the sets the real boards add; a comp is named beside one when the board
+and the set hold three quarters of its core. The other rows are the close comps, each with its
+missing core units, and for the two closest a whole board. The operator asked for the two
+sections to be combined on 2026-11-28.
+
+A click on a comp in the planner puts its core on the board and stays on the planner. The
+planner keeps that comp, and its header shows a button that opens the comp's page for as long as
+the board holds three quarters of its core. Below that the planner forgets the comp and the
+button goes. *Open in planner* on a comp's page sets the same comp.
+
+The page shows the version of the package that built it in its top right corner, from the
+snapshot's `version` field.
 
 The suggestions follow what is on the board. The page loads the explorer's boards and takes the
 ones that hold every unit on the planner. With 20 of them or more, the suggested units are the
