@@ -13,6 +13,33 @@ const tipOf = (...lines) => `data-tip="${esc(lines.filter(Boolean).join("\n"))}"
 
 // A table cell for a placement less the average it is compared with. A difference that rounds to
 // nothing reads 0.00, with no sign.
+// The average placement a row shows: the level-adjusted one under the switch, where the row has one.
+function avgOf(row) {
+  return state.adjusted && row.avg_adjusted != null ? row.avg_adjusted : row.avg_placement;
+}
+const avgLabel = () => (state.adjusted ? "Adj" : "Avg");
+// How many points of play rate a comp gained in the selection's last days, or null without a trend.
+function trendOf(comp) {
+  return comp.trend ? (comp.trend.recent_share - comp.trend.earlier_share) * 100 : null;
+}
+function trendCell(comp) {
+  const points = trendOf(comp);
+  if (points === null) return `<span class="c-trend num"></span>`;
+  const { trend } = comp;
+  const way = trend.direction > 0 ? "up" : trend.direction < 0 ? "down" : "";
+  const avgs = trend.recent_avg && trend.earlier_avg ? `Average placement ${trend.earlier_avg.toFixed(2)} before, ${trend.recent_avg.toFixed(2)} in them.` : "";
+  const tip = tipOf(`On ${(trend.earlier_share * 100).toFixed(1)}% of boards before the last ${snap().recent_days} days, ${(trend.recent_share * 100).toFixed(1)}% in them.`, avgs, way ? "" : "The change is within noise.");
+  return `<span class="c-trend num ${way}" ${tip}>${way === "up" ? "▲" : way === "down" ? "▼" : ""}${points >= 0 ? "+" : "−"}${Math.abs(points).toFixed(1)}</span>`;
+}
+// A comp's play rate by day, as a line.
+function trendLine(trend) {
+  if (!trend || trend.days.length < 3) return "";
+  const top = Math.max(...trend.days.map(([, share]) => share)) || 1;
+  const points = trend.days.map(([, share], at) => `${((at / (trend.days.length - 1)) * 76 + 2).toFixed(1)},${(18 - (share / top) * 15).toFixed(1)}`);
+  const days = trend.days.map(([day, share]) => `${day.slice(5)}: ${(share * 100).toFixed(1)}%`);
+  return `<svg class="trend-line" viewBox="0 0 80 20" width="80" height="20" ${tipOf("Play rate by day.", ...days)}><polyline points="${points.join(" ")}" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>`;
+}
+
 function deltaCell(apart) {
   const none = Math.abs(apart) < 0.005;
   return `<td class="${none ? "note" : apart < 0 ? "better" : "worse"}">${none ? "0.00" : `${apart > 0 ? "+" : ""}${apart.toFixed(2)}`}</td>`;
@@ -394,7 +421,7 @@ function decodeBoards(doc) {
   const s = snap();
   const symbols = new Map([...doc.alphabet].map((symbol, number) => [symbol, number]));
   const two = (line, at) => symbols.get(line[at]) * symbols.size + symbols.get(line[at + 1]);
-  return doc.boards
+  const boards = doc.boards
     .split("\n")
     .filter(Boolean)
     .map((line) => {
@@ -413,6 +440,14 @@ function decodeBoards(doc) {
       }
       return { placement: Number(line[0]), level: symbols.get(line[1]), units, traits: boardTraits(units) };
     });
+  const levels = new Map();
+  for (const board of boards) {
+    const [count, sum] = levels.get(board.level) || [0, 0];
+    levels.set(board.level, [count + 1, sum + board.placement]);
+  }
+  boards.overall = boards.reduce((sum, board) => sum + board.placement, 0) / (boards.length || 1);
+  for (const board of boards) board.apart = board.placement - levels.get(board.level)[1] / levels.get(board.level)[0];
+  return boards;
 }
 
 function loadExplorer() {
@@ -482,8 +517,9 @@ function boardPasses(board, condition) {
 
 // How many boards hold each thing and how they place, as key → [boards, placements summed, top 4s, wins].
 function tally(counts, key, board) {
-  const row = counts.get(key) || [0, 0, 0, 0];
+  const row = counts.get(key) || [0, 0, 0, 0, 0];
   row[0] += 1;
+  row[4] += board.apart;
   row[1] += board.placement;
   row[2] += Number(board.placement <= 4);
   row[3] += Number(board.placement === 1);
@@ -505,20 +541,24 @@ function exploreStats(boards, holder, starred) {
     for (const [trait, at] of board.traits) tally(traits, `${at} ${trait}`, board);
     for (const stars of new Set(board.units.filter((unit) => unit.id === starred).map((unit) => unit.stars))) tally(levels, stars, board);
   }
-  return { all: all.get("all") || [0, 0, 0, 0], units, items, traits, levels };
+  return { all: all.get("all") || [0, 0, 0, 0, 0], units, items, traits, levels };
 }
 
+// A row's average placement, or under the switch how far its boards place from the boards of their levels.
+const exploreAvg = (row) => row[state.adjusted ? 4 : 1] / row[0];
 const EXPLORE_COLUMNS = [
   ["play", "Play", (a, b) => b[1][0] - a[1][0]],
-  ["avg", "Avg", (a, b) => a[1][1] / a[1][0] - b[1][1] / b[1][0]],
+  ["avg", "Avg", (a, b) => exploreAvg(a[1]) - exploreAvg(b[1])],
   // The delta is the average less one number for the whole table, so it sorts as the average does.
-  ["delta", "Delta", (a, b) => a[1][1] / a[1][0] - b[1][1] / b[1][0]],
+  ["delta", "Delta", (a, b) => exploreAvg(a[1]) - exploreAvg(b[1])],
   ["top4", "Top 4", (a, b) => b[1][2] / b[1][0] - a[1][2] / a[1][0]],
   ["win", "Win", (a, b) => b[1][3] / b[1][0] - a[1][3] / a[1][0]],
 ];
 // One table of the explorer. `show` gives a row's picture and name, and `ask` the filter a click adds.
 function exploreTable(title, counts, total, show, ask) {
-  const overall = total[1] / total[0];
+  const overall = exploreAvg(total);
+  // An adjusted average is a distance from the boards of the same level, shown from the average of every board.
+  const base = state.adjusted ? explored.get(snap().explorer).overall : 0;
   const floor = Math.max(EXPLORE_BOARDS, EXPLORE_SHARE * total[0]);
   const order = EXPLORE_COLUMNS.find(([key]) => key === state.exploreSort)[2];
   const rows = [...counts]
@@ -526,18 +566,18 @@ function exploreTable(title, counts, total, show, ask) {
     .sort((a, b) => (state.exploreAscending ? -1 : 1) * order(a, b))
     .slice(0, EXPLORE_ROWS)
     .map(([key, row]) => {
-      const avg = row[1] / row[0];
+      const avg = exploreAvg(row);
       const apart = avg - overall;
       return `<tr data-explore="${esc(ask(key))}" ${tipOf(`On ${row[0].toLocaleString()} of these ${total[0].toLocaleString()} boards.`, "Click to add it to the filters.")}>
         <td><span class="explore-name">${show(key)}</span></td>
         <td>${pct(row[0] / total[0])}</td>
-        <td>${avg.toFixed(2)}</td>${deltaCell(apart)}
+        <td>${(base + avg).toFixed(2)}</td>${deltaCell(apart)}
         <td>${pct(row[2] / row[0])}</td><td>${pct(row[3] / row[0])}</td></tr>`;
     });
   const head = EXPLORE_COLUMNS.map(([key, label]) => {
     const arrow = key === state.exploreSort ? `<span class="arrow">${state.exploreAscending ? "▲" : "▼"}</span>` : "";
     const tip = key === "delta" ? tipOf("The average placement less that of all these boards.") : "";
-    return `<th class="${key === state.exploreSort ? "sorted" : ""}" ${tip}><button data-explore-sort="${key}">${label}${arrow}</button></th>`;
+    return `<th class="${key === state.exploreSort ? "sorted" : ""}" ${tip}><button data-explore-sort="${key}">${key === "avg" ? avgLabel() : label}${arrow}</button></th>`;
   }).join("");
   return `<table class="explore-table"><caption>${title}</caption><thead><tr><th></th>${head}</tr></thead>
     <tbody>${rows.join("") || `<tr><td colspan="6" class="note">Nothing is on ${Math.ceil(floor)} of these boards.</td></tr>`}</tbody></table>`;
@@ -860,7 +900,7 @@ const EMBLEM_KINDS = [
 // Each column's own order puts the best or the most first, as in the comp list.
 const STAT_COLUMNS = [
   ["Item", "name", (a, b) => itemName(a.item).localeCompare(itemName(b.item))],
-  ["Avg", "avg", (a, b) => a.avg_placement - b.avg_placement],
+  ["Avg", "avg", (a, b) => avgOf(a) - avgOf(b)],
   ["Top 4", "top4", (a, b) => b.top4 - a.top4],
   ["Win", "win", (a, b) => b.win_rate - a.win_rate],
   ["Play", "play", (a, b) => b.share - a.share],
@@ -884,14 +924,14 @@ function itemStatsHtml() {
       (stat) => `<tr data-slam="${esc(stat.item)}" class="${state.items.includes(stat.item) ? "picked" : ""}" ${tipOf(`On ${stat.boards.toLocaleString()} boards. Click to list the units that hold it.`)}>
         <td><span class="stat-item">${itemIcon(stat.item)} ${itemName(stat.item)}</span></td>
         <td><span class="stat-holders">${stat.kind === "other" ? "" : itemHolders(stat.item).slice(0, STAT_HOLDERS).map((id) => unitTile(id, "s")).join("")}</span></td>
-        <td class="num">${stat.avg_placement.toFixed(2)}</td><td class="num">${pct(stat.top4)}</td>
+        <td class="num">${avgOf(stat).toFixed(2)}</td><td class="num">${pct(stat.top4)}</td>
         <td class="num">${pct(stat.win_rate)}</td><td class="num">${(stat.share * 100).toFixed(1)}%</td>
       </tr>`,
     );
   const head = STAT_COLUMNS.map(([label, key]) => {
     const arrow = key === state.statSort ? `<span class="arrow">${state.statAscending ? "▲" : "▼"}</span>` : "";
     const holders = key === "name" ? `<th ${tipOf("The units that hold the item on the largest share of their itemised boards.")}>Holders</th>` : "";
-    return `<th class="${key === "name" ? "" : "num"} ${key === state.statSort ? "sorted" : ""}"><button data-stat-sort="${key}">${label}${arrow}</button></th>${holders}`;
+    return `<th class="${key === "name" ? "" : "num"} ${key === state.statSort ? "sorted" : ""}"><button data-stat-sort="${key}">${key === "avg" ? avgLabel() : label}${arrow}</button></th>${holders}`;
   }).join("");
   return `<h3 class="stats-title">Item stats <span class="info" tabindex="0" ${tipOf("How the boards that hold an item place. A board holds an artifact or a radiant item because it was ahead or was offered one, so their figures say less about the item.")}>i</span></h3>
     <div class="stat-kinds">${kinds}</div>${emblems}
@@ -940,7 +980,9 @@ function renderList() {
   el("head").innerHTML = COLUMNS.map(([label, sort, column]) => {
     const cell = `class="${column} ${column === state.column ? "sorted" : ""}"`;
     const arrow = column === state.column ? `<span class="arrow">${state.ascending ? "▲" : "▼"}</span>` : "";
-    return sort ? `<button data-sort="${sort}" data-column="${column}" ${cell}>${label}${arrow}</button>` : `<span ${cell}>${label}</span>`;
+    const shown = label === "Avg" ? avgLabel() : label;
+    const tip = column.startsWith("c-trend") ? tipOf(`The points of play rate a comp gained in the last ${s.recent_days} days of these matches. An arrow marks a change beyond noise.`) : "";
+    return sort ? `<button data-sort="${sort}" data-column="${column}" ${cell} ${tip}>${shown}${arrow}</button>` : `<span ${cell}>${shown}</span>`;
   }).join("");
   el("low-play").checked = state.lowPlay;
   el("expand-all").checked = state.expandAll;
@@ -954,10 +996,11 @@ function renderList() {
         <span class="c-name">${subcompsOf(comp).length ? `<button class="expand" data-expand="${comp.id}" title="${isExpanded(comp) ? "Hide" : "List"} its subcomps">${isExpanded(comp) ? "▾" : "▸"}</button>` : `<span class="no-subs"></span>`}${esc(nameOf(comp))}</span>
         <span class="c-level">${comp.roll_level}</span>
         <span class="c-core">${comp.core.map((id) => unitTile(id, "s")).join("")}</span>
-        <span class="c-avg num">${comp.avg_placement.toFixed(2)}</span>
+        <span class="c-avg num">${avgOf(comp).toFixed(2)}</span>
         <span class="c-top4 num">${pct(comp.top4)}</span>
         <span class="c-win num">${pct(comp.win_rate)}</span>
         <span class="c-play num">${(comp.share * 100).toFixed(1)}%</span>
+        ${trendCell(comp)}
       </li>${isExpanded(comp) ? subcompsOf(comp).map((sub) => subcompRow(comp, sub)).join("") : ""}`,
     )
     .join("");
@@ -1275,7 +1318,8 @@ function pivotsFrom(comp, unit, group) {
 // A second click on the sorted column turns it round.
 const SORTS = {
   play: (a, b) => b.share - a.share,
-  avg: (a, b) => a.avg_placement - b.avg_placement,
+  avg: (a, b) => avgOf(a) - avgOf(b),
+  trend: (a, b) => (trendOf(b) ?? -Infinity) - (trendOf(a) ?? -Infinity),
   top4: (a, b) => b.top4 - a.top4,
   win: (a, b) => b.win_rate - a.win_rate,
   name: (a, b) => nameOf(a).localeCompare(nameOf(b)),
@@ -1291,6 +1335,7 @@ const COLUMNS = [
   ["Top 4", "top4", "c-top4 num"],
   ["Win", "win", "c-win num"],
   ["Play", "play", "c-play num"],
+  ["Trend", "trend", "c-trend num"],
 ];
 
 // The detail content keeps one size. It is laid out at the pane's width and wraps to it, and the
@@ -1475,7 +1520,7 @@ function detailHtml(comp) {
     <header><div class="title">${MAXIMIZE}<h1><span class="tier t${comp.tier}">${comp.tier}</span>${nameHtml(comp)}</h1>
       <button id="copy-team" ${tipOf(teamCode(comp), `${teamNote}: the core and the picked flex units`)}>Copy team code</button>
       <button id="open-planner" ${tipOf("Put this board on the planner: the core and the picked flex units, where they stand here.", "It replaces the planner's working board.")}>Open in planner</button></div>
-      <p class="stats"><b>${esc(comp.style)}</b> · avg <b>${comp.avg_placement.toFixed(2)}</b> · top 4 <b>${pct(comp.top4)}</b> · win <b>${pct(comp.win_rate)}</b> · play <b>${(comp.share * 100).toFixed(1)}%</b> · ${comp.boards.toLocaleString()} boards</p>${categoriesHtml(comp)}</header>
+      <p class="stats"><b>${esc(comp.style)}</b> · avg <b>${comp.avg_placement.toFixed(2)}</b>${comp.avg_adjusted == null ? "" : ` <span ${tipOf("Its average placement among boards that ended at the same levels.")}>(level-adjusted <b>${comp.avg_adjusted.toFixed(2)}</b>)</span>`} · top 4 <b>${pct(comp.top4)}</b> · win <b>${pct(comp.win_rate)}</b> · play <b>${(comp.share * 100).toFixed(1)}%</b> · ${comp.boards.toLocaleString()} boards${comp.trend ? ` · last ${snap().recent_days} days ${trendCell(comp)} ${trendLine(comp.trend)}` : ""}</p>${categoriesHtml(comp)}</header>
     <div class="flow">
       ${section("Core", `<div class="row">${comp.core.map((id) => unitTile(id, "l", { threeStar: threeStar(id) })).join("")}</div>`)}
       ${section("Traits", `<div class="row">${traits}</div>`, { width: "wraps" })}
@@ -1638,6 +1683,16 @@ el("divider").addEventListener("pointermove", (event) => {
 });
 el("divider").addEventListener("pointerup", () => document.body.classList.remove("resizing"));
 el("divider").addEventListener("dblclick", () => setListWidth(""));
+
+const ADJUSTED = "tft-assistant.adjusted";
+state.adjusted = Boolean(localStorage.getItem(ADJUSTED));
+el("adjusted").checked = state.adjusted;
+el("adjusted").addEventListener("change", (event) => {
+  state.adjusted = event.target.checked;
+  if (state.adjusted) localStorage.setItem(ADJUSTED, "1");
+  else localStorage.removeItem(ADJUSTED);
+  renderList();
+});
 
 const HIDE_NAMES = "tft-assistant.hide-names";
 const showNames = (shown) => {

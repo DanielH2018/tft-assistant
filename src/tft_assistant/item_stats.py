@@ -12,6 +12,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from tft_assistant.boards import Board
+from tft_assistant.context import Context
 from tft_assistant.static_data import Item, StaticData
 
 MIN_BOARDS = 50
@@ -58,14 +59,17 @@ class ItemStat:
     avg_placement: float
     top4: float
     win_rate: float
+    avg_adjusted: float
+    """The average placement among boards that ended at the same levels."""
 
 
 def find_item_stats(boards: Sequence[Board], static: StaticData) -> tuple[ItemStat, ...]:
     """The items on at least `MIN_BOARDS` boards, most held first. A loose component has no row."""
-    placements: dict[str, list[int]] = defaultdict(list)
+    context = Context(boards)
+    holding: dict[str, list[Board]] = defaultdict(list)
     for board in boards:
         for item in {item for unit in board.units for item in unit.items if item in static.items and kind_of(static.items[item])}:
-            placements[item].append(board.placement)
+            holding[item].append(board)
     stats = [
         ItemStat(
             item,
@@ -76,8 +80,10 @@ def find_item_stats(boards: Sequence[Board], static: StaticData) -> tuple[ItemSt
             sum(placed) / len(placed),
             sum(1 for placement in placed if placement <= 4) / len(placed),
             placed.count(1) / len(placed),
+            context.adjusted(held),
         )
-        for item, placed in placements.items()
-        if len(placed) >= MIN_BOARDS
+        for item, held in holding.items()
+        if len(held) >= MIN_BOARDS
+        for placed in [[board.placement for board in held]]
     ]
     return tuple(sorted(stats, key=lambda stat: (-stat.boards, stat.item)))

@@ -1,7 +1,8 @@
 import dataclasses
+import random
 
 import pytest
-from conftest import A_CORE, B_CORE
+from conftest import A_CORE, B_CORE, FILLERS
 
 from tft_assistant.boards import Board, BoardUnit
 from tft_assistant.categories import categories_of
@@ -22,6 +23,7 @@ from tft_assistant.comp_detail import (
     special_items,
     tempo,
 )
+from tft_assistant import comps
 from tft_assistant.comps import FlexPackage, FlexSlot, Subcomp, find_comps
 from tft_assistant.item_groups import ItemGroup
 from tft_assistant.snapshot import tank_groups_last
@@ -330,3 +332,34 @@ def test_a_subcomp_fills_the_board_beside_the_core_up_to_the_comps_level(report)
     # end at, 8. Comp B rolls at 9 with a core of eight.
     assert comp_a.subcomps == (Subcomp(("X1", "X2"), 0.6, 2.0, 1.0, 10 / 60), Subcomp(("Y1", "Y2"), 0.4, 6.0, 0.0, 0.0))
     assert comp_b.subcomps == (Subcomp(("Z1",), 0.5, 4.0, 1.0, 0.0), Subcomp(("Z2",), 0.5, 4.0, 1.0, 0.0))
+
+
+def _built_around(units, fillers, placement=4):
+    held = {unit: ["Edge", "Whisper", "Plate"] for unit in units}
+    return Board("NA1_1", placement, 9, 34, tuple(BoardUnit(unit, 2, tuple(held.get(unit, ()))) for unit in [*units, *fillers]), {})
+
+
+def test_a_comp_smaller_than_the_first_clusterings_floor_is_found_among_the_boards_it_left(planted_static, monkeypatch):
+    rng = random.Random(3)
+    c_core = ["F0", "F1", "F2", "F3", "F4", "F5", "X1", "Y1"]
+    d_core = ["F6", "F7", "F8", "F9", "X2", "Y2", "Z1", "Z2"]
+    boards = (
+        [_built_around(A_CORE, [rng.choice(FILLERS[10:])]) for _ in range(2400)]
+        + [_built_around(B_CORE, [rng.choice(FILLERS[10:])]) for _ in range(2400)]
+        + [_built_around(c_core, [], placement=2) for _ in range(11)]
+        + [_built_around(d_core, [], placement=2) for _ in range(11)]
+    )
+    monkeypatch.setattr(comps, "_SECOND_PASS", 20)
+
+    cores = [set(comp.core) for comp in find_comps(boards, planted_static).comps]
+
+    assert cores == [set(A_CORE), set(B_CORE), set(c_core), set(d_core)]
+
+
+def test_two_units_are_a_comp_only_when_enough_boards_are_built_around_them(planted_boards, planted_static, monkeypatch):
+    rng = random.Random(5)
+    pair = [_built_around(["X1", "Y1"], rng.sample(FILLERS, 7)) for _ in range(100)]
+
+    assert {"X1", "Y1"} in [set(comp.core) for comp in find_comps([*planted_boards, *pair], planted_static).comps]
+    monkeypatch.setattr(comps, "PAIR_SHARE", 0.9)
+    assert {"X1", "Y1"} not in [set(comp.core) for comp in find_comps([*planted_boards, *pair], planted_static).comps]

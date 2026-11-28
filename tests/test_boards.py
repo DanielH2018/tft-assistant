@@ -5,6 +5,7 @@ def test_boards_reads_each_participants_units_and_riots_trait_counts():
     match = {
         "metadata": {"match_id": "NA1_1"},
         "info": {
+            "game_datetime": 1_700_000_000_000,
             "participants": [
                 {
                     "placement": 2,
@@ -19,6 +20,6 @@ def test_boards_reads_each_participants_units_and_riots_trait_counts():
 
     (board,) = boards(match)
 
-    assert (board.placement, board.level, board.last_round) == (2, 9, 34)
+    assert (board.placement, board.level, board.last_round, board.played) == (2, 9, 34, 1_700_000_000_000)
     assert (board.units[0].character_id, board.units[0].stars, board.units[0].items) == ("U_Sivir", 2, ("I_Sword",))
     assert board.riot_traits == {"T_Hunter": RiotTrait(units=1, tier=0, tiers=2)}

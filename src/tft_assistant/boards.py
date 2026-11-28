@@ -30,6 +30,8 @@ class Board:
     last_round: int
     units: tuple[BoardUnit, ...]
     riot_traits: dict[str, RiotTrait]
+    played: int = 0
+    """When its match was played, in milliseconds since 1970."""
 
 
 def boards(match: dict[str, Any]) -> list[Board]:
@@ -47,6 +49,7 @@ def boards(match: dict[str, Any]) -> list[Board]:
                 trait["name"]: RiotTrait(trait["num_units"], trait["tier_current"], trait["tier_total"])
                 for trait in participant["traits"]
             },
+            match["info"].get("game_datetime", 0),
         )
         for participant in match["info"]["participants"]
     ]

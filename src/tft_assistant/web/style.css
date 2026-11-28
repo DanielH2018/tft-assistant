@@ -8,7 +8,7 @@
      their gaps, the row's padding and a 15-pixel scrollbar gutter take the rest of the width
      at which the list shows every column. The list never gets wider. */
   --name-width: 150px;
-  --other-columns: 550px;
+  --other-columns: 606px;
   --full-list: calc(var(--other-columns) + var(--name-width));
 }
 * { box-sizing: border-box; }
@@ -45,7 +45,9 @@ aside {
 .comp-row { display: flex; align-items: center; gap: 20px 8px; padding: 4px 10px; flex-wrap: wrap; align-content: flex-start; overflow: hidden; }
 .comp-row > * { flex: none; }
 .c-tier { width: 40px; } .c-name { width: var(--name-width); max-width: calc(100% - 48px); } .c-level { width: 44px; } .c-core { width: 208px; }
-.c-avg, .c-top4, .c-win { width: 40px; } .c-play { width: 46px; }
+.c-avg, .c-top4, .c-win { width: 40px; } .c-play { width: 46px; } .c-trend { width: 48px; color: var(--muted); }
+.c-trend.up { color: var(--green); } .c-trend.down { color: var(--red); }
+.stats .c-trend { display: inline; width: auto; } .trend-line { vertical-align: middle; color: var(--mauve); }
 #head { height: 24px; overflow-y: hidden; scrollbar-gutter: stable; border-bottom: 1px solid var(--surface0); }
 #head > * {
   font: inherit; font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em;

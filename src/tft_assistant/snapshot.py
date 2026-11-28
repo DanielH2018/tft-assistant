@@ -16,6 +16,7 @@ from tft_assistant.categories import TRAIT, categories_of
 from tft_assistant.comp_detail import TANK, ItemPick, Swap
 from tft_assistant.comp_ids import CompIds
 from tft_assistant.comps import Comp, find_comps
+from tft_assistant.context import RECENT_DAYS, Trend
 from tft_assistant.item_groups import ItemGroup, find_item_groups
 from tft_assistant.item_stats import find_item_stats
 from tft_assistant.positioning import usual_row
@@ -195,6 +196,19 @@ def _swap(swap: Swap) -> dict[str, Any]:
     return {"unit": swap.unit, "share_with": swap.share_with, "share_without": swap.share_without}
 
 
+def _trend(trend: Trend | None) -> dict[str, Any] | None:
+    if trend is None:
+        return None
+    return {
+        "recent_share": round(trend.recent_share, 4),
+        "earlier_share": round(trend.earlier_share, 4),
+        "recent_avg": trend.recent_avg and round(trend.recent_avg, 3),
+        "earlier_avg": trend.earlier_avg and round(trend.earlier_avg, 3),
+        "direction": trend.direction,
+        "days": [[day, round(share, 4)] for day, share in trend.days],
+    }
+
+
 def _comp(comp: Comp, comp_id: str, name: str, static: StaticData) -> dict[str, Any]:
     return {
         "id": comp_id,
@@ -203,6 +217,8 @@ def _comp(comp: Comp, comp_id: str, name: str, static: StaticData) -> dict[str, 
         "boards": comp.boards,
         "share": comp.share,
         "avg_placement": comp.avg_placement,
+        "avg_adjusted": round(comp.avg_adjusted, 3),
+        "trend": _trend(comp.trend),
         "top4": comp.top4,
         "win_rate": comp.win_rate,
         "core": list(comp.core),
@@ -364,6 +380,7 @@ def build_snapshot(
         "below_master": below_master(floors, selection),
         "boards": report.boards,
         "unclassified": report.unclassified,
+        "recent_days": RECENT_DAYS,
         "comps": comps,
         "item_groups": [_group(group) for group in groups],
         "item_stats": [
@@ -374,6 +391,7 @@ def build_snapshot(
                 "boards": stat.boards,
                 "share": round(stat.share, 4),
                 "avg_placement": round(stat.avg_placement, 3),
+                "avg_adjusted": round(stat.avg_adjusted, 3),
                 "top4": round(stat.top4, 3),
                 "win_rate": round(stat.win_rate, 3),
             }

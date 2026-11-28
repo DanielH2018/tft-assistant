@@ -203,7 +203,64 @@ condition                   an augment or an encounter
    match store, with one table per set. A comp's name is derived again in each snapshot, so one
    id can read under two names in two selections. On 108,760 stored boards the patch snapshot
    and the 3-day snapshot share 24 of 26 ids; ids made from the core alone shared 17.
-6. The page shows the share of boards that fit no cluster.
+6. The job clusters a second time, over the boards that fit no comp of the first clustering. A
+   small comp beside a large one is not dense enough for the first clustering to separate, and
+   among the leftover boards it is. A centre the second clustering finds that is alike a comp
+   of the first is that comp's variant and is dropped. On 21,393 boards of patch 18.7 the second
+   clustering takes the comps from 26 to 37 and the boards that fit none from 17.7% to 11.3%.
+7. A group whose boards share only two units is a comp when it holds 0.4% of the boards: two
+   units that many boards are built around, with no third unit they agree on. A smaller group
+   that shares two units is not a comp.
+8. The page shows the share of boards that fit no cluster.
+
+Density clustering was compared with k-means and with a Gaussian mixture fitted by EM, each
+told the number of comps density clustering found (26). Each method was fitted on two random
+samples of 15,000 boards and compared on where every board lands.
+
+| | density | k-means | EM |
+|---|---|---|---|
+| groups with a core of three units | 26 of 26 | 20 of 26 | 18 of 26 |
+| boards in those groups | 82.3% | 75.8% | 72.9% |
+| agreement between two samples (adjusted Rand) | 0.997 to 0.999 | 0.916 | 0.835 |
+
+k-means and EM place every board, so the boards that are no comp are spread over the comps and
+blur their cores. EM's soft assignment has little to say here: it gives 97% of boards a
+probability above 0.99 for one group, and 1.7% of the boards density clustering places also fit
+a second comp. EM cannot choose the number of comps, because its BIC still improves at 80 groups.
+
+### Level-adjusted placement
+
+An average placement carries how its boards came to be. A board holds a five-cost unit because
+its player reached level 8 or 9, and a board that ends at level 9 places 3.81 on average
+whatever it holds, against 5.67 at level 7. On patch 18.7 the five-cost units average 3.89 and
+the one-cost units 4.56.
+
+The adjusted average compares each board with the boards that ended at its level: it is the
+average of every board, plus the mean of each board's placement less the average placement at
+its level (`context.py`). Adjusted, the five-cost units average 4.73 and the one-cost units
+4.29. A comp and an item carry both figures in the snapshot. The explorer computes the adjusted
+figure in the browser, against the boards of its file.
+
+The header's "level-adjusted" switch shows the adjusted figure in the Avg column of the comp
+list, the item stats and the explorer's tables, and the column reads "Adj". A comp's page shows
+both. Tiers, top 4 and win rates stay as measured. A subcomp, a flex package and an item of a
+comp's priority have no adjusted figure.
+
+The adjustment corrects for the level alone, and a level is in part a choice. A reroll comp
+that stays at level 7 by design is compared with boards that were stuck there, so it reads
+better adjusted than it is, and a comp that needs level 9 reads worse.
+
+### Trends
+
+A comp's trend compares its share of the boards of the selection's last 3 days with its share
+of the boards before them, both from one clustering (`context.py`). The 3 days end at the
+selection's newest match, not at the build, so a stale store still has a trend. A selection
+needs 1,000 boards on each side. The trend names a direction when the two shares are 2
+standard errors apart, and otherwise the change is within noise.
+
+The comp list has a Trend column, in points of play rate, with an arrow for a clear direction,
+and it sorts by that change. A comp's page shows the same figure and a line of its play rate
+by day, for each day with 200 boards.
 
 ### How item groups are derived
 
