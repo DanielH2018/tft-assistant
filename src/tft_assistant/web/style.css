@@ -393,7 +393,7 @@ body.maximized #maximize .grow, body:not(.maximized) #maximize .shrink { display
 .build-item.critical { border-color: var(--yellow); }
 .build-item.critical b { color: var(--yellow); font-weight: 600; }
 .needs { font-size: 11px; color: var(--muted); display: inline-flex; align-items: center; gap: 3px; margin-left: 4px; }
-.needs .item-icon { width: 18px; height: 18px; }
+.needs .item-icon { width: 23px; height: 23px; }
 .take { margin-bottom: 8px; align-items: center; }
 .specials { display: grid; grid-template-columns: repeat(4, max-content); gap: 3px 18px; align-items: center; justify-content: start; }
 .special-label { font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
