@@ -407,13 +407,10 @@ body.maximized #maximize .grow, body:not(.maximized) #maximize .shrink { display
 .needs { font-size: 11px; color: var(--muted); display: inline-flex; align-items: center; gap: 3px; margin-left: 4px; }
 .needs .item-icon { width: 23px; height: 23px; }
 .take { margin-bottom: 8px; align-items: center; }
-.specials { display: grid; grid-template-columns: repeat(4, max-content); gap: 3px 18px; align-items: center; justify-content: start; }
+.specials { display: grid; grid-template-columns: repeat(5, max-content); gap: 5px 18px; align-items: center; justify-content: start; }
 .special-label { font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
-.special-name { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-top: 5px; padding-top: 6px; border-top: 1px solid var(--surface0); }
-.special-label + .special-name { margin-top: 0; }
-.special-name .what { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.special-name .figures { font-size: 12px; color: var(--subtext); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.special-name .figures b { color: var(--text); }
+.special-item .figures { margin-left: 8px; font-size: 12px; color: var(--subtext); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.special-item .figures b { color: var(--text); }
 .specials .part { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; min-height: 26px; }
 .specials .part .unit-name { display: none; }
 .spare { margin-top: 8px; }
