@@ -104,7 +104,7 @@ body[data-view="explorer"] :is(#switches, #head, #comps, #slams, #roster), body:
 .explore-tables .explore-table, #explore .explore-table { width: 100%; }
 #explore .explore-table { margin: 12px 0; }
 .explore-table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.explore-table caption { text-align: left; font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; padding: 0 0 4px; }
+.explore-table caption { text-align: left; font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; padding: 0 0 4px; height: 26px; line-height: 22px; }
 .explore-table th { padding: 2px 6px; text-align: right; }
 .explore-table th:first-child { text-align: left; }
 .explore-table th button { all: unset; cursor: pointer; font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
@@ -187,6 +187,7 @@ body[data-view="explorer"] :is(#switches, #head, #comps, #slams, #roster), body:
 .stats-title { margin: 18px 0 6px; font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
 .stat-kinds { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
 .stat-kinds.sub { padding-left: 12px; }
+caption .stat-kinds { display: inline-flex; margin: 0 0 0 10px; vertical-align: middle; text-transform: none; letter-spacing: 0; font-weight: 400; }
 .stat-kinds button { font: inherit; font-size: 12px; color: var(--subtext); background: var(--crust); border: 1px solid var(--surface1); border-radius: 4px; padding: 2px 9px; cursor: pointer; }
 .stat-kinds button:hover { color: var(--text); }
 .stat-kinds button.on { color: var(--crust); background: var(--mauve); border-color: var(--mauve); }
@@ -413,4 +414,17 @@ table.items .rank { color: var(--muted); width: 16px; }
 #tip .tip-title { display: block; font-size: 13.5px; }
 #tip .tip-block { display: block; margin-top: 7px; padding-top: 7px; border-top: 1px solid var(--surface0); color: var(--subtext); }
 #tip .tip-block b { color: var(--text); }
+#tip .tip-units { display: flex; gap: 5px; }
+#tip .tip-head { display: flex; align-items: center; gap: 9px; }
+#tip .tip-head .item-icon { width: 36px; height: 36px; border-radius: 5px; flex: none; }
+#tip .tip-stats { display: block; color: var(--subtext); font-variant-numeric: tabular-nums; }
+#tip b[class^="stat-"] { font-weight: 600; }
+#tip b.stat-ad { color: var(--peach); } #tip b.stat-ap { color: var(--mauve); } #tip b.stat-as { color: var(--yellow); }
+#tip b.stat-armor { color: #f5a97f; } #tip b.stat-mr { color: #89dceb; } #tip b.stat-health { color: var(--green); }
+#tip b.stat-mana { color: #5b9bf5; } #tip b.stat-crit { color: var(--red); }
+#tip .tip-recipe { display: flex; align-items: center; gap: 6px; margin-top: 8px; color: var(--subtext); }
+#tip .tip-recipe .item-icon { width: 24px; height: 24px; border-radius: 4px; }
+#tip .tip-holders { margin-top: 9px; padding: 6px 8px 8px; border: 1px solid var(--yellow); border-radius: 5px; }
+#tip .tip-holders b { display: block; margin-bottom: 5px; color: var(--yellow); }
+#tip .tip-units img { display: block; width: 34px; height: 34px; border-radius: 5px; border-width: 2px; border-style: solid; }
 table.stats tbody tr.picked { background: var(--surface0); }

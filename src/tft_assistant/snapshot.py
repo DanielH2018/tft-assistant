@@ -387,7 +387,6 @@ def build_snapshot(
                 "icon": static.units[unit].icon,
                 "planner_code": static.units[unit].planner_code,
                 "row": usual_row(static.units[unit]),
-                "stats": static.units[unit].stats,
                 "ability": static.units[unit].ability,
             }
             for unit in sorted(units)
@@ -400,6 +399,7 @@ def build_snapshot(
                 "emblem_of": static.items[item].emblem_of,
                 "radiant_of": static.items[item].radiant_of,
                 "desc": static.items[item].description,
+                "stats": static.items[item].stats,
                 "defensive": static.items[item].is_defensive,
             }
             for item in sorted(items)

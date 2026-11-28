@@ -237,8 +237,12 @@ play, whether or not a comp builds it. The static data also holds earlier sets' 
 other component names, so the components in play are the ones the comps' own items are made of.
 The number on an item is how many comps of tier B or better build it, counted from each comp's
 item priority, its key units' builds and its emblems. An item a third of those comps build is
-outlined as safe. An item none builds is dimmed. A hover card names the comps and the unit that
-holds the item in each.
+outlined as safe. An item none builds is dimmed. An item's hover card, here and wherever an item is drawn, opens on its picture, its name and
+the stats it adds, then what it does and the pictures of its components. In the grid the card
+also draws the six units that hold the item on the largest share of their itemised boards,
+under "Recommended holders". A stat's name in an item's text or a unit's ability takes the
+stat's colour: attack damage orange, ability power purple, health green, mana a darker blue and
+magic resist a lighter one. It names no comp: the operator asked for holders alone on 2026-11-28.
 
 A click on a component lights its row and column. A click on an item picks it, which orders
 the item groups for it and stays on the tab; a second click, or *Clear*, undoes it.
@@ -510,13 +514,12 @@ A trait's card and an item's card say what the thing does, in the game's own wor
 (`descriptions.py`). The operator asked for descriptions on 2026-11-26, deferred them, and on
 2026-11-28 asked for whatever could be built, units included. What Set 18's data holds:
 
-- **A unit's card gives its stats at one star, its mana and its ability's text.** The data holds
-  the numbers of two abilities in 74, so a number it lacks reads `?` and the sentence stays:
-  "deals ? (Attack Damage + Ability Power) physical damage". What the ability does and what it
-  grows with is worth reading without the number. The stats and the ability are added once the
-  pointer has rested on the unit for 450 ms: the tall card covers the tiles under it, and a
-  reader picking units from the roster needs to see the row. They are not written into every
-  tile of the page.
+- **A unit's card gives its ability's text.** The data holds the numbers of two abilities in
+  74, so a number it lacks reads `?` and the sentence stays: "deals ? (Attack Damage + Ability
+  Power) physical damage". What the ability does and what it grows with is worth reading
+  without the number. The card opens whole, with no wait. It gives no health, damage or other
+  base stat: the operator ruled them out on 2026-11-28. The ability is added when the card
+  opens, so it is not written into every tile of the page.
 
 - **Items are filled in from their own values.** 605 of the set's 776 items have a text. An
   emblem has none in the data and gets "The holder gains the X trait." A line that names a value
@@ -800,7 +803,7 @@ ignored. The side panel shows the boards that pass, with their average placement
 rates. The pane has three tables, Units, Items and Traits. A row gives its play rate under the
 filter, its placement, the difference from the average of the boards that pass, top 4 and win.
 The names switch hides a row's name and leaves its picture, here and in the Items tab's table of
-holders; the hover card still names it. A trait keeps its name: its picture alone does not tell one trait from another. A row's average placement and its delta from the boards' own average are two columns. The units and the items tables fill the page side by side. The traits table and the star
+holders; the hover card still names it. A trait keeps its name: its picture alone does not tell one trait from another. The items table has the kind buttons of the Items tab's stats, and an item too rare for a row there is under Other. A row's average placement and its delta from the boards' own average are two columns. The units and the items tables fill the page side by side. The traits table and the star
 levels table are short, so they sit in the list pane under the figures, where the pane was
 empty. A click on a row adds it as a filter, and a column sorts both ways. The units table leaves out a unit
 the filters name: it is on every board that passes, so its row would say nothing. With one unit in the

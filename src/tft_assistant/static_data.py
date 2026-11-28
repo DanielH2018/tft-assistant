@@ -39,8 +39,6 @@ class Unit:
     icon: str | None = None
     planner_code: int | None = None
     """The unit's number in Riot's team planner, which a team code is made of."""
-    stats: str = ""
-    """The unit at one star, as a line: health, damage, attack speed, armor, magic resist, range, mana."""
     ability: str = ""
     """The ability's name, then what it does."""
 
@@ -77,6 +75,35 @@ class Item:
     """The recipe has a defensive component and no offensive one, as the set file lists them."""
     is_artifact: bool = False
     description: str = ""
+    stats: str = ""
+    """The stats the item adds to its holder, as a line: "+20% Crit Chance · +150 Health"."""
+
+
+_ITEM_STATS = {
+    "AD": ("Attack Damage", True),
+    "AP": ("Ability Power", False),
+    "AS": ("Attack Speed", True),
+    "CritChance": ("Crit Chance", True),
+    "Health": ("Health", False),
+    "Armor": ("Armor", False),
+    "MagicResist": ("Magic Resist", False),
+    "ManaRegen": ("Mana Regen", False),
+    "Mana": ("Mana", False),
+}
+"""The effect of an item that is a plain stat: its name on the card, and whether it is a percentage."""
+
+
+def _item_stats(item: dict[str, Any], described: Mapping[str, dict[str, Any]]) -> str:
+    """The stats an item adds, read where its text is read. The data writes some percentages as fractions."""
+    effects = item.get("effects") or described.get((item.get("name") or "").lower(), {}).get("effects") or {}
+    parts = []
+    for key, (name, percent) in _ITEM_STATS.items():
+        value = effects.get(key)
+        if not value:
+            continue
+        shown = value * 100 if percent and abs(value) < 2 else value
+        parts.append(f"+{round(shown, 1):g}{'%' if percent else ''} {name}")
+    return " · ".join(parts)
 
 
 def _item_text(item: dict[str, Any], described: Mapping[str, dict[str, Any]], emblem_of: Trait | None) -> str:
@@ -90,23 +117,6 @@ def _item_text(item: dict[str, Any], described: Mapping[str, dict[str, Any]], em
         if text:
             return text
     return f"The holder gains the {emblem_of.name} trait." if emblem_of else ""
-
-
-def _stat_line(stats: Mapping[str, Any]) -> str:
-    """A unit's stats at one star. A summoned unit has none, and gets an empty line."""
-    if not stats.get("hp"):
-        return ""
-    parts = [
-        f"{stats['hp']:g} Health",
-        f"{stats['damage']:g} Attack Damage" if stats.get("damage") else "",
-        f"{stats.get('attackSpeed') or 0:.2f} Attack Speed",
-        f"{stats.get('armor') or 0:g} Armor",
-        f"{stats.get('magicResist') or 0:g} Magic Resist",
-        f"range {stats.get('range') or 0:g}",
-    ]
-    if stats.get("mana"):
-        parts.append(f"Mana {stats.get('initialMana') or 0:g}/{stats['mana']:g}")
-    return " · ".join(part for part in parts if part)
 
 
 def _ability_text(ability: Mapping[str, Any]) -> str:
@@ -228,7 +238,6 @@ class StaticData:
                 unit.get("role"),
                 _icon_url(unit.get("tileIcon") or unit.get("squareIcon")),
                 planner.get(unit["apiName"], planner_by_name.get((unit["name"] or "").split(" (")[0])),
-                _stat_line(unit.get("stats") or {}),
                 _ability_text(unit.get("ability") or {}),
             )
             for unit in entry["champions"]
@@ -253,6 +262,7 @@ class StaticData:
                 _is_defensive(item.get("composition") or (), defensive, offensive),
                 item["apiName"].startswith(artifact_starts),
                 _item_text(item, described, traits.get(_emblem_trait(item, trait_by_name) or "")),
+                _item_stats(item, described),
             )
             for item in records
         }
