@@ -198,7 +198,7 @@ function categoriesHtml(comp) {
 //   "unit: item"           boards where that unit holds that item
 //   "3 star unit"          boards that field the unit at that star level; "unit 3*" too, and
 //                          "3 star unit: item" for the unit at that level holding the item
-Object.assign(state, { exploreFilters: [], exploreFilter: "", exploreSort: "play", exploreAscending: false, exploreHolder: true, exploreKind: null });
+Object.assign(state, { exploreFilters: [], exploreFilter: "", exploreSort: "play", exploreAscending: false, exploreHolder: true, exploreKind: "craftable" });
 const explored = new Map();
 // A row needs this many boards and this share of the boards that pass, so one board does not
 // read as a 1.00 average.
@@ -703,7 +703,7 @@ const STAT_COLUMNS = [
   ["Win", "win", (a, b) => b.win_rate - a.win_rate],
   ["Play", "play", (a, b) => b.share - a.share],
 ];
-Object.assign(state, { statKind: null, emblemCraft: null, statSort: "avg", statAscending: false });
+Object.assign(state, { statKind: "craftable", emblemCraft: null, statSort: "avg", statAscending: false });
 function itemStatsHtml() {
   const stats = snap().item_stats || [];
   if (!stats.length) return "";
