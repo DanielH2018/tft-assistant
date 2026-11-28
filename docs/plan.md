@@ -754,6 +754,38 @@ notice names, `tft-encounters.json`, is not published, and the static data holds
 encounter. Encounters take the same shape once it is: a list from the static data, and a comp's
 edit that names the ones it wants.
 
+### Augments from TFT Academy's guides
+
+No match records an augment, so the build takes a comp's augments from TFT Academy, which
+publishes a guide for each comp of its tier list (`academy.py`). The tier list's page carries
+every guide as data, and a guide names its augments, its final board and the unit it is built
+around by Riot's own ids, which are the ids the set's data uses.
+
+- The build reads `https://tftacademy.com/tierlist/comps` at most once in six hours and keeps
+  a copy beside the static data. A fetch that fails, or a page with no guides in it, leaves
+  the last copy in use. A build with no copy has no guides and builds its comps all the same.
+- It keeps the published guides of the set: tiers S, A, B and C. A guide marked not public or
+  of another tier is a draft.
+- A comp takes the guide built around one of its key units whose final board holds 75% of the
+  comp's core. Among those, the guide built around the comp's own carry wins, then the one
+  whose board holds more of the core, then the better tier. On patch 18.7, 31 of 37 comps
+  have a guide. One guide can serve two comps.
+- The snapshot carries the guide's title, tier, link, augments and the order it takes the
+  kinds of augment in (`comp.guide`). An augment is listed under the id the page lists it by:
+  the set's data names 181 of its 411 augments under a second id, which `Augment.aliases`
+  holds. An augment the set's data does not list is left out, which drops 8 of about 250.
+
+On the page a comp shows its guide's augments until the reader chooses their own. The first
+change copies the guide's list into the reader's edit with that change made, so the reader's
+list starts from the guide's. A line under the augments names the guide, links to it, and
+gives the order of the kinds. "Use the guide's" drops the reader's list. The comp list's
+filter and the Augments tab read whichever list shows.
+
+The build writes no edit: the guide's augments are part of the snapshot, and the reader's
+list stays the reader's. The crawler therefore calls one more host, `tftacademy.com`, whose
+`robots.txt` allows the tier list. The guides are TFT Academy's work, which is one more
+reason the page stays private.
+
 ### Comp names
 
 A comp is named `<main trait> <main carry>`. The main trait is the comp's largest vertical, a

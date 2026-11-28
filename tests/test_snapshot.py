@@ -6,10 +6,11 @@ from datetime import UTC, datetime
 import pytest
 from conftest import A_CORE
 
+from tft_assistant.academy import Guide
 from tft_assistant.build import build_site
 from tft_assistant.comp_ids import CompIds
 from tft_assistant.snapshot import SCHEMA, below_master, build_snapshot, components_in_order
-from tft_assistant.static_data import Item
+from tft_assistant.static_data import Augment, Item
 from tft_assistant.store import Selection
 
 NOW = datetime(2026, 12, 3, 12, tzinfo=UTC)
@@ -54,6 +55,32 @@ def test_a_comp_and_an_item_carry_a_level_adjusted_average_and_a_short_selection
     assert comp_a["avg_placement"] == pytest.approx(3.6) and comp_a["avg_adjusted"] != comp_a["avg_placement"]
     assert comp_a["trend"] is None and snapshot["recent_days"] == 3
     assert all("avg_adjusted" in stat for stat in snapshot["item_stats"])
+
+
+def test_a_comp_carries_its_guide_with_the_augments_the_set_lists_under_the_ids_it_lists_them_by(planted_boards, planted_static, tmp_path):
+    static = dataclasses.replace(planted_static, augments={"Hunt": Augment("Hunt", "The Hunt", "Gain 4 gold.", None, 1, aliases=("Old_Hunt",))})
+    guide = Guide("Alpha reroll", "alpha-reroll", "S", "A1", frozenset(A_CORE), ("Old_Hunt", "Hunt", "Unlisted"), ("ECON", "ITEMS"))
+
+    comp_a, comp_b = build_snapshot(
+        "Patch 19.1",
+        Selection(19, 1100, since=NOW),
+        planted_boards,
+        static,
+        built_at=NOW,
+        newest_match=None,
+        ids=CompIds(tmp_path / "comp-ids.json"),
+        floors={},
+        guides=[guide],
+    )["comps"]
+
+    assert comp_a["guide"] == {
+        "title": "Alpha reroll",
+        "tier": "S",
+        "url": "https://tftacademy.com/tierlist/comps/alpha-reroll",
+        "augments": ["Hunt"],
+        "priority": ["Econ", "Items"],
+    }
+    assert comp_b["guide"] is None
 
 
 def test_every_unit_item_and_trait_a_comp_names_is_in_the_lookup_tables(snapshot):

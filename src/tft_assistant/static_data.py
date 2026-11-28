@@ -183,6 +183,8 @@ class Augment:
     """The traits the data ties the augment to."""
     stages: tuple[int, ...] = ()
     """Which of a game's three augment picks offer it: 1 is the pick at stage 2-1, 2 at 3-2, 3 at 4-2."""
+    aliases: tuple[str, ...] = ()
+    """The other ids the data lists this augment under."""
 
 
 _TIER_TAGS = {"{d11fd6d5}": 1, "{ce1fd21c}": 2, "{cf1fd3af}": 3}
@@ -230,7 +232,13 @@ def _one_per_name(augments: Iterable[Augment]) -> dict[str, Augment]:
         kept[(augment.name, augment.tier)] = (
             augment
             if first is None
-            else replace(first, icon=first.icon or augment.icon, traits=first.traits or augment.traits, stages=first.stages or augment.stages)
+            else replace(
+                first,
+                icon=first.icon or augment.icon,
+                traits=first.traits or augment.traits,
+                stages=first.stages or augment.stages,
+                aliases=(*first.aliases, augment.api_name),
+            )
         )
     return {augment.api_name: augment for augment in kept.values()}
 

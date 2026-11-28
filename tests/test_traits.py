@@ -159,7 +159,7 @@ def test_an_augment_takes_its_tier_and_picks_from_its_tags_and_is_listed_once_wi
 
     assert augments == {
         "A_Hunt": Augment("A_Hunt", "The Hunt", "Gain 4 gold.", f"{ICON_BASE}assets/augments/the-hunt-iii.png", 2, ("T_Hunter",), (1, 3)),
-        "A_Vault": Augment("A_Vault", "Vault", "Open a vault.", f"{ICON_BASE}assets/augments/vault-ii.png", 2, (), (2,)),
+        "A_Vault": Augment("A_Vault", "Vault", "Open a vault.", f"{ICON_BASE}assets/augments/vault-ii.png", 2, (), (2,), ("Old_Vault",)),
         "A_Quest": Augment("A_Quest", "Quest", "Go.", None, 1),
     }
 
