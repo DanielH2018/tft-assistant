@@ -20,7 +20,7 @@ from tft_assistant.static_data import CACHE_DIR
 
 ICON_DIR = "icons"
 _MAX_AGE_SECONDS = 7 * 24 * 3600
-_TABLES = ("units", "traits", "items")
+_TABLES = ("units", "traits", "items", "augments")
 
 
 def _fetch(url: str) -> bytes:
