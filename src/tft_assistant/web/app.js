@@ -13,11 +13,10 @@ const tipOf = (...lines) => `data-tip="${esc(lines.filter(Boolean).join("\n"))}"
 
 // A table cell for a placement less the average it is compared with. A difference that rounds to
 // nothing reads 0.00, with no sign.
-// The average placement a row shows: the level-adjusted one under the switch, where the row has one.
-function avgOf(row) {
-  return state.adjusted && row.avg_adjusted != null ? row.avg_adjusted : row.avg_placement;
-}
-const avgLabel = () => (state.adjusted ? "Adj" : "Avg");
+// A row's level-adjusted average as its cell shows it. Every table draws the cell, and the
+// stylesheet shows it under the header's switch.
+const adjusted = (row) => (row.avg_adjusted == null ? "" : row.avg_adjusted.toFixed(2));
+const ADJ_TIP = "The average placement among boards that ended at the same level.";
 // How many points of play rate a comp gained in the selection's last days, or null without a trend.
 function trendOf(comp) {
   return comp.trend ? (comp.trend.recent_share - comp.trend.earlier_share) * 100 : null;
@@ -148,6 +147,7 @@ function subcompRow(comp, sub) {
     <span class="c-level"></span>
     <span class="c-core">${sub.units.map((id) => unitTile(id, "s")).join("")}</span>
     <span class="c-avg num">${sub.avg_placement.toFixed(2)}</span>
+    <span class="c-adj num"></span>
     <span class="c-top4 num">${pct(sub.top4)}</span>
     <span class="c-win num">${pct(sub.win_rate)}</span>
     <span class="c-play num">${(comp.share * sub.share * 100).toFixed(1)}%</span>
@@ -557,21 +557,21 @@ function exploreStats(boards, holder, starred) {
   return { all: all.get("all") || [0, 0, 0, 0, 0], units, items, traits, levels };
 }
 
-// A row's average placement, or under the switch how far its boards place from the boards of their levels.
-const exploreAvg = (row) => row[state.adjusted ? 4 : 1] / row[0];
 const EXPLORE_COLUMNS = [
   ["play", "Play", (a, b) => b[1][0] - a[1][0]],
-  ["avg", "Avg", (a, b) => exploreAvg(a[1]) - exploreAvg(b[1])],
+  ["avg", "Avg", (a, b) => a[1][1] / a[1][0] - b[1][1] / b[1][0]],
+  // A row holds how far its boards place from the boards of their levels, which orders the adjusted averages.
+  ["adj", "Adj", (a, b) => a[1][4] / a[1][0] - b[1][4] / b[1][0]],
   // The delta is the average less one number for the whole table, so it sorts as the average does.
-  ["delta", "Delta", (a, b) => exploreAvg(a[1]) - exploreAvg(b[1])],
+  ["delta", "Delta", (a, b) => a[1][1] / a[1][0] - b[1][1] / b[1][0]],
   ["top4", "Top 4", (a, b) => b[1][2] / b[1][0] - a[1][2] / a[1][0]],
   ["win", "Win", (a, b) => b[1][3] / b[1][0] - a[1][3] / a[1][0]],
 ];
 // One table of the explorer. `show` gives a row's picture and name, and `ask` the filter a click adds.
 function exploreTable(title, counts, total, show, ask) {
-  const overall = exploreAvg(total);
+  const overall = total[1] / total[0];
   // An adjusted average is a distance from the boards of the same level, shown from the average of every board.
-  const base = state.adjusted ? explored.get(snap().explorer).overall : 0;
+  const base = explored.get(snap().explorer).overall;
   const floor = Math.max(EXPLORE_BOARDS, EXPLORE_SHARE * total[0]);
   const order = EXPLORE_COLUMNS.find(([key]) => key === state.exploreSort)[2];
   const rows = [...counts]
@@ -579,21 +579,21 @@ function exploreTable(title, counts, total, show, ask) {
     .sort((a, b) => (state.exploreAscending ? -1 : 1) * order(a, b))
     .slice(0, EXPLORE_ROWS)
     .map(([key, row]) => {
-      const avg = exploreAvg(row);
+      const avg = row[1] / row[0];
       const apart = avg - overall;
       return `<tr data-explore="${esc(ask(key))}" ${tipOf(`On ${row[0].toLocaleString()} of these ${total[0].toLocaleString()} boards.`, "Click to add it to the filters.")}>
         <td><span class="explore-name">${show(key)}</span></td>
         <td>${pct(row[0] / total[0])}</td>
-        <td>${(base + avg).toFixed(2)}</td>${deltaCell(apart)}
+        <td>${avg.toFixed(2)}</td><td class="adj">${(base + row[4] / row[0]).toFixed(2)}</td>${deltaCell(apart)}
         <td>${pct(row[2] / row[0])}</td><td>${pct(row[3] / row[0])}</td></tr>`;
     });
   const head = EXPLORE_COLUMNS.map(([key, label]) => {
     const arrow = key === state.exploreSort ? `<span class="arrow">${state.exploreAscending ? "▲" : "▼"}</span>` : "";
-    const tip = key === "delta" ? tipOf("The average placement less that of all these boards.") : "";
-    return `<th class="${key === state.exploreSort ? "sorted" : ""}" ${tip}><button data-explore-sort="${key}">${key === "avg" ? avgLabel() : label}${arrow}</button></th>`;
+    const tip = key === "delta" ? tipOf("The average placement less that of all these boards.") : key === "adj" ? tipOf(ADJ_TIP) : "";
+    return `<th class="${key === "adj" ? "adj" : ""} ${key === state.exploreSort ? "sorted" : ""}" ${tip}><button data-explore-sort="${key}">${label}${arrow}</button></th>`;
   }).join("");
   return `<table class="explore-table"><caption>${title}</caption><thead><tr><th></th>${head}</tr></thead>
-    <tbody>${rows.join("") || `<tr><td colspan="6" class="note">Nothing is on ${Math.ceil(floor)} of these boards.</td></tr>`}</tbody></table>`;
+    <tbody>${rows.join("") || `<tr><td colspan="7" class="note">Nothing is on ${Math.ceil(floor)} of these boards.</td></tr>`}</tbody></table>`;
 }
 
 function renderExplorer() {
@@ -913,7 +913,8 @@ const EMBLEM_KINDS = [
 // Each column's own order puts the best or the most first, as in the comp list.
 const STAT_COLUMNS = [
   ["Item", "name", (a, b) => itemName(a.item).localeCompare(itemName(b.item))],
-  ["Avg", "avg", (a, b) => avgOf(a) - avgOf(b)],
+  ["Avg", "avg", (a, b) => a.avg_placement - b.avg_placement],
+  ["Adj", "adj", (a, b) => a.avg_adjusted - b.avg_adjusted],
   ["Top 4", "top4", (a, b) => b.top4 - a.top4],
   ["Win", "win", (a, b) => b.win_rate - a.win_rate],
   ["Play", "play", (a, b) => b.share - a.share],
@@ -937,14 +938,14 @@ function itemStatsHtml() {
       (stat) => `<tr data-slam="${esc(stat.item)}" class="${state.items.includes(stat.item) ? "picked" : ""}" ${tipOf(`On ${stat.boards.toLocaleString()} boards. Click to list the units that hold it.`)}>
         <td><span class="stat-item">${itemIcon(stat.item)} ${itemName(stat.item)}</span></td>
         <td><span class="stat-holders">${stat.kind === "other" ? "" : itemHolders(stat.item).slice(0, STAT_HOLDERS).map((id) => unitTile(id, "s")).join("")}</span></td>
-        <td class="num">${avgOf(stat).toFixed(2)}</td><td class="num">${pct(stat.top4)}</td>
+        <td class="num">${stat.avg_placement.toFixed(2)}</td><td class="num adj">${adjusted(stat)}</td><td class="num">${pct(stat.top4)}</td>
         <td class="num">${pct(stat.win_rate)}</td><td class="num">${(stat.share * 100).toFixed(1)}%</td>
       </tr>`,
     );
   const head = STAT_COLUMNS.map(([label, key]) => {
     const arrow = key === state.statSort ? `<span class="arrow">${state.statAscending ? "▲" : "▼"}</span>` : "";
     const holders = key === "name" ? `<th ${tipOf("The units that hold the item on the largest share of their itemised boards.")}>Holders</th>` : "";
-    return `<th class="${key === "name" ? "" : "num"} ${key === state.statSort ? "sorted" : ""}"><button data-stat-sort="${key}">${key === "avg" ? avgLabel() : label}${arrow}</button></th>${holders}`;
+    return `<th class="${key === "name" ? "" : "num"} ${key === "adj" ? "adj" : ""} ${key === state.statSort ? "sorted" : ""}" ${key === "adj" ? tipOf(ADJ_TIP) : ""}><button data-stat-sort="${key}">${label}${arrow}</button></th>${holders}`;
   }).join("");
   return `<h3 class="stats-title">Item stats <span class="info" tabindex="0" ${tipOf("How the boards that hold an item place. A board holds an artifact or a radiant item because it was ahead or was offered one, so their figures say less about the item.")}>i</span></h3>
     <div class="stat-kinds">${kinds}</div>${emblems}
@@ -993,8 +994,8 @@ function renderList() {
   el("head").innerHTML = COLUMNS.map(([label, sort, column]) => {
     const cell = `class="${column} ${column === state.column ? "sorted" : ""}"`;
     const arrow = column === state.column ? `<span class="arrow">${state.ascending ? "▲" : "▼"}</span>` : "";
-    const shown = label === "Avg" ? avgLabel() : label;
-    const tip = column.startsWith("c-trend") ? tipOf(`The points of play rate a comp gained in the last ${s.recent_days} days of these matches. An arrow marks a change beyond noise.`) : "";
+    const shown = label;
+    const tip = column.startsWith("c-adj") ? tipOf(ADJ_TIP) : column.startsWith("c-trend") ? tipOf(`The points of play rate a comp gained in the last ${s.recent_days} days of these matches. An arrow marks a change beyond noise.`) : "";
     return sort ? `<button data-sort="${sort}" data-column="${column}" ${cell} ${tip}>${shown}${arrow}</button>` : `<span ${cell}>${shown}</span>`;
   }).join("");
   el("low-play").checked = state.lowPlay;
@@ -1009,7 +1010,8 @@ function renderList() {
         <span class="c-name">${subcompsOf(comp).length ? `<button class="expand" data-expand="${comp.id}" title="${isExpanded(comp) ? "Hide" : "List"} its subcomps">${isExpanded(comp) ? "▾" : "▸"}</button>` : `<span class="no-subs"></span>`}${esc(nameOf(comp))}</span>
         <span class="c-level">${comp.roll_level}</span>
         <span class="c-core">${comp.core.map((id) => unitTile(id, "s")).join("")}</span>
-        <span class="c-avg num">${avgOf(comp).toFixed(2)}</span>
+        <span class="c-avg num">${comp.avg_placement.toFixed(2)}</span>
+        <span class="c-adj num">${adjusted(comp)}</span>
         <span class="c-top4 num">${pct(comp.top4)}</span>
         <span class="c-win num">${pct(comp.win_rate)}</span>
         <span class="c-play num">${(comp.share * 100).toFixed(1)}%</span>
@@ -1336,7 +1338,8 @@ function pivotsFrom(comp, unit, group) {
 // A second click on the sorted column turns it round.
 const SORTS = {
   play: (a, b) => b.share - a.share,
-  avg: (a, b) => avgOf(a) - avgOf(b),
+  avg: (a, b) => a.avg_placement - b.avg_placement,
+  adj: (a, b) => a.avg_adjusted - b.avg_adjusted,
   trend: (a, b) => (trendOf(b) ?? -Infinity) - (trendOf(a) ?? -Infinity),
   top4: (a, b) => b.top4 - a.top4,
   win: (a, b) => b.win_rate - a.win_rate,
@@ -1350,6 +1353,7 @@ const COLUMNS = [
   ["Level", "level", "c-level"],
   ["Core", null, "c-core"],
   ["Avg", "avg", "c-avg num"],
+  ["Adj", "adj", "c-adj num"],
   ["Top 4", "top4", "c-top4 num"],
   ["Win", "win", "c-win num"],
   ["Play", "play", "c-play num"],
@@ -1658,7 +1662,8 @@ const NARROWEST_LIST = 260;
 // The list is never wider than the width that shows all of its columns: the Comp column's width
 // and what the stylesheet states for the rest. A wider list would only add empty space and take
 // it from the comp page.
-const OTHER_COLUMNS = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--other-columns"));
+// The switch for the adjusted column changes this width, so it is read when it is used.
+const otherColumns = () => parseFloat(getComputedStyle(document.body).getPropertyValue("--other-columns"));
 // The comp page's least width leaves the list its full width in a window 1,024 pixels wide.
 const NARROWEST_DETAIL = 300;
 const storedWidth = (key) => (localStorage.getItem(key) ? Number(localStorage.getItem(key)) : "");
@@ -1667,7 +1672,7 @@ const storedWidth = (key) => (localStorage.getItem(key) ? Number(localStorage.ge
 function applyListWidth() {
   const asked = storedWidth(LIST_WIDTH);
   if (asked === "") document.body.style.removeProperty("--list-width");
-  else document.body.style.setProperty("--list-width", `${Math.min(asked, OTHER_COLUMNS + nameWidth)}px`);
+  else document.body.style.setProperty("--list-width", `${Math.min(asked, otherColumns() + nameWidth)}px`);
   document.body.classList.toggle("maximized", asked === 0);
   fitWidth();
 }
@@ -1703,12 +1708,21 @@ el("divider").addEventListener("pointerup", () => document.body.classList.remove
 el("divider").addEventListener("dblclick", () => setListWidth(""));
 
 const ADJUSTED = "tft-assistant.adjusted";
-state.adjusted = Boolean(localStorage.getItem(ADJUSTED));
-el("adjusted").checked = state.adjusted;
+// The switch shows a column of adjusted averages beside the measured ones, in every table.
+// A table sorted by that column goes back to the measured average when the column goes.
+const showAdjusted = (shown) => {
+  el("adjusted").checked = state.adjusted = shown;
+  document.body.classList.toggle("adjusted", shown);
+  if (!shown && state.sort === "adj") Object.assign(state, { sort: "avg", column: "c-avg num" });
+  if (!shown && state.statSort === "adj") state.statSort = "avg";
+  if (!shown && state.exploreSort === "adj") state.exploreSort = "avg";
+};
+showAdjusted(Boolean(localStorage.getItem(ADJUSTED)));
 el("adjusted").addEventListener("change", (event) => {
-  state.adjusted = event.target.checked;
+  showAdjusted(event.target.checked);
   if (state.adjusted) localStorage.setItem(ADJUSTED, "1");
   else localStorage.removeItem(ADJUSTED);
+  applyListWidth();
   renderList();
 });
 
@@ -2919,18 +2933,117 @@ el("head").addEventListener("click", (event) => {
     renderList();
   }
 });
+// The names the filter box can complete in the open view, each as { kind, name, icon }: a name
+// is offered only where the view's filter can match it.
+const COMPLETIONS = 8;
+const SUGGEST_KINDS = ["unit", "trait", "item", "augment"];
+function completable() {
+  const s = snap();
+  const of = {
+    unit: (id) => s.units[id] && { kind: "unit", name: s.units[id].name, icon: s.units[id].icon },
+    trait: (id) => s.traits[id] && { kind: "trait", name: s.traits[id].name, icon: s.traits[id].icon },
+    item: (id) => s.items[id] && { kind: "item", name: s.items[id].name, icon: s.items[id].icon },
+    augment: (id) => s.augments[id] && { kind: "augment", name: s.augments[id].name, icon: s.augments[id].icon, tier: s.augments[id].tier },
+  };
+  const grouped = s.item_groups.flatMap((group) => group.units);
+  // The comps the kept filters leave, so a name taken from the list never empties it.
+  const left = () => {
+    const typed = state.filter;
+    state.filter = "";
+    const comps = visibleComps();
+    state.filter = typed;
+    return comps;
+  };
+  const ids = {
+    comps: (comps = left()) => ({
+      unit: comps.flatMap((comp) => [...comp.core, ...comp.flex.flat().flatMap((p) => p.units)]),
+      trait: comps.flatMap((comp) => comp.traits.map((trait) => trait.trait)),
+      item: comps.flatMap((comp) => [...comp.items.map((pick) => pick.item), ...comp.key_units.flatMap((key) => key.build.map((note) => note.item)), ...comp.specials.map((special) => special.item)]),
+      augment: comps.flatMap(augmentsOf),
+    }),
+    items: () => ({ unit: grouped, trait: grouped.flatMap((id) => unitOf(id).traits) }),
+    augments: () => ({ augment: Object.keys(s.augments), trait: Object.values(s.augments).flatMap((augment) => augment.traits) }),
+    explorer: () => ({ unit: Object.keys(s.units), trait: Object.keys(s.traits), item: (s.item_stats || []).map((stat) => stat.item) }),
+  }[state.view];
+  if (!ids) return [];
+  const found = new Map();
+  for (const [kind, list] of Object.entries(ids())) {
+    for (const id of new Set(list)) {
+      const entry = of[kind](id);
+      if (entry && !found.has(`${kind} ${entry.name}`)) found.set(`${kind} ${entry.name}`, entry);
+    }
+  }
+  return [...found.values()];
+}
+// The names that complete what is typed: the ones that start with it, then the ones with a word
+// that starts with it, then the ones that hold it.
+function completions(typed) {
+  const text = typed.trim().toLowerCase();
+  if (!text) return [];
+  const rank = (name) => (name.startsWith(text) ? 0 : name.split(/\s+/).some((word) => word.startsWith(text)) ? 1 : name.includes(text) ? 2 : 3);
+  return completable()
+    .map((entry) => [rank(entry.name.toLowerCase()), entry])
+    .filter(([ranked]) => ranked < 3)
+    .sort((a, b) => a[0] - b[0] || SUGGEST_KINDS.indexOf(a[1].kind) - SUGGEST_KINDS.indexOf(b[1].kind) || a[1].name.localeCompare(b[1].name))
+    .slice(0, COMPLETIONS)
+    .map(([, entry]) => entry);
+}
+Object.assign(state, { suggested: [], suggestAt: -1 });
+function drawSuggestions(open = document.activeElement === el("filter")) {
+  state.suggested = open ? completions(el("filter").value) : [];
+  state.suggestAt = Math.min(state.suggestAt, state.suggested.length - 1);
+  const list = el("suggestions");
+  list.hidden = !state.suggested.length;
+  list.innerHTML = state.suggested
+    .map((entry, at) => {
+      const picture = entry.icon ? `<img src="${esc(entry.icon)}" alt="">` : `<span class="blank">${esc(entry.name.slice(0, 1))}</span>`;
+      return `<li data-suggest="${at}" class="${at === state.suggestAt ? "on" : ""}"><span class="suggest-icon ${entry.kind} tier${entry.tier || 0}">${picture}</span><span class="suggest-name">${esc(entry.name)}</span><span class="note">${entry.kind}</span></li>`;
+    })
+    .join("");
+}
+// Keeps a suggestion as a filter, in place of what is typed.
+function takeSuggestion(at) {
+  const [kept, typed] = filterKeys();
+  state[kept].push(state.suggested[at].name);
+  el("filter").value = state[typed] = "";
+  state.suggestAt = -1;
+  renderFilters();
+  drawSuggestions();
+}
+el("suggestions").addEventListener("mousedown", (event) => {
+  const picked = event.target.closest("[data-suggest]");
+  // The box keeps its focus, so a second filter can follow.
+  event.preventDefault();
+  if (picked) takeSuggestion(Number(picked.dataset.suggest));
+});
+el("filter").addEventListener("focus", () => drawSuggestions(true));
+el("filter").addEventListener("blur", () => drawSuggestions(false));
 el("filter").addEventListener("input", (event) => {
   state[filterKeys()[1]] = event.target.value;
+  state.suggestAt = -1;
   renderList();
+  drawSuggestions();
 });
 // Enter keeps the typed filter and starts another. Backspace in an empty box removes the last kept one.
+// The arrow keys move through the suggestions, Enter or Tab takes the marked one, and Escape closes them.
 el("filter").addEventListener("keydown", (event) => {
   const box = event.target;
   const [kept, typed] = filterKeys();
-  if (event.key === "Enter" && box.value.trim()) {
+  const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+  if (step && state.suggested.length) {
+    event.preventDefault();
+    state.suggestAt = (state.suggestAt + step + state.suggested.length + (state.suggestAt < 0 && step < 0 ? 1 : 0)) % state.suggested.length;
+    drawSuggestions();
+  } else if ((event.key === "Enter" || event.key === "Tab") && state.suggestAt >= 0) {
+    event.preventDefault();
+    takeSuggestion(state.suggestAt);
+  } else if (event.key === "Escape" && state.suggested.length) {
+    drawSuggestions(false);
+  } else if (event.key === "Enter" && box.value.trim()) {
     state[kept].push(box.value.trim());
     box.value = state[typed] = "";
     renderFilters();
+    drawSuggestions();
   } else if (event.key === "Backspace" && !box.value && state[kept].length) {
     state[kept].pop();
     renderFilters();

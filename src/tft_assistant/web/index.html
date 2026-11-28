@@ -21,9 +21,10 @@
     <select id="selection" title="Which matches the page shows"></select>
     <div id="filters" title="Enter keeps a filter and starts another. Backspace in the empty box removes the last one.">
       <span id="chips"></span><input id="filter" type="search" placeholder="unit, trait, item or level" autocomplete="off">
+      <ul id="suggestions" hidden></ul>
     </div>
     <label title="Show each unit's name under its picture, and a table row's name beside its picture"><input id="names" type="checkbox" checked>names</label>
-    <label title="Show each average placement among boards that ended at the same level. A board holds a five-cost unit because it reached a high level, and this takes that out. It says less for a comp that stays at a low level by design."><input id="adjusted" type="checkbox">level-adjusted</label>
+    <label title="Show a second column, Adj, beside each average placement: the average among boards that ended at the same level. A board holds a five-cost unit because it reached a high level, and this takes that out. It says less for a comp that stays at a low level by design."><input id="adjusted" type="checkbox">level-adjusted</label>
   </div>
   <div id="switches">
     <label class="switch" title="List the comps that under 1 in 100 boards play"><input id="low-play" type="checkbox"><i></i><span id="low-play-label"></span></label>
