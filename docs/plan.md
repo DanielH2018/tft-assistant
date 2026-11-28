@@ -241,9 +241,10 @@ its level (`context.py`). Adjusted, the five-cost units average 4.73 and the one
 4.29. A comp and an item carry both figures in the snapshot. The explorer computes the adjusted
 figure in the browser, against the boards of its file.
 
-The header's "level-adjusted" switch shows the adjusted figure in the Avg column of the comp
-list, the item stats and the explorer's tables, and the column reads "Adj". A comp's page shows
-both. Tiers, top 4 and win rates stay as measured. A subcomp, a flex package and an item of a
+The header's "level-adjusted" switch adds a column, Adj, beside the Avg column of the comp
+list, the item stats and the explorer's tables. Avg is always the measured average, and each
+table sorts by either. A comp's page shows both. The switch replaced the Avg column's figure
+for eight releases, until the owner asked to keep the measured average in view. Tiers, top 4 and win rates stay as measured. A subcomp, a flex package and an item of a
 comp's priority have no adjusted figure.
 
 The adjustment corrects for the level alone, and a level is in part a choice. A reroll comp
@@ -370,6 +371,21 @@ sorts both ways, as the comp list's do, and the pane's filter box narrows the ro
 ten boards and 1% of the boards with both. The rows were cards until the owner asked for a table. The owner asked for both
 items on a board, not either, on 2026-11-28. A page opened from a file has no board file, so
 there the pane lists the units that hold either item.
+
+### Completing a filter
+
+The filter box suggests names as the reader types: up to eight, each with its picture, its name
+and its kind. The names that start with the typed text come first, then the ones with a word
+that starts with it, then the ones that hold it.
+
+A view offers the kinds its filter can match: units, traits, items and augments in the comp
+list, units and traits on the Items tab, augments and traits on the Augments tab, and units,
+traits and items in the explorer. In the comp list a name is offered only when a comp the kept
+filters leave holds it, so taking a suggestion never empties the list.
+
+The arrow keys move through the suggestions, Enter or Tab takes the marked one as a kept
+filter, a click takes any, and Escape closes them. Enter with none marked keeps the typed text,
+as before.
 
 ### Filtering the item groups
 
