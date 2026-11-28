@@ -399,6 +399,7 @@ def build_snapshot(
                 "emblem_of": static.items[item].emblem_of,
                 "radiant_of": static.items[item].radiant_of,
                 "desc": static.items[item].description,
+                "stats": static.items[item].stats,
                 "defensive": static.items[item].is_defensive,
             }
             for item in sorted(items)

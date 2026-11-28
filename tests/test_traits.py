@@ -139,12 +139,13 @@ def test_an_item_with_no_text_of_its_own_takes_the_text_of_the_record_of_its_nam
         **DOCUMENT,
         "items": [
             *DOCUMENT["items"],
-            {"apiName": "TFT_Item_Vow", "name": "Vow", "desc": "Gain @Shield@ Shield.", "effects": {"Shield": 25.0}},
+            {"apiName": "TFT_Item_Vow", "name": "Vow", "desc": "Gain @Shield@ Shield.", "effects": {"Shield": 25.0, "Health": 150.0, "AD": 0.1, "CritChance": 20.0}},
         ],
     }
 
     static = StaticData.from_document(document, "TFTSet99")
 
     assert static.items["I_Vow"].description == "Gain 25 Shield."
+    assert static.items["I_Vow"].stats == "+10% Attack Damage · +20% Crit Chance · +150 Health"
     assert static.items["I_EmblemHunter"].description == "The holder gains the Hunter trait."
     assert static.items["I_Blade"].description == ""

@@ -75,6 +75,35 @@ class Item:
     """The recipe has a defensive component and no offensive one, as the set file lists them."""
     is_artifact: bool = False
     description: str = ""
+    stats: str = ""
+    """The stats the item adds to its holder, as a line: "+20% Crit Chance · +150 Health"."""
+
+
+_ITEM_STATS = {
+    "AD": ("Attack Damage", True),
+    "AP": ("Ability Power", False),
+    "AS": ("Attack Speed", True),
+    "CritChance": ("Crit Chance", True),
+    "Health": ("Health", False),
+    "Armor": ("Armor", False),
+    "MagicResist": ("Magic Resist", False),
+    "ManaRegen": ("Mana Regen", False),
+    "Mana": ("Mana", False),
+}
+"""The effect of an item that is a plain stat: its name on the card, and whether it is a percentage."""
+
+
+def _item_stats(item: dict[str, Any], described: Mapping[str, dict[str, Any]]) -> str:
+    """The stats an item adds, read where its text is read. The data writes some percentages as fractions."""
+    effects = item.get("effects") or described.get((item.get("name") or "").lower(), {}).get("effects") or {}
+    parts = []
+    for key, (name, percent) in _ITEM_STATS.items():
+        value = effects.get(key)
+        if not value:
+            continue
+        shown = value * 100 if percent and abs(value) < 2 else value
+        parts.append(f"+{round(shown, 1):g}{'%' if percent else ''} {name}")
+    return " · ".join(parts)
 
 
 def _item_text(item: dict[str, Any], described: Mapping[str, dict[str, Any]], emblem_of: Trait | None) -> str:
@@ -233,6 +262,7 @@ class StaticData:
                 _is_defensive(item.get("composition") or (), defensive, offensive),
                 item["apiName"].startswith(artifact_starts),
                 _item_text(item, described, traits.get(_emblem_trait(item, trait_by_name) or "")),
+                _item_stats(item, described),
             )
             for item in records
         }

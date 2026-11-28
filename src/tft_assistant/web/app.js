@@ -38,11 +38,25 @@ function unitTile(id, size = "l", options = {}) {
   return `<span class="unit ${size} cost${unit.cost}" data-unit="${esc(id)}" ${unitTip(id, options.note)}>${image}${stars}<span class="unit-name">${esc(options.label || unit.name)}</span></span>`;
 }
 
-// An item's hover card names the item and the components it is built from, then `note`.
-function itemIcon(id, { note = "" } = {}) {
+// An item's hover card names the item and the components it is built from, says what it gives,
+// then `note`. `holders` are units the card draws under the text.
+function itemIcon(id, { note = "", holders = [] } = {}) {
   const item = snap().items[id] || { name: id };
   const tip = tipOf(item.name, (item.recipe || []).join(" + "), item.desc, note);
-  return item.icon ? `<img class="item-icon" src="${esc(item.icon)}" alt="" ${tip} loading="lazy">` : "";
+  const drawn = `data-item="${esc(id)}" data-tip-note="${esc(note)}" data-tip-units="${esc(holders.join(" "))}"`;
+  return item.icon ? `<img class="item-icon" src="${esc(item.icon)}" alt="" ${tip} ${drawn} loading="lazy">` : "";
+}
+
+// The units that hold an item on the largest share of their itemised boards, the largest first.
+const TIP_HOLDERS = 6;
+function itemHolders(item) {
+  const shares = new Map();
+  for (const group of snap().item_groups || []) {
+    for (const [id, held] of Object.entries(group.held || {})) {
+      if (held.items[item]) shares.set(id, Math.max(shares.get(id) || 0, held.items[item][0]));
+    }
+  }
+  return [...shares].sort((a, b) => b[1] - a[1]).slice(0, TIP_HOLDERS).map(([id]) => id);
 }
 const itemName = (id) => esc((snap().items[id] || { name: id }).name);
 
@@ -499,11 +513,7 @@ function slamGridHtml() {
     if (!item) return `<td class="${lit}"></td>`;
     const built = users.get(item) || [];
     const tone = built.length >= strong.length / 3 ? "safe" : built.length ? "" : "unused";
-    const lines = built.slice(0, 8).map(([comp, holder]) => `${nameOf(comp)} → ${unitOf(holder).name}`);
-    const note = built.length
-      ? `Built by ${built.length} of ${strong.length} comps of tier B or better:\n${lines.join("\n")}${built.length > 8 ? "\n…" : ""}\nClick to bring the units that hold it to the top of the item groups.`
-      : "No comp of tier B or better builds it.";
-    return `<td class="slam ${tone} ${lit} ${state.items.includes(item) ? "picked" : ""}" data-slam="${esc(item)}">${itemIcon(item, { note })}<b>${built.length || ""}</b></td>`;
+    return `<td class="slam ${tone} ${lit} ${state.items.includes(item) ? "picked" : ""}" data-slam="${esc(item)}">${itemIcon(item, { holders: itemHolders(item) })}<b>${built.length || ""}</b></td>`;
   };
   const part = (id) =>
     `<th class="${id === state.component ? "lit" : ""}" data-component="${esc(id)}">${itemIcon(id, { note: "Click to light up its row and column." })}</th>`;
@@ -1491,28 +1501,92 @@ function section(title, body, { width = "", info = "" } = {}) {
 // the pointer or the focus that has one. It is fixed to the window, not laid out in the page, so
 // no pane's edge clips it. It goes under its thing, or above when there is no room under.
 const tip = document.body.appendChild(Object.assign(document.createElement("div"), { id: "tip" }));
-// A card's blocks drawn in the box, and the box put under its thing, or above it when there is no
-// room under. A card that opens on a name has the name as its title. A section's explanation opens
-// on a sentence, and stays plain. Each block after the first starts with a line that names it.
-function drawTip(marked, blocks) {
-  const [first, ...rest] = blocks[0].split("\n");
-  const titled = first.length <= 40 && !first.endsWith(".");
-  const parts = [];
-  if (titled) parts.push(Object.assign(document.createElement("b"), { className: "tip-title", textContent: first }));
-  parts.push(document.createTextNode(titled ? rest.join("\n") : blocks[0]));
-  for (const block of blocks.slice(1)) {
-    const [head, ...body] = block.split("\n");
-    parts.push(Object.assign(document.createElement("span"), { className: "tip-block", textContent: body.length ? "" : block }));
-    if (body.length) {
-      parts[parts.length - 1].append(Object.assign(document.createElement("b"), { textContent: head }), document.createTextNode(`\n${body.join("\n")}`));
-    }
-  }
+// The box put under its thing, or above it when there is no room under.
+function placeTip(marked, parts) {
   tip.replaceChildren(...parts);
   tip.style.left = "0px";
   const at = marked.getBoundingClientRect();
   const below = at.bottom + 6;
   tip.style.left = `${Math.max(8, Math.min(at.left, innerWidth - tip.offsetWidth - 8))}px`;
   tip.style.top = `${below + tip.offsetHeight > innerHeight ? Math.max(8, at.top - 6 - tip.offsetHeight) : below}px`;
+}
+const made = (tag, className, text = "") => Object.assign(document.createElement(tag), { className, textContent: text });
+
+// A stat's name in the game's text takes the stat's colour, so a reader finds what an item or an
+// ability gives without reading the sentence.
+const STAT_TINTS = [
+  ["Attack Damage", "ad"],
+  ["Ability Power", "ap"],
+  ["Attack Speed", "as"],
+  ["Magic Resistance", "mr"],
+  ["Magic Resist", "mr"],
+  ["Armor", "armor"],
+  ["Health", "health"],
+  ["Mana Regen", "mana"],
+  ["Mana", "mana"],
+  ["Crit Chance", "crit"],
+  ["Critical Strike Chance", "crit"],
+  ["Crit Damage", "crit"],
+  ["Durability", "armor"],
+  ["Omnivamp", "health"],
+];
+const STAT_WORDS = new RegExp(`\\b(${STAT_TINTS.map(([name]) => name).join("|")})\\b`, "g");
+function tinted(text) {
+  const pieces = String(text).split(STAT_WORDS);
+  return pieces.map((piece, index) => (index % 2 ? made("b", `stat-${STAT_TINTS.find(([name]) => name === piece)[1]}`, piece) : document.createTextNode(piece)));
+}
+
+// A card of text. One that opens on a name has the name as its title. A section's explanation
+// opens on a sentence, and stays plain. Each block after the first starts with a line that names it.
+function drawTip(marked, blocks) {
+  const [first, ...rest] = blocks[0].split("\n");
+  const titled = first.length <= 40 && !first.endsWith(".");
+  const parts = [];
+  if (titled) parts.push(made("b", "tip-title", first));
+  parts.push(document.createTextNode(titled ? rest.join("\n") : blocks[0]));
+  for (const block of blocks.slice(1)) {
+    const [head, ...body] = block.split("\n");
+    parts.push(made("span", "tip-block", body.length ? "" : block));
+    if (body.length) parts[parts.length - 1].append(made("b", "", head), ...tinted(`\n${body.join("\n")}`));
+  }
+  placeTip(marked, parts);
+}
+
+// An item's card: its picture, name and stats, what it does, the components that make it, the
+// note of the place it is drawn in, and the units that place gives as its holders.
+function drawItem(marked, item) {
+  const picture = (src, className) => Object.assign(made("img", className), { src: src || "", alt: "" });
+  const head = made("div", "tip-head");
+  const words = made("div", "");
+  const stats = made("span", "tip-stats");
+  stats.append(...tinted(item.stats || ""));
+  words.append(made("b", "tip-title", item.name), stats);
+  head.append(picture(item.icon, "item-icon"), words);
+  const parts = [head];
+  if (item.desc) {
+    parts.push(made("div", "tip-block"));
+    parts[parts.length - 1].append(...tinted(item.desc));
+  }
+  const recipe = (snap().recipes || {})[marked.dataset.item] || [];
+  if (recipe.length) {
+    const row = made("div", "tip-recipe");
+    recipe.forEach((part, index) => row.append(...(index ? [made("b", "", "+")] : []), picture((snap().items[part] || {}).icon, "item-icon")));
+    parts.push(row);
+  } else if ((item.recipe || []).length) parts.push(made("div", "tip-recipe", item.recipe.join(" + ")));
+  if (marked.dataset.tipNote) parts.push(made("div", "tip-block", marked.dataset.tipNote));
+  const units = (marked.dataset.tipUnits || "").split(" ").filter(Boolean);
+  if (units.length) {
+    const holders = made("div", "tip-holders");
+    const row = made("div", "tip-units");
+    for (const id of units) {
+      const tile = made("span", `cost${unitOf(id).cost}`);
+      tile.append(Object.assign(picture(unitOf(id).icon, ""), { alt: unitOf(id).name }));
+      row.append(tile);
+    }
+    holders.append(made("b", "", "Recommended holders"), row);
+    parts.push(holders);
+  }
+  placeTip(marked, parts);
 }
 
 // A unit's ability is the same wherever it is drawn, so it is added here and not written into
@@ -1521,6 +1595,8 @@ function showTip(target) {
   const marked = target && target.closest ? target.closest("[data-tip]") : null;
   tip.style.display = marked ? "block" : "none";
   if (!marked) return;
+  const item = marked.dataset.item && snap().items[marked.dataset.item];
+  if (item) return drawItem(marked, item);
   const unit = marked.dataset.unit && snap().units[marked.dataset.unit];
   drawTip(marked, [marked.dataset.tip, unit && unit.ability].filter(Boolean));
 }

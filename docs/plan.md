@@ -237,8 +237,12 @@ play, whether or not a comp builds it. The static data also holds earlier sets' 
 other component names, so the components in play are the ones the comps' own items are made of.
 The number on an item is how many comps of tier B or better build it, counted from each comp's
 item priority, its key units' builds and its emblems. An item a third of those comps build is
-outlined as safe. An item none builds is dimmed. A hover card names the comps and the unit that
-holds the item in each.
+outlined as safe. An item none builds is dimmed. An item's hover card, here and wherever an item is drawn, opens on its picture, its name and
+the stats it adds, then what it does and the pictures of its components. In the grid the card
+also draws the six units that hold the item on the largest share of their itemised boards,
+under "Recommended holders". A stat's name in an item's text or a unit's ability takes the
+stat's colour: attack damage orange, ability power purple, health green, mana a darker blue and
+magic resist a lighter one. It names no comp: the operator asked for holders alone on 2026-11-28.
 
 A click on a component lights its row and column. A click on an item picks it, which orders
 the item groups for it and stays on the tab; a second click, or *Clear*, undoes it.
