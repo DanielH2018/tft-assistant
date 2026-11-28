@@ -165,7 +165,7 @@ h1 .augment-icon { width: 36px; height: 36px; }
 .saved-card { cursor: pointer; }
 .saved-card:hover .board { border-color: var(--mauve); }
 .saved-card .note { margin: 3px 0 0; }
-.early-boards { display: grid; grid-template-columns: auto repeat(4, max-content); gap: 6px 22px; align-items: center; }
+.early-boards { display: grid; grid-template-columns: repeat(5, max-content); justify-content: start; gap: 6px 22px; align-items: center; }
 .early-cell { display: flex; gap: 10px; cursor: pointer; padding: 3px 5px; border: 1px solid transparent; border-radius: 6px; }
 .early-cell:hover { border-color: var(--mauve); }
 .early-row { display: flex; gap: 3px; }
