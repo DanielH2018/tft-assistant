@@ -303,8 +303,10 @@ function renderAugments() {
   const rows = listed
     .map((id) => {
       const count = (users.get(id) || []).length;
-      return `<li data-augment-pick="${esc(id)}" class="${id === state.augment ? "selected" : ""}">${augmentIcon(id)}<span class="augment-name">${esc(augmentOf(id).name)}</span>
-        <span class="note">${count ? `${count} comp${count === 1 ? "" : "s"}` : ""}</span></li>`;
+      const augment = augmentOf(id);
+      return `<li data-augment-pick="${esc(id)}" class="${id === state.augment ? "selected" : ""}">${augmentIcon(id)}<span class="augment-name">${esc(augment.name)}</span>
+        <span class="augment-does note">${esc(augment.desc.split("\n")[0])}</span>
+        ${count ? `<span class="augment-count">${count} comp${count === 1 ? "" : "s"}</span>` : ""}<span class="augment-tier tier${augment.tier || 0}">${TIER_NAMES[augment.tier] || ""}</span></li>`;
     })
     .join("");
   el("augments").innerHTML = `${augmentButtons(state.augmentTier, state.augmentStage)}<ol>${rows || `<li class="note">No augment passes the filters.</li>`}</ol>`;
@@ -1418,6 +1420,7 @@ function detailHtml(comp) {
         <b data-tip="${pct(up.share)} of boards, avg ${up.avg_placement.toFixed(2)}">Level ${up.level}</b>
         ${up.adds.length ? `<div class="row">${up.adds.map(shift).join("")}</div>` : ""}
         ${up.drops.length ? `<div class="out"><span class="note">goes out</span><div class="row">${up.drops.map(shift).join("")}</div></div>` : ""}
+        ${up.adds.length || up.drops.length ? "" : `<span class="note">same units</span>`}
       </div>`,
     )
     .join("");

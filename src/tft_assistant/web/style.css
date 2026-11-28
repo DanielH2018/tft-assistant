@@ -102,7 +102,11 @@ body[data-view="augments"] :is(#switches, #head, #comps, #slams, #roster), body:
 #augments li { display: flex; align-items: center; gap: 9px; padding: 4px 10px; cursor: pointer; border-bottom: 1px solid var(--crust); }
 #augments li:hover, #augments li.selected { background: var(--surface0); }
 #augments li.selected { box-shadow: inset 3px 0 0 var(--mauve); }
-#augments li .augment-name { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#augments li .augment-name { flex: none; width: 190px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#augments li .augment-does { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#augments li .augment-count { flex: none; font-size: 11.5px; color: var(--mauve); }
+#augments li .augment-tier { flex: none; width: 80px; text-align: right; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+#augments li .augment-tier.tier1 { color: #aeb7c6; } #augments li .augment-tier.tier2 { color: var(--yellow); } #augments li .augment-tier.tier3 { color: var(--mauve); }
 .augment-icon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 28px; height: 28px; border: 2px solid var(--surface1); border-radius: 6px; overflow: hidden; background: var(--crust); color: var(--muted); font-size: 12px; font-weight: 700; }
 .augment-icon img { width: 100%; height: 100%; }
 .augment-icon.tier1 { border-color: #aeb7c6; } .augment-icon.tier2 { border-color: var(--yellow); } .augment-icon.tier3 { border-color: var(--mauve); }
@@ -361,6 +365,7 @@ section.folded { grid-template-columns: 1fr; }
 
 .package { display: flex; align-items: center; gap: 6px; padding: 4px 8px; background: var(--mantle); border: 1px solid var(--surface0); border-radius: 6px; }
 .title { display: flex; align-items: center; gap: 12px; }
+.title button { flex: none; white-space: nowrap; }
 #maximize {
   width: 26px; height: 26px; padding: 4px; background: none; color: var(--subtext); border: 1px solid var(--surface1);
   border-radius: 4px; cursor: pointer; flex: none; vertical-align: middle;
