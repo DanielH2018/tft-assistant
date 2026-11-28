@@ -114,6 +114,10 @@ body[data-view="augments"] :is(#switches, #head, #comps, #slams, #roster), body:
 .augment-icon.tier1 { border-color: #aeb7c6; } .augment-icon.tier2 { border-color: var(--yellow); } .augment-icon.tier3 { border-color: var(--mauve); }
 h1 .augment-icon { width: 36px; height: 36px; }
 .augment-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.guide { display: grid; grid-template-columns: max-content minmax(0, 70ch); gap: 5px 14px; margin: 0; }
+.guide dt { font-weight: 700; color: var(--subtext); white-space: nowrap; } .guide dd { margin: 0; }
+.augment-source { margin: 6px 0 0; } .augment-source a { color: var(--blue); }
+button.link { background: none; border: 0; padding: 0; font: inherit; color: var(--blue); cursor: pointer; text-decoration: underline; }
 .augment-chip { display: inline-flex; align-items: center; gap: 7px; padding: 2px 3px 2px 3px; background: var(--surface0); border-radius: 7px; font-size: 12.5px; }
 .augment-chip .augment-name { cursor: pointer; } .augment-chip .augment-name:hover { color: var(--mauve); }
 .augment-chip .plays { padding-left: 4px; }

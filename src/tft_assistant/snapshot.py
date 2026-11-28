@@ -15,6 +15,7 @@ from tft_assistant.boards import Board
 from tft_assistant.categories import TRAIT, categories_of
 from tft_assistant.comp_detail import TANK, ItemPick, Swap
 from tft_assistant.comp_ids import CompIds
+from tft_assistant.academy import GUIDE_URL, Guide, guide_for
 from tft_assistant.comps import Comp, find_comps
 from tft_assistant.context import RECENT_DAYS, Trend
 from tft_assistant.item_groups import ItemGroup, find_item_groups
@@ -209,8 +210,25 @@ def _trend(trend: Trend | None) -> dict[str, Any] | None:
     }
 
 
-def _comp(comp: Comp, comp_id: str, name: str, static: StaticData) -> dict[str, Any]:
+def _guide(guide: Guide | None, static: StaticData) -> dict[str, Any] | None:
+    """A guide as the page reads it, with the augments the set's data knows, under the ids the page lists them by."""
+    if guide is None:
+        return None
+    listed = {name: augment.api_name for augment in static.augments.values() for name in (augment.api_name, *augment.aliases)}
     return {
+        "title": guide.title,
+        "tier": guide.tier,
+        "url": GUIDE_URL.format(slug=guide.slug),
+        "augments": list(dict.fromkeys(listed[name] for name in guide.augments if name in listed)),
+        "priority": [kind.capitalize() for kind in guide.priority],
+        "tip": guide.tip,
+        "stages": [list(note) for note in guide.stages],
+    }
+
+
+def _comp(comp: Comp, comp_id: str, name: str, static: StaticData, guides: Sequence[Guide] = ()) -> dict[str, Any]:
+    return {
+        "guide": _guide(guide_for(comp.core, comp.carries, guides), static),
         "id": comp_id,
         "name": name,
         "tier": _tier(comp.avg_placement),
@@ -321,10 +339,12 @@ def build_snapshot(
     newest_match: datetime | None,
     ids: CompIds,
     floors: dict[str, str],
+    guides: Sequence[Guide] = (),
 ) -> dict[str, Any]:
     """Analyse the boards of one selection into the document the page reads.
 
     A comp takes the id `ids` remembers for it, so it has one id in every snapshot it is in.
+    `guides` are TFT Academy's, and a comp takes the one that describes it.
     `floors` is each platform's lowest tier in its latest crawl. The snapshot names the
     platforms whose crawl went below Master, so the page can say its data is not all from
     the top of the ladder.
@@ -333,7 +353,7 @@ def build_snapshot(
     groups = tank_groups_last(find_item_groups(boards, static), report.comps)
     comp_ids = ids.assign(selection.set_number, [comp.core for comp in report.comps])
     comps = [
-        _comp(comp, comp_id, name, static)
+        _comp(comp, comp_id, name, static, guides)
         for comp, comp_id, name in zip(report.comps, comp_ids, _names(report.comps, static))
     ]
 

@@ -230,8 +230,17 @@ const STAGE_NAMES = { 1: "2-1", 2: "3-2", 3: "4-2" };
 Object.assign(state, { augmentFilters: [], augmentFilter: "", augmentTier: null, augmentStage: null, augment: null, picker: null });
 const augmentOf = (id) => (snap().augments || {})[id];
 const compOf = (id) => snap().comps.find((comp) => comp.id === id);
-const augmentsOf = (comp) => ((edits && edits[comp.id] && edits[comp.id].augments) || "").split(",").filter(augmentOf);
 let augmentSaves = Promise.resolve();
+const ownAugments = (comp) => ((edits && edits[comp.id] && edits[comp.id].augments) || "").split(",").filter(augmentOf);
+// A comp's augments: the reader's own, or else the ones of the guide the build found for it.
+const augmentsOf = (comp) => (ownAugments(comp).length ? ownAugments(comp) : ((comp.guide && comp.guide.augments) || []).filter(augmentOf));
+// Drops the reader's own augments for a comp, so the guide's show again.
+function useGuideAugments(comp) {
+  edits[comp.id] = { ...edits[comp.id], augments: "" };
+  renderList();
+  augmentSaves = augmentSaves.then(() => putEdit(comp.id, "augments", "")).catch(loadEdits);
+  return augmentSaves;
+}
 // The page's own copy changes at once, and the request follows, each after the one before it: a second click made before the
 // server answers the first then builds on the first, and does not undo it. A request the server
 // refuses is followed by a fresh read of what it holds.
@@ -282,9 +291,29 @@ function augmentsHtml(comp) {
     }</span>`,
   );
   const add = edits ? `<button class="pick-augments" data-pick-augments="${comp.id}" ${tipOf("Open the augments, with their pictures, to put some on this comp or take some off.")}>${mine.length ? "Edit" : "Add augments"}</button>` : "";
-  return `<div class="augment-row">${chips.join("")}${add}</div>`;
+  return `<div class="augment-row">${chips.join("")}${add}</div>${guideLine(comp)}`;
 }
-const AUGMENTS_INFO = "The augments you recommend for this comp. No match records augments, so the page derives none.\nThe button opens every augment with its picture: click one to put it on the comp, and again to take it off. An augment's × takes it off too.";
+// The advice of a comp's guide: on the comp as a whole, then for each stage.
+function guideHtml(comp) {
+  const guide = comp.guide;
+  if (!guide || !(guide.tip || (guide.stages || []).length)) return "";
+  const lines = [["Tips", guide.tip], ...(guide.stages || [])].filter(([, text]) => text);
+  return `<dl class="guide">${lines.map(([label, text]) => `<dt>${esc(label)}</dt><dd>${esc(text)}</dd>`).join("")}</dl>
+    <p class="note augment-source">From TFT Academy's guide <a href="${esc(guide.url)}" target="_blank" rel="noopener" ${tipOf("Open the guide on TFT Academy.")}>${esc(guide.title)}</a></p>`;
+}
+// Where a comp's augments come from, and the order the guide takes the kinds of augment in.
+function guideLine(comp) {
+  const guide = comp.guide;
+  if (!guide) return "";
+  const link = `<a href="${esc(guide.url)}" target="_blank" rel="noopener" ${tipOf("Open the guide on TFT Academy.")}>${esc(guide.title)}</a>`;
+  const own = ownAugments(comp).length > 0;
+  const source = own
+    ? `Yours. <button class="link" data-guide-augments="${comp.id}" ${tipOf("Drop your own augments for this comp and show the guide's.")}>Use the guide's</button> from TFT Academy's ${link}`
+    : `From TFT Academy's guide ${link}`;
+  const order = guide.priority.length ? ` · take ${guide.priority.map(esc).join(", then ")}` : "";
+  return `<p class="note augment-source">${source}${order}</p>`;
+}
+const AUGMENTS_INFO = "The augments for this comp. No match records augments, so they come from TFT Academy's guide for the comp, where it has one, until you choose your own.\nThe line under them names the guide and the kinds of augment it takes first.\nThe button opens every augment with its picture: click one to put it on the comp, and again to take it off. An augment's × takes it off too.";
 
 // The picker: every augment as a picture with its name, over the page. A click puts an augment on
 // the comp or takes it off, and the comp's page behind follows. The search box, the tier buttons
@@ -1558,6 +1587,7 @@ function detailHtml(comp) {
       }
     </div>
     ${augmentsHtml(comp) ? section("Augments", augmentsHtml(comp), { info: AUGMENTS_INFO }) : ""}
+    ${guideHtml(comp) ? section("Guide", `<div>${guideHtml(comp)}</div>`, { info: "What TFT Academy's guide for this comp says: its advice on the comp, then for each stage.\nThe build reads the guide again every six hours." }) : ""}
     ${section("Positioning", `<div>${boardHtml(comp)}</div>`)}
     ${section("Early boards", `<div class="early-boards">${earlyBoardsHtml(comp)}</div>`, { info: EARLY_INFO })}
     ${compBoardsHtml(comp) ? section("Saved boards", `<div class="saved-cards">${compBoardsHtml(comp)}</div>`, { info: "Boards saved from the planner for this comp.\nClick one to open it in the planner." }) : ""}
@@ -3005,6 +3035,7 @@ document.addEventListener("click", (event) => {
     const comp = compOf(state.picker.comp);
     setAugment(comp, toggle.dataset.pickerToggle, !augmentsOf(comp).includes(toggle.dataset.pickerToggle));
   } else if (event.target.closest("[data-pick-augments]")) openPicker(event.target.closest("[data-pick-augments]").dataset.pickAugments);
+  else if (event.target.closest("[data-guide-augments]")) useGuideAugments(compOf(event.target.closest("[data-guide-augments]").dataset.guideAugments));
   else if (off) setAugment(compOf(off.dataset.comp), off.dataset.unaugment, false);
   else if (add) setAugment(compOf(add.dataset.comp), add.dataset.augmentAdd, true);
   else if (tier || stage) {
