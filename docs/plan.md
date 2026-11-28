@@ -741,8 +741,8 @@ comps, the suggested units and the suggested groups all read the same list.
 
 The suggestions follow what is on the board. The page loads the explorer's boards and takes the
 ones that hold every unit on the planner. With 20 of them or more, the suggested units are the
-units those boards add on a twentieth of them or more, each with its share, and a line above
-says how many boards there are and how many units they add. The suggested groups lead with the
+units those boards add on a twentieth of them or more, each with its share. The units wrap
+onto more rows where the section is narrow. The suggested groups lead with the
 sets of two or more units those boards add exactly, on five boards and 2% of them. Such a group
 has no label: the owner asked for the share line to go, and the hover card keeps the figures. The room left
 is the most units a tenth of those boards add. A comp's group is kept only when it fits in the
@@ -803,7 +803,7 @@ ignored. The side panel shows the boards that pass, with their average placement
 rates. The pane has three tables, Units, Items and Traits. A row gives its play rate under the
 filter, its placement, the difference from the average of the boards that pass, top 4 and win.
 The names switch hides a row's name and leaves its picture, here and in the Items tab's table of
-holders; the hover card still names it. A trait keeps its name: its picture alone does not tell one trait from another. The items table has the kind buttons of the Items tab's stats, and an item too rare for a row there is under Other. A row's average placement and its delta from the boards' own average are two columns. The units and the items tables fill the page side by side. The traits table and the star
+holders; the hover card still names it. A trait keeps its name: its picture alone does not tell one trait from another. The items table has the kind buttons of the Items tab's stats, and an item too rare for a row there is under Other. Both tables open on Craftable, the items a player chooses to build. A row's average placement and its delta from the boards' own average are two columns. The units and the items tables fill the page side by side. The traits table and the star
 levels table are short, so they sit in the list pane under the figures, where the pane was
 empty. A click on a row adds it as a filter, and a column sorts both ways. The units table leaves out a unit
 the filters name: it is on every board that passes, so its row would say nothing. With one unit in the

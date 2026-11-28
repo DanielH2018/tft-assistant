@@ -198,7 +198,7 @@ function categoriesHtml(comp) {
 //   "unit: item"           boards where that unit holds that item
 //   "3 star unit"          boards that field the unit at that star level; "unit 3*" too, and
 //                          "3 star unit: item" for the unit at that level holding the item
-Object.assign(state, { exploreFilters: [], exploreFilter: "", exploreSort: "play", exploreAscending: false, exploreHolder: true, exploreKind: null });
+Object.assign(state, { exploreFilters: [], exploreFilter: "", exploreSort: "play", exploreAscending: false, exploreHolder: true, exploreKind: "craftable" });
 const explored = new Map();
 // A row needs this many boards and this share of the boards that pass, so one board does not
 // read as a 1.00 average.
@@ -522,7 +522,7 @@ function slamGridHtml() {
     const blank = (column) => `<td class="${row === state.component || column === state.component ? "lit" : ""}"></td>`;
     return `<tr>${part(row)}${components.map((column, across) => (across < at ? blank(column) : cell(row, column))).join("")}</tr>`;
   });
-  const counts = `<h3 class="stats-title first">Recipes <span class="info" tabindex="0" ${tipOf("Each item at the crossing of the two components that make it.\nAn item a strong comp builds is outlined, and one none builds is dimmed. Click an item to list the units that hold it, and a component to see what it goes into.")}>i</span></h3><label class="switch slam-switch" ${tipOf("The number on an item is how many strong comps build it.")}><input id="slam-counts" type="checkbox" ${state.slamCounts ? "checked" : ""}><i></i>Numbers on the items</label>`;
+  const counts = `<div class="recipes-head"><h3 class="stats-title first">Recipes <span class="info" tabindex="0" ${tipOf("Each item at the crossing of the two components that make it.\nAn item a strong comp builds is outlined, and one none builds is dimmed. Click an item to list the units that hold it, and a component to see what it goes into.")}>i</span></h3><label class="switch slam-switch" ${tipOf("The number on an item is how many strong comps build it.")}><input id="slam-counts" type="checkbox" ${state.slamCounts ? "checked" : ""}><i></i>Numbers on the items</label></div>`;
   return `${counts}<table class="slams ${state.slamCounts ? "" : "no-counts"}">${head}${rows.join("")}</table>`;
 }
 
@@ -703,7 +703,7 @@ const STAT_COLUMNS = [
   ["Win", "win", (a, b) => b.win_rate - a.win_rate],
   ["Play", "play", (a, b) => b.share - a.share],
 ];
-Object.assign(state, { statKind: null, emblemCraft: null, statSort: "avg", statAscending: false });
+Object.assign(state, { statKind: "craftable", emblemCraft: null, statSort: "avg", statAscending: false });
 function itemStatsHtml() {
   const stats = snap().item_stats || [];
   if (!stats.length) return "";
@@ -2116,14 +2116,6 @@ function plannerHtml(board) {
         `<span class="pick offer" data-pick="${id}">${unitTile(id, "m", { note: [...reasons.slice(0, 4), ...selectedOn(id, selected).map(([item, held, avg]) => `Holds ${itemName(item)} on ${pct(held)} of its itemised boards, placing ${avg.toFixed(2)}.`), "Click to add it."].join("\n") })}${share ? `<span class="note offer-share">${pct(share)}</span>` : ""}<span class="offer-items">${selectedOn(id, selected).map(([item]) => itemIcon(item)).join("")}</span></span>`,
     )
     .join("");
-  // How many units the boards that hold these add, the commonest numbers first.
-  const sizes = context
-    ? [...context.extra]
-        .filter(([, count]) => count / context.boards >= 0.1)
-        .sort((a, b) => b[1] - a[1])
-        .map(([size, count]) => `${pct(count / context.boards)} add ${size === 0 ? "no unit" : size === 1 ? "1 unit" : `${size} units`}`)
-    : [];
-  const likeLine = context ? `<p class="note like-line">${context.boards.toLocaleString()} boards hold ${theseUnits(context)}${sizes.length ? `: ${sizes.join(", ")}` : ""}.</p>` : "";
   const groups = suggestedGroups(units, selected, context)
     .map(
       ({ add, label, why }) => `<div class="suggest-group" data-picks="${add.join(",")}" ${tipOf(why, "Click to add them all.")}>
@@ -2210,8 +2202,9 @@ function plannerHtml(board) {
       ${section("Emblems", `<div class="row emblems">${emblemRow || `<span class="note">This set's data names no emblem.</span>`}</div>`, { width: "wraps" })}
       ${fielded ? section("On the board", `<div>${fielded}</div>`, { info: "Each unit on the board, with the items it holds most on real boards and the comps it carries, tanks or holds items for.\nClick a comp to open it." }) : ""}
       ${groups ? section("Suggested groups", `<div>${groups}</div>`, { info: "Units worth adding together.\nA group with no label is a set the real boards that hold every unit here add, exactly; its hover card gives the share and the placement. The others are the rest of a close comp's core or a whole board of that comp, kept only when they fit in what those boards add.\nClick a group to add all of it." }) : ""}
-      ${section("Suggested units", `<div>${likeLine}<div class="row suggested">${suggested || `<span class="note">${context ? "The boards that hold these units add no unit often enough to name." : "Put a unit on the board or select an item."}</span>`}</div></div>`, {
+      ${section("Suggested units", `<div><div class="row suggested">${suggested || `<span class="note">${context ? "The boards that hold these units add no unit often enough to name." : "Put a unit on the board or select an item."}</span>`}</div></div>`, {
         info: "Units worth adding next.\nA unit with a share under it is one the real boards that hold every unit here add, on a twentieth of them or more. When those boards add two units or fewer, only such units are listed.\nA unit with no share is listed because a comp this board is close to has it in its core or plays it often, because it holds a selected item, or because it takes a trait on the board to its next breakpoint.\nA selected item is drawn under each unit that holds it on real boards.\nClick one to add it.",
+        width: "wraps",
       })}
       ${section("Closest comps", `<div>${closest || `<span class="note">No comp is close to this board.</span>`}</div>`, {
         info: "The comps this board is close to, each with the core units still missing.\nA comp is close when the board holds two of its core units or one of its key units, when a unit on the board is an early holder for its carry, or when it builds a selected item.\nClick one to open it.",

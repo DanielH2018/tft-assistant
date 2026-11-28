@@ -148,7 +148,6 @@ body[data-view="explorer"] :is(#switches, #head, #comps, #slams, #roster), body:
 .offer-items { display: flex; gap: 1px; min-height: 16px; }
 .offer-items .item-icon { width: 16px; height: 16px; border-radius: 3px; }
 .suggested { align-items: flex-start; }
-.like-line { margin: 0 0 6px; }
 .suggest-group { display: flex; align-items: center; gap: 8px; padding: 3px 0; cursor: pointer; }
 .suggest-group:hover .note { color: var(--mauve); }
 .group-tiles { display: flex; gap: 2px; }
@@ -214,7 +213,9 @@ caption .stat-kinds { display: inline-flex; margin: 0 0 0 10px; vertical-align: 
   font-size: 11px; line-height: 14px; background: var(--crust); color: var(--text);
 }
 .slam b:empty, .no-counts .slam b { display: none; }
-.slam-switch { margin: 2px 0 6px; font-size: 12px; color: var(--subtext); }
+.slam-switch { font-size: 12px; color: var(--subtext); }
+.recipes-head { display: flex; align-items: center; gap: 16px; margin: 4px 0 6px; }
+.recipes-head > * { margin: 0; }
 .slam.safe { border-color: var(--green); }
 .slam.safe b { background: var(--green); color: var(--crust); }
 .slam.unused .item-icon { opacity: 0.3; }
