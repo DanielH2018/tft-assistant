@@ -1514,7 +1514,8 @@ function detailHtml(comp) {
     </div>
     ${augmentsHtml(comp) ? section("Augments", augmentsHtml(comp), { info: AUGMENTS_INFO }) : ""}
     ${section("Positioning", `<div>${boardHtml(comp)}</div>`)}
-    ${savedBoards(comp.id).length ? section("Saved boards", `<div class="saved-cards">${compBoardsHtml(comp)}</div>`, { info: "Boards saved from the planner for this comp.\nClick one to open it in the planner." }) : ""}
+    ${section("Early boards", `<div class="early-boards">${earlyBoardsHtml(comp)}</div>`, { info: EARLY_INFO })}
+    ${compBoardsHtml(comp) ? section("Saved boards", `<div class="saved-cards">${compBoardsHtml(comp)}</div>`, { info: "Boards saved from the planner for this comp.\nClick one to open it in the planner." }) : ""}
     ${section("Notes", planHtml(comp), { info: "The lines are derived from the comp's boards: its item priority, its carry's item group, what it three-stars and the levels its boards end at.\nWhen the page can save, type a line and press Enter to add it, and use a line's buttons to reword or remove it. A derived line you leave alone keeps following the data." })}
     </div>`;
 }
@@ -2079,8 +2080,9 @@ function loadSaved(compId, place) {
 function miniBoardHtml(units) {
   const lines = [0, 1, 2, 3].map((row) => {
     const hexes = CORNER_IN.map((column) => {
-      const unit = snap().units[units[`${row},${column}`]];
-      return `<span class="hex">${unit && unit.icon ? `<img src="${esc(unit.icon)}" alt="">` : ""}</span>`;
+      const id = units[`${row},${column}`];
+      const unit = snap().units[id];
+      return `<span class="hex" ${unit ? `data-unit="${esc(id)}"` : ""}>${unit && unit.icon ? `<img src="${esc(unit.icon)}" alt="">` : ""}</span>`;
     });
     return `<div class="line">${hexes.join("")}</div>`;
   });
@@ -2088,12 +2090,97 @@ function miniBoardHtml(units) {
 }
 // The saved boards of one comp, on its page. A click opens one in the planner.
 function compBoardsHtml(comp) {
+  const early = EARLY_STAGES.flatMap(([stage, levels]) => levels.map((level) => ownEarly(comp, stage, level)));
   return savedBoards(comp.id)
-    .map(
-      (board, place) => `<div class="saved-card" data-load="${comp.id}:${place}" ${tipOf("Click to open it in the planner.")}>
+    .map((board, place) =>
+      early.includes(place)
+        ? ""
+        : `<div class="saved-card" data-load="${comp.id}:${place}" ${tipOf("Click to open it in the planner.")}>
         ${miniBoardHtml(board.units)}<p class="note"><b>${esc(board.name)}</b>${board.stage ? ` · ${esc(board.stage)}` : ""}</p></div>`,
     )
     .join("");
+}
+const EARLY_INFO =
+  "A board for each early level, derived: no match records a board before the one a player ends on.\nEach takes a cheaper unit of the carry's item group to hold the items of a carry the level cannot buy yet, then the final board's units the level can buy, then cheap units of the final board's traits.\nThe derivation does not measure how strong a board is.\nClick a board to open it in the planner. Save it there under its stage and it replaces the derived board here. Delete the saved board and the derived one returns.";
+
+// The early boards a comp's page proposes: the levels of each stage, and the dearest unit a board
+// of that level fields without luck.
+const EARLY_STAGES = [
+  ["Stage 2", [4, 5]],
+  ["Stage 3", [6, 7]],
+];
+const EARLY_COST = { 4: 2, 5: 3, 6: 3, 7: 4 };
+// A board for one early level of a comp, as { units, holds, sold }. It takes a holder for each
+// carry the level cannot buy, then the final board's units it can buy, then cheap units of the
+// final board's traits. `holds` is holder → carry, and `sold` lists what the final board lacks.
+function earlyBoard(comp, level) {
+  const cap = EARLY_COST[level];
+  const wanted = new Set(activeTraits(comp.core).filter((trait) => trait.reached).map((trait) => trait.trait));
+  const shares = (id) => unitOf(id).traits.some((trait) => wanted.has(trait));
+  const units = [];
+  const holds = {};
+  for (const carry of comp.carries) {
+    if (unitOf(carry).cost <= cap) {
+      units.push(carry);
+      continue;
+    }
+    const rank = (id) => [comp.core.includes(id) ? 0 : 1, shares(id) ? 0 : 1, unitOf(id).cost];
+    const [holder] = holdersOf(carry)
+      .filter((id) => unitOf(id).cost <= cap && !units.includes(id))
+      .sort((a, b) => rank(a)[0] - rank(b)[0] || rank(a)[1] - rank(b)[1] || rank(a)[2] - rank(b)[2]);
+    if (!holder) continue;
+    units.push(holder);
+    holds[holder] = carry;
+  }
+  // The next unit is the one that shares the most wanted traits with the units already taken.
+  const links = (id) => unitOf(id).traits.filter((trait) => wanted.has(trait)).reduce((sum, trait) => sum + 1 + units.filter((other) => unitOf(other).traits.includes(trait)).length, 0);
+  const take = (pool) => {
+    while (units.length < level) {
+      const [next] = pool.filter((id) => !units.includes(id)).sort((a, b) => links(b) - links(a) || unitOf(a).cost - unitOf(b).cost || (a < b ? -1 : 1));
+      if (!next) return;
+      units.push(next);
+    }
+  };
+  const buyable = Object.keys(snap().units).filter((id) => unitOf(id).cost <= cap);
+  take(comp.core.filter((id) => buyable.includes(id)));
+  take(buyable.filter(shares));
+  take(buyable);
+  units.length = Math.min(units.length, level);
+  return { units, holds, sold: units.filter((id) => !comp.core.includes(id)) };
+}
+// The saved board that stands in for a comp's derived board of one stage and level, as its place
+// in the comp's list, or -1.
+function ownEarly(comp, stage, level) {
+  return savedBoards(comp.id).findIndex((board) => board.stage === stage && (board.name === `Level ${level}` || Object.keys(board.units).length === level));
+}
+function earlyBoardsHtml(comp) {
+  const names = (ids) => ids.map((id) => esc(unitOf(id).name)).join(", ");
+  return EARLY_STAGES.map(([stage, levels]) => {
+    const cards = levels.map((level) => {
+      const place = ownEarly(comp, stage, level);
+      if (place >= 0) {
+        const board = savedBoards(comp.id)[place];
+        return `<div class="saved-card early-card" data-load="${comp.id}:${place}" ${tipOf("Your board. Click to open it in the planner.")}>
+          ${miniBoardHtml(board.units)}<p class="note"><b>Level ${level}</b> · yours</p></div>`;
+      }
+      const early = earlyBoard(comp, level);
+      const held = Object.entries(early.holds).map(([holder, carry]) => `<p class="note">${esc(unitOf(holder).name)} holds ${esc(unitOf(carry).name)}'s items</p>`);
+      return `<div class="saved-card early-card" data-early="${comp.id}:${level}" ${tipOf("Click to open it in the planner, where you can change it and save it for this comp.")}>
+        ${miniBoardHtml(standing(early.units, [...comp.carries, ...Object.keys(early.holds)]))}<p class="note"><b>Level ${level}</b></p>
+        ${held.join("")}${early.sold.length ? `<p class="note">sold later: ${names(early.sold)}</p>` : ""}</div>`;
+    });
+    return `<div class="early-stage"><div class="note">${stage}</div><div class="saved-cards">${cards.join("")}</div></div>`;
+  }).join("");
+}
+// Opens a comp's derived board of one level in the planner, named so that saving it replaces it.
+function loadEarly(compId, level) {
+  const comp = snap().comps.find((candidate) => candidate.id === compId);
+  const [stage] = EARLY_STAGES.find(([, levels]) => levels.includes(level));
+  const early = earlyBoard(comp, level);
+  localStorage.setItem(emblemKey(), "{}");
+  localStorage.setItem(plannerKey(), JSON.stringify(standing(early.units, [...comp.carries, ...Object.keys(early.holds)])));
+  Object.assign(state, { saveName: `Level ${level}`, saveStage: stage, saveComp: compId });
+  setView("planner");
 }
 
 // One emblem for each trait that has one, by the trait's name.
@@ -2605,6 +2692,8 @@ el("detail").addEventListener("input", (event) => {
   if (event.target.id === "save-comp") state.saveComp = event.target.value || null;
 });
 el("detail").addEventListener("click", (event) => {
+  const early = state.view === "comps" && event.target.closest("[data-early]");
+  if (early) return loadEarly(early.dataset.early.split(":")[0], Number(early.dataset.early.split(":")[1]));
   const card = state.view === "comps" && event.target.closest(".saved-card[data-load]");
   if (!card) return;
   const [compId, place] = card.dataset.load.split(":");
