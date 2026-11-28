@@ -8,7 +8,7 @@
      their gaps, the row's padding and a 15-pixel scrollbar gutter take the rest of the width
      at which the list shows every column. The list never gets wider. */
   --name-width: 150px;
-  --other-columns: 606px;
+  --other-columns: 626px;
   --full-list: calc(var(--other-columns) + var(--name-width));
 }
 * { box-sizing: border-box; }
@@ -24,12 +24,12 @@ aside {
 #divider { background: var(--surface0); cursor: col-resize; touch-action: none; }
 #divider:hover, .resizing #divider { background: var(--mauve); }
 .resizing { cursor: col-resize; user-select: none; }
-.bar { display: flex; gap: 8px; padding: 10px; align-items: flex-start; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px; align-items: flex-start; }
 .bar select, #filters {
   background: var(--crust); color: var(--text); border: 1px solid var(--surface1); border-radius: 4px; font: inherit;
 }
 .bar select { padding: 6px 8px; }
-#filters { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 3px 6px; }
+#filters { flex: 1; min-width: 200px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 3px 6px; }
 #filters:focus-within { border-color: var(--mauve); }
 #chips { display: contents; }
 #filter { flex: 1; min-width: 90px; background: none; border: 0; outline: 0; color: inherit; font: inherit; padding: 3px 2px; }
@@ -44,7 +44,7 @@ aside {
 /* A row wraps and shows its first line only, so a column that does not fit leaves whole. */
 .comp-row { display: flex; align-items: center; gap: 20px 8px; padding: 4px 10px; flex-wrap: wrap; align-content: flex-start; overflow: hidden; }
 .comp-row > * { flex: none; }
-.c-tier { width: 40px; } .c-name { width: var(--name-width); max-width: calc(100% - 48px); } .c-level { width: 44px; } .c-core { width: 208px; }
+.c-tier { width: 50px; } .c-name { width: var(--name-width); max-width: calc(100% - 58px); } .c-level { width: 54px; } .c-core { width: 208px; }
 .c-avg, .c-top4, .c-win { width: 40px; } .c-play { width: 46px; } .c-trend { width: 48px; color: var(--muted); }
 .c-trend.up { color: var(--green); } .c-trend.down { color: var(--red); }
 .stats .c-trend { display: inline; width: auto; } .trend-line { vertical-align: middle; color: var(--mauve); }
