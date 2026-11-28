@@ -214,7 +214,9 @@ caption .stat-kinds { display: inline-flex; margin: 0 0 0 10px; vertical-align: 
   font-size: 11px; line-height: 14px; background: var(--crust); color: var(--text);
 }
 .slam b:empty, .no-counts .slam b { display: none; }
-.slam-switch { margin: 2px 0 6px; font-size: 12px; color: var(--subtext); }
+.slam-switch { font-size: 12px; color: var(--subtext); }
+.recipes-head { display: flex; align-items: center; gap: 16px; margin: 4px 0 6px; }
+.recipes-head > * { margin: 0; }
 .slam.safe { border-color: var(--green); }
 .slam.safe b { background: var(--green); color: var(--crust); }
 .slam.unused .item-icon { opacity: 0.3; }
