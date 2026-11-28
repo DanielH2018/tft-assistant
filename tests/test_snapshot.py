@@ -59,7 +59,7 @@ def test_a_comp_and_an_item_carry_a_level_adjusted_average_and_a_short_selection
 
 def test_a_comp_carries_its_guide_with_the_augments_the_set_lists_under_the_ids_it_lists_them_by(planted_boards, planted_static, tmp_path):
     static = dataclasses.replace(planted_static, augments={"Hunt": Augment("Hunt", "The Hunt", "Gain 4 gold.", None, 1, aliases=("Old_Hunt",))})
-    guide = Guide("Alpha reroll", "alpha-reroll", "S", "A1", frozenset(A_CORE), ("Old_Hunt", "Hunt", "Unlisted"), ("ECON", "ITEMS"))
+    guide = Guide("Alpha reroll", "alpha-reroll", "S", "A1", frozenset(A_CORE), ("Old_Hunt", "Hunt", "Unlisted"), ("ECON", "ITEMS"), "Cap late.", (("Stage 2", "Win streak."),))
 
     comp_a, comp_b = build_snapshot(
         "Patch 19.1",
@@ -79,6 +79,8 @@ def test_a_comp_carries_its_guide_with_the_augments_the_set_lists_under_the_ids_
         "url": "https://tftacademy.com/tierlist/comps/alpha-reroll",
         "augments": ["Hunt"],
         "priority": ["Econ", "Items"],
+        "tip": "Cap late.",
+        "stages": [["Stage 2", "Win streak."]],
     }
     assert comp_b["guide"] is None
 

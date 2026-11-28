@@ -770,8 +770,8 @@ around by Riot's own ids, which are the ids the set's data uses.
   comp's core. Among those, the guide built around the comp's own carry wins, then the one
   whose board holds more of the core, then the better tier. On patch 18.7, 31 of 37 comps
   have a guide. One guide can serve two comps.
-- The snapshot carries the guide's title, tier, link, augments and the order it takes the
-  kinds of augment in (`comp.guide`). An augment is listed under the id the page lists it by:
+- The snapshot carries the guide's title, tier, link, augments, the order it takes the
+  kinds of augment in, its advice on the comp and its advice for each stage (`comp.guide`). An augment is listed under the id the page lists it by:
   the set's data names 181 of its 411 augments under a second id, which `Augment.aliases`
   holds. An augment the set's data does not list is left out, which drops 8 of about 250.
 
@@ -780,6 +780,9 @@ change copies the guide's list into the reader's edit with that change made, so 
 list starts from the guide's. A line under the augments names the guide, links to it, and
 gives the order of the kinds. "Use the guide's" drops the reader's list. The comp list's
 filter and the Augments tab read whichever list shows.
+
+A comp's page has a Guide section with the guide's advice: a line of tips on the comp, then
+a line for Stage 2, 3 and 4, in the guide's words, with a link to the guide.
 
 The build writes no edit: the guide's augments are part of the snapshot, and the reader's
 list stays the reader's. The crawler therefore calls one more host, `tftacademy.com`, whose

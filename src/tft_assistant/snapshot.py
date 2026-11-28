@@ -221,6 +221,8 @@ def _guide(guide: Guide | None, static: StaticData) -> dict[str, Any] | None:
         "url": GUIDE_URL.format(slug=guide.slug),
         "augments": list(dict.fromkeys(listed[name] for name in guide.augments if name in listed)),
         "priority": [kind.capitalize() for kind in guide.priority],
+        "tip": guide.tip,
+        "stages": [list(note) for note in guide.stages],
     }
 
 

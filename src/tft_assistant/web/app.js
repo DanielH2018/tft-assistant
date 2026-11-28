@@ -293,6 +293,14 @@ function augmentsHtml(comp) {
   const add = edits ? `<button class="pick-augments" data-pick-augments="${comp.id}" ${tipOf("Open the augments, with their pictures, to put some on this comp or take some off.")}>${mine.length ? "Edit" : "Add augments"}</button>` : "";
   return `<div class="augment-row">${chips.join("")}${add}</div>${guideLine(comp)}`;
 }
+// The advice of a comp's guide: on the comp as a whole, then for each stage.
+function guideHtml(comp) {
+  const guide = comp.guide;
+  if (!guide || !(guide.tip || (guide.stages || []).length)) return "";
+  const lines = [["Tips", guide.tip], ...(guide.stages || [])].filter(([, text]) => text);
+  return `<dl class="guide">${lines.map(([label, text]) => `<dt>${esc(label)}</dt><dd>${esc(text)}</dd>`).join("")}</dl>
+    <p class="note augment-source">From TFT Academy's guide <a href="${esc(guide.url)}" target="_blank" rel="noopener" ${tipOf("Open the guide on TFT Academy.")}>${esc(guide.title)}</a></p>`;
+}
 // Where a comp's augments come from, and the order the guide takes the kinds of augment in.
 function guideLine(comp) {
   const guide = comp.guide;
@@ -1579,6 +1587,7 @@ function detailHtml(comp) {
       }
     </div>
     ${augmentsHtml(comp) ? section("Augments", augmentsHtml(comp), { info: AUGMENTS_INFO }) : ""}
+    ${guideHtml(comp) ? section("Guide", `<div>${guideHtml(comp)}</div>`, { info: "What TFT Academy's guide for this comp says: its advice on the comp, then for each stage.\nThe build reads the guide again every six hours." }) : ""}
     ${section("Positioning", `<div>${boardHtml(comp)}</div>`)}
     ${section("Early boards", `<div class="early-boards">${earlyBoardsHtml(comp)}</div>`, { info: EARLY_INFO })}
     ${compBoardsHtml(comp) ? section("Saved boards", `<div class="saved-cards">${compBoardsHtml(comp)}</div>`, { info: "Boards saved from the planner for this comp.\nClick one to open it in the planner." }) : ""}

@@ -1,7 +1,8 @@
 """TFT Academy's comp guides, for what the match data cannot give: the augments to take.
 
 No match records an augment, so the page derives none. TFT Academy publishes a guide for each
-comp of its tier list, and a guide names its augments by Riot's own ids. The build reads the
+comp of its tier list, and a guide names its augments by Riot's own ids and gives its advice
+for the comp and for each stage. The build reads the
 tier list's page, which carries every guide as data, and gives each comp the guide that
 describes it. The reader's own augments for a comp still come first on the page.
 
@@ -44,6 +45,10 @@ class Guide:
     augments: tuple[str, ...]
     priority: tuple[str, ...]
     """The kinds of augment to take, the first before the rest, as the guide words them."""
+    tip: str = ""
+    """Its advice on the comp as a whole."""
+    stages: tuple[tuple[str, str], ...] = ()
+    """Its advice for each stage, as (stage, advice), in the guide's order."""
 
 
 def parse(html: str, set_number: int) -> tuple[Guide, ...]:
@@ -74,6 +79,8 @@ def parse(html: str, set_number: int) -> tuple[Guide, ...]:
             frozenset(unit["apiName"] for unit in record.get("finalComp") or ()),
             tuple(augment["apiName"] for augment in record.get("augments") or () if not augment.get("disabled")),
             tuple(record.get("augmentTypes") or ()),
+            (record.get("augmentsTip") or "").strip(),
+            tuple((note["stage"], note["tip"].strip()) for note in record.get("tips") or () if note.get("stage") and (note.get("tip") or "").strip()),
         )
         for record in records
         if record.get("set") == set_number and record.get("isPublic") and record.get("tier") in _TIERS

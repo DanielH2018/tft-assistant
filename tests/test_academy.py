@@ -18,6 +18,8 @@ def record(title, carry, units, *, tier="A", public=True, game_set=18, augments=
         "finalComp": [{"apiName": unit} for unit in units],
         "augments": [{"apiName": name, "disabled": name in disabled} for name in augments],
         "augmentTypes": ["ECON", "ITEMS"],
+        "augmentsTip": " Cap the board late. ",
+        "tips": [{"stage": "Stage 2", "tip": "Win streak. "}, {"stage": "Stage 3", "tip": ""}],
     }
 
 
@@ -26,7 +28,7 @@ def page(*records):
     return f"<script>start({{data: {json.dumps(json.dumps({'guides': list(records)}))}}})</script>"
 
 
-def test_a_page_gives_its_published_guides_of_the_set_without_their_disabled_augments():
+def test_a_page_gives_its_published_guides_of_the_set_with_their_advice_and_without_their_disabled_augments():
     html = page(
         record("Hunters", "A1", ["A1", "A2"], augments=("Hunt", "Vault"), disabled=("Vault",)),
         record("Draft", "A1", ["A1"], public=False),
@@ -34,7 +36,7 @@ def test_a_page_gives_its_published_guides_of_the_set_without_their_disabled_aug
         record("Last set", "A1", ["A1"], game_set=17),
     )
 
-    assert parse(html, 18) == (Guide("Hunters", "hunters", "A", "A1", frozenset({"A1", "A2"}), ("Hunt",), ("ECON", "ITEMS")),)
+    assert parse(html, 18) == (Guide("Hunters", "hunters", "A", "A1", frozenset({"A1", "A2"}), ("Hunt",), ("ECON", "ITEMS"), "Cap the board late.", (("Stage 2", "Win streak."),)),)
 
 
 def test_a_page_this_cannot_read_has_no_guides():
