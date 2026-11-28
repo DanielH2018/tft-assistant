@@ -517,6 +517,12 @@ Figures the operator does not read during a game are in hover cards, not on the 
 share of boards and placement, a unit's share at a level, and an emblem's or artifact's share
 of boards.
 
+A part that cannot wrap sets the size of the whole page, because the page is drawn smaller
+until its widest part fits. Three parts did that from 0.2.34 to 0.2.38 and drew every comp's
+page at 63% in a 1700 pixel window: the header's line of figures, the emblems grid and the
+early boards. Each wraps. The emblems section sits beside Items only where its whole width
+fits there, and otherwise takes a line of its own.
+
 ### Icons
 
 A build copies every icon its snapshots name into `icons/` beside the page (`icons.mirror`), and
@@ -919,7 +925,7 @@ starts with. On patch 18.7, 36 of 37 comps get three lines and one gets two, and
 row's unit shares a trait with another unit of its row 94% of the time.
 
 The page draws a line as a row of unit pictures for each level, the front row's units first,
-with no board and no text. A ring marks a holder, and its card says whose items it holds. The
+with no board and no text. A ring marks a holder, and its card says whose items it holds. Each stage is a grid of its own, so a pane too narrow for four levels puts Stage 3 under Stage 2, and a level's front and back rows stack before the page is drawn smaller. The
 derivation does not measure how strong a board is.
 
 A click on a level opens it in the planner, named `Level N` under its stage and attached to

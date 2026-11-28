@@ -1520,7 +1520,7 @@ function detailHtml(comp) {
     <header><div class="title">${MAXIMIZE}<h1><span class="tier t${comp.tier}">${comp.tier}</span>${nameHtml(comp)}</h1>
       <button id="copy-team" ${tipOf(teamCode(comp), `${teamNote}: the core and the picked flex units`)}>Copy team code</button>
       <button id="open-planner" ${tipOf("Put this board on the planner: the core and the picked flex units, where they stand here.", "It replaces the planner's working board.")}>Open in planner</button></div>
-      <p class="stats"><b>${esc(comp.style)}</b> · avg <b>${comp.avg_placement.toFixed(2)}</b>${comp.avg_adjusted == null ? "" : ` <span ${tipOf("Its average placement among boards that ended at the same levels.")}>(level-adjusted <b>${comp.avg_adjusted.toFixed(2)}</b>)</span>`} · top 4 <b>${pct(comp.top4)}</b> · win <b>${pct(comp.win_rate)}</b> · play <b>${(comp.share * 100).toFixed(1)}%</b> · ${comp.boards.toLocaleString()} boards${comp.trend ? ` · last ${snap().recent_days} days ${trendCell(comp)} ${trendLine(comp.trend)}` : ""}</p>${categoriesHtml(comp)}</header>
+      <p class="stats"><b>${esc(comp.style)}</b> · avg <b>${comp.avg_placement.toFixed(2)}</b>${comp.avg_adjusted == null ? "" : ` <span ${tipOf("Its average placement among boards that ended at the same levels.")}>(level-adjusted <b>${comp.avg_adjusted.toFixed(2)}</b>)</span>`} · top 4 <b>${pct(comp.top4)}</b> · win <b>${pct(comp.win_rate)}</b> · play <b>${(comp.share * 100).toFixed(1)}%</b> · ${comp.boards.toLocaleString()} boards${comp.trend ? ` · <span>last ${snap().recent_days} days ${trendCell(comp)} ${trendLine(comp.trend)}</span>` : ""}</p>${categoriesHtml(comp)}</header>
     <div class="flow">
       ${section("Core", `<div class="row">${comp.core.map((id) => unitTile(id, "l", { threeStar: threeStar(id) })).join("")}</div>`)}
       ${section("Traits", `<div class="row">${traits}</div>`, { width: "wraps" })}
@@ -2259,25 +2259,28 @@ function ownEarly(comp, stage, level) {
   return savedBoards(comp.id).findIndex((board) => board.stage === stage && (board.name === `Level ${level}` || Object.keys(board.units).length === level));
 }
 function earlyBoardsHtml(comp) {
-  const stageOf = (level) => EARLY_STAGES.find(([, levels]) => levels.includes(level))[0];
   // The front row's units, then the back row's.
   const tiles = (units, holds = {}) => {
     const tile = (id) => `<span class="${holds[id] ? "early-holder" : ""}">${unitTile(id, "s", { note: holds[id] ? `Holds ${unitOf(holds[id]).name}'s items.` : "" })}</span>`;
     const known = units.filter((id) => snap().units[id]);
     return `<span class="early-row">${known.filter(isFront).map(tile).join("")}</span><span class="early-row">${known.filter((id) => !isFront(id)).map(tile).join("")}</span>`;
   };
-  const head = EARLY_LEVELS.map((level) => `<span class="note"><b>Level ${level}</b> · ${stageOf(level)}</span>`).join("");
-  const options = earlyLines(comp).map(
-    (line, option) =>
-      `<span class="note">${option + 1}</span>` +
-      EARLY_LEVELS.map((level) => `<div class="early-cell" data-early="${comp.id}:${level}:${option}" ${tipOf("Click to open it in the planner, where you can change it and save it for this comp.")}>${tiles(line.levels[level], line.holds)}</div>`).join(""),
-  );
-  const own = EARLY_LEVELS.map((level) => ownEarly(comp, stageOf(level), level));
-  const yours = own.some((place) => place >= 0)
-    ? `<span class="note">yours</span>` +
-      own.map((place) => (place < 0 ? `<span></span>` : `<div class="early-cell" data-load="${comp.id}:${place}" ${tipOf("Your board. Click to open it in the planner.")}>${tiles(Object.values(savedBoards(comp.id)[place].units))}</div>`)).join("")
-    : "";
-  return `<span></span>${head}${yours}${options.join("")}`;
+  const lines = earlyLines(comp);
+  // A grid for each stage, so a pane too narrow for four levels puts the second stage under the first.
+  return EARLY_STAGES.map(([stage, levels]) => {
+    const head = levels.map((level) => `<span class="note"><b>Level ${level}</b> · ${stage}</span>`).join("");
+    const options = lines.map(
+      (line, option) =>
+        `<span class="note">${option + 1}</span>` +
+        levels.map((level) => `<div class="early-cell" data-early="${comp.id}:${level}:${option}" ${tipOf("Click to open it in the planner, where you can change it and save it for this comp.")}>${tiles(line.levels[level], line.holds)}</div>`).join(""),
+    );
+    const own = levels.map((level) => ownEarly(comp, stage, level));
+    const yours = own.some((place) => place >= 0)
+      ? `<span class="note">yours</span>` +
+        own.map((place) => (place < 0 ? `<span></span>` : `<div class="early-cell" data-load="${comp.id}:${place}" ${tipOf("Your board. Click to open it in the planner.")}>${tiles(Object.values(savedBoards(comp.id)[place].units))}</div>`)).join("")
+      : "";
+    return `<div class="early-stage"><span></span>${head}${yours}${options.join("")}</div>`;
+  }).join("");
 }
 // Opens one level of a comp's early line in the planner, named so that saving it stands in for that level.
 function loadEarly(compId, level, option) {
