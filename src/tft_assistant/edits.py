@@ -16,7 +16,7 @@ from tft_assistant.paths import state_path
 
 DEFAULT_PATH = state_path("keep/edits.db", "~/.local/share/tft-assistant/edits.db")
 
-FIELDS = {"name": 60, "notes": 4000, "plan": 2000, "categories": 200, "board": 1000, "boards": 8000, "augments": 2000}
+FIELDS = {"name": 60, "notes": 4000, "plan": 6000, "categories": 200, "board": 1000, "boards": 8000, "augments": 2000}
 """Each field a comp's edit may hold, with the longest text it takes.
 
 `augments` is the ids of the augments the reader recommends for the comp, with commas between.

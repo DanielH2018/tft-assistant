@@ -291,29 +291,13 @@ function augmentsHtml(comp) {
     }</span>`,
   );
   const add = edits ? `<button class="pick-augments" data-pick-augments="${comp.id}" ${tipOf("Open the augments, with their pictures, to put some on this comp or take some off.")}>${mine.length ? "Edit" : "Add augments"}</button>` : "";
-  return `<div class="augment-row">${chips.join("")}${add}</div>${guideLine(comp)}`;
+  const back =
+    edits && comp.guide && ownAugments(comp).length
+      ? `<button class="pick-augments" data-guide-augments="${comp.id}" ${tipOf("These are your own augments for this comp.", "Click to drop them and show the guide's.")}>Use the guide's</button>`
+      : "";
+  return `<div class="augment-row">${chips.join("")}${add}${back}</div>`;
 }
-// The advice of a comp's guide: on the comp as a whole, then for each stage.
-function guideHtml(comp) {
-  const guide = comp.guide;
-  if (!guide || !(guide.tip || (guide.stages || []).length)) return "";
-  const lines = [["Tips", guide.tip], ...(guide.stages || [])].filter(([, text]) => text);
-  return `<dl class="guide">${lines.map(([label, text]) => `<dt>${esc(label)}</dt><dd>${esc(text)}</dd>`).join("")}</dl>
-    <p class="note augment-source">From TFT Academy's guide <a href="${esc(guide.url)}" target="_blank" rel="noopener" ${tipOf("Open the guide on TFT Academy.")}>${esc(guide.title)}</a></p>`;
-}
-// Where a comp's augments come from, and the order the guide takes the kinds of augment in.
-function guideLine(comp) {
-  const guide = comp.guide;
-  if (!guide) return "";
-  const link = `<a href="${esc(guide.url)}" target="_blank" rel="noopener" ${tipOf("Open the guide on TFT Academy.")}>${esc(guide.title)}</a>`;
-  const own = ownAugments(comp).length > 0;
-  const source = own
-    ? `Yours. <button class="link" data-guide-augments="${comp.id}" ${tipOf("Drop your own augments for this comp and show the guide's.")}>Use the guide's</button> from TFT Academy's ${link}`
-    : `From TFT Academy's guide ${link}`;
-  const order = guide.priority.length ? ` · take ${guide.priority.map(esc).join(", then ")}` : "";
-  return `<p class="note augment-source">${source}${order}</p>`;
-}
-const AUGMENTS_INFO = "The augments for this comp. No match records augments, so they come from TFT Academy's guide for the comp, where it has one, until you choose your own.\nThe line under them names the guide and the kinds of augment it takes first.\nThe button opens every augment with its picture: click one to put it on the comp, and again to take it off. An augment's × takes it off too.";
+const AUGMENTS_INFO = "The augments for this comp. No match records augments, so they come from TFT Academy's guide for the comp, where it has one, until you choose your own.\nThe guide's advice is in the comp's notes.\nThe button opens every augment with its picture: click one to put it on the comp, and again to take it off. An augment's × takes it off too.";
 
 // The picker: every augment as a picture with its name, over the page. A click puts an augment on
 // the comp or takes it off, and the comp's page behind follows. The search box, the tier buttons
@@ -1168,7 +1152,8 @@ function holdersOf(unit) {
   return (group ? group.units : []).filter((id) => unitOf(id).cost < cost).sort((a, b) => unitOf(a).cost - unitOf(b).cost);
 }
 
-// The stage plan a comp's own numbers propose, a line for each thing they can say, as [kind, line]:
+// The notes a comp starts with, as [kind, line]: the advice of its guide, then a line for each
+// thing the comp's own numbers can say:
 // the components to take, who holds the carry's items until the carry arrives, when to roll, and
 // where boards end. The kind names a line across builds, while its words change with the data.
 function proposedPlan(comp) {
@@ -1176,7 +1161,11 @@ function proposedPlan(comp) {
   const carry = comp.carries[0];
   const holders = carry ? holdersOf(carry).slice(0, 3) : [];
   const ends = comp.levels.filter(([, share]) => share >= 0.15).sort((a, b) => b[1] - a[1]);
+  const guide = comp.guide || { priority: [], stages: [] };
   return [
+    ["guide-tips", guide.tip],
+    ...(guide.stages || []).map(([stage, advice]) => [`guide-${stage.toLowerCase().replace(/\W+/g, "-")}`, `${stage}: ${advice}`]),
+    ["guide-augments", guide.priority.length && `Take ${guide.priority.join(", then ")} augments.`],
     ["take", comp.take.length && `Take ${comp.take.map((id) => (snap().items[id] || { name: id }).name).join(", ")} first.`],
     ["holders", holders.length && `Until ${unitOf(carry).name} arrives, ${names(holders)} can hold its items.`],
     [
@@ -1243,7 +1232,7 @@ function withPlanLine(comp, key, text) {
 
 const PENCIL = `<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10.6 2.4 13.6 5.4 5.4 13.6 2 14 2.4 10.6Z"/><path d="M9 4 12 7"/></svg>`;
 let planEditing = null;
-const PLAN_LINE = 300;
+const PLAN_LINE = 600;
 
 // Every line is in one list. On a page a server keeps edits for, a box above the list adds a
 // line on Enter, and each line has a button to reword it and one to remove it.
@@ -1587,11 +1576,10 @@ function detailHtml(comp) {
       }
     </div>
     ${augmentsHtml(comp) ? section("Augments", augmentsHtml(comp), { info: AUGMENTS_INFO }) : ""}
-    ${guideHtml(comp) ? section("Guide", `<div>${guideHtml(comp)}</div>`, { info: "What TFT Academy's guide for this comp says: its advice on the comp, then for each stage.\nThe build reads the guide again every six hours." }) : ""}
     ${section("Positioning", `<div>${boardHtml(comp)}</div>`)}
     ${section("Early boards", `<div class="early-boards">${earlyBoardsHtml(comp)}</div>`, { info: EARLY_INFO })}
     ${compBoardsHtml(comp) ? section("Saved boards", `<div class="saved-cards">${compBoardsHtml(comp)}</div>`, { info: "Boards saved from the planner for this comp.\nClick one to open it in the planner." }) : ""}
-    ${section("Notes", planHtml(comp), { info: "The lines are derived from the comp's boards: its item priority, its carry's item group, what it three-stars and the levels its boards end at.\nWhen the page can save, type a line and press Enter to add it, and use a line's buttons to reword or remove it. A derived line you leave alone keeps following the data." })}
+    ${section("Notes", planHtml(comp), { info: "The first lines are the advice of TFT Academy's guide for the comp, where it has one: its tips, a line for each stage, and the kinds of augment to take first.\nThe lines after them are derived from the comp's boards: its item priority, its carry's item group, what it three-stars and the levels its boards end at.\nWhen the page can save, type a line and press Enter to add it, and use a line's buttons to reword or remove it. A derived line you leave alone keeps following the data." })}
     </div>`;
 }
 
