@@ -904,8 +904,9 @@ is sold on the way.
 1. A line has one holder of the damage items and one holder of the tank items. The holder is
    the comp's carry or its tank when level 4 buys it, or else a cheaper unit of the same item
    group, a unit of the final board first. A holder joins at the first level that buys it.
-2. The line then takes a front unit and a back unit in turn, so a level is never more than one
-   unit off balance. A unit's row is the row it usually stands in.
+2. Each row keeps at least 30% of a level's units: two of four, five or six, and three of
+   seven. A row that needs every place left to reach that takes the next unit, and otherwise
+   the next unit comes from either row. A unit's row is the row it usually stands in.
 3. The unit taken is the one with the highest score: 2 for each unit of its own row it shares a
    trait with, 0.5 for each unit of the other row, an amount for being on the final board, 4
    for being the carry or the tank itself, and 0.5 for a trait the final board has active.

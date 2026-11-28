@@ -2156,7 +2156,7 @@ function compBoardsHtml(comp) {
     .join("");
 }
 const EARLY_INFO =
-  "Ways through the early levels, derived: no match records a board before the one a player ends on.\nA row is one way, and each level is the level before it with units added. The front row's units come first.\nA ringed unit holds items: one holds the carry's items and one the tank's, each a cheaper unit of the same item group, until the level buys the carry or the tank.\nA line takes a front unit and a back unit in turn, each the one that shares the most traits with the units of its own row.\nThe derivation does not measure how strong a board is.\nClick a level to open it in the planner. Save it there under its stage and it shows here as yours. Delete the saved board and it goes.";
+  "Ways through the early levels, derived: no match records a board before the one a player ends on.\nA row is one way, and each level is the level before it with units added. The front row's units come first.\nA ringed unit holds items: one holds the carry's items and one the tank's, each a cheaper unit of the same item group, until the level buys the carry or the tank.\nA line takes the unit that shares the most traits with the units of its own row, and each row keeps at least 30% of a level's units.\nThe derivation does not measure how strong a board is.\nClick a level to open it in the planner. Save it there under its stage and it shows here as yours. Delete the saved board and it goes.";
 
 // The early boards a comp's page proposes: the levels of each stage, and the dearest unit a board
 // of that level fields without luck.
@@ -2168,6 +2168,8 @@ const EARLY_COST = { 4: 2, 5: 3, 6: 3, 7: 4 };
 const EARLY_LEVELS = Object.keys(EARLY_COST).map(Number);
 const EARLY_OPTIONS = 3;
 const HOLDER_CHOICES = 2;
+// The least share of an early board's units that stand in the front row, and in the back.
+const ROW_SHARE = 0.3;
 const isFront = (id) => (unitOf(id).row ?? ROWS - 1) === 0;
 const sharedTraits = (id, others) => unitOf(id).traits.reduce((sum, trait) => sum + others.filter((other) => unitOf(other).traits.includes(trait)).length, 0);
 
@@ -2184,8 +2186,8 @@ function earlyHolders(comp, unit) {
 // One way through the early levels, as { levels, holds }: `levels` is level → units, each level the
 // one before it with units added, and `holds` is holder → the key unit whose items it holds.
 // A line starts from the holder of the damage items and the holder of the tank items. It then
-// takes a front unit and a back unit in turn, each the one that shares the most traits with the
-// units of its own row. `core` is how much a unit of the final board counts for, and the line
+// takes the unit that shares the most traits with the units of its own row, from either row
+// while each row keeps `ROW_SHARE` of the level's units. `core` is how much a unit of the final board counts for, and the line
 // takes no unit of `avoid`.
 function earlyLine(comp, damage, tank, core, avoid = new Set()) {
   const keys = [comp.carries[0], tankOf(comp)].filter(Boolean);
@@ -2209,7 +2211,11 @@ function earlyLine(comp, damage, tank, core, avoid = new Set()) {
     while (units.length < level) {
       const front = units.filter(isFront).length;
       const free = buyable.filter((id) => !units.includes(id) && !avoid.has(id));
-      const side = free.filter((id) => isFront(id) === front <= units.length - front);
+      // A row that needs every place left to reach its share takes the next unit.
+      const least = Math.ceil(ROW_SHARE * level);
+      const left = level - units.length;
+      const owed = [least - front >= left, least - (units.length - front) >= left];
+      const side = free.filter((id) => (owed[0] ? isFront(id) : owed[1] ? !isFront(id) : true));
       const [next] = (side.length ? side : free).sort((a, b) => score(b) - score(a) || unitOf(a).cost - unitOf(b).cost || (a < b ? -1 : 1));
       if (!next) break;
       units.push(next);
