@@ -892,27 +892,39 @@ page shows the boards saved for it, and a click opens one in the planner.
 
 ### Early boards
 
-A comp's page proposes four early boards: level 4 and 5 for Stage 2, level 6 and 7 for Stage 3.
-The page derives them, because a match records only the board a player ends on. Of 20,000
-stored boards, none ended in Stage 2 and 36 ended in Stage 3, and those are losing boards.
+A comp's page proposes ways through the early levels: level 4 and 5 for Stage 2, level 6 and 7
+for Stage 3. The page derives them, because a match records only the board a player ends on.
+Of 20,000 stored boards, none ended in Stage 2 and 36 ended in Stage 3, and those are losing
+boards.
 
-A level buys units up to a cost: 2 at level 4, 3 at level 5 and 6, 4 at level 7. A board takes
-units in this order until it is full:
+A way through the levels is a line. A level buys units up to a cost: 2 at level 4, 3 at level
+5 and 6, 4 at level 7. Each level of a line is the level before it with units added, so nothing
+is sold on the way.
 
-1. Each carry the level can buy. For a carry it cannot buy, the cheapest unit of the carry's
-   item group that it can, preferring a unit of the final board and then a unit that shares a
-   trait with it. That unit holds the carry's items, and it is the same unit at every level.
-2. The final board's other units that the level can buy.
-3. Cheap units of the final board's traits.
+1. A line has one holder of the damage items and one holder of the tank items. The holder is
+   the comp's carry or its tank when level 4 buys it, or else a cheaper unit of the same item
+   group, a unit of the final board first. A holder joins at the first level that buys it.
+2. The line then takes a front unit and a back unit in turn, so a level is never more than one
+   unit off balance. A unit's row is the row it usually stands in.
+3. The unit taken is the one with the highest score: 2 for each unit of its own row it shares a
+   trait with, 0.5 for each unit of the other row, an amount for being on the final board, 4
+   for being the carry or the tank itself, and 0.5 for a trait the final board has active.
 
-Within a step, the next unit is the one that shares the most of the final board's traits with
-the units already taken. Each board names its holders and the units the final board sells.
-The derivation does not measure how strong a board is.
+A comp gets up to three lines, the likeliest first. There is a line for each pairing of the
+two cheapest damage holders and the two cheapest tank holders, built with the final board
+counting 3 and then counting 1. Two lines with the same units at level 5 are one line. A comp
+that still has fewer than three gets more, each built without the units the line before it
+starts with. On patch 18.7, 36 of 37 comps get three lines and one gets two, and at level 7 a
+row's unit shares a trait with another unit of its row 94% of the time.
 
-A click opens a derived board in the planner, named `Level N` under its stage and attached to
-the comp. Saving it there replaces the derived board on the comp's page: a saved board stands
-in for a level when it has the level's stage and either that name or that many units. Deleting
-the saved board brings the derived one back.
+The page draws a line as a row of unit pictures for each level, the front row's units first,
+with no board and no text. A ring marks a holder, and its card says whose items it holds. The
+derivation does not measure how strong a board is.
+
+A click on a level opens it in the planner, named `Level N` under its stage and attached to
+the comp. A board saved there shows in a row of its own, "yours", above the lines: a saved
+board stands for a level when it has the level's stage and either that name or that many
+units, and it is not listed again under Saved boards. Deleting it removes the row.
 
 ### The explorer
 

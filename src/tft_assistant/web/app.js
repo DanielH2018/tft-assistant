@@ -2156,7 +2156,7 @@ function compBoardsHtml(comp) {
     .join("");
 }
 const EARLY_INFO =
-  "A board for each early level, derived: no match records a board before the one a player ends on.\nEach takes a cheaper unit of the carry's item group to hold the items of a carry the level cannot buy yet, then the final board's units the level can buy, then cheap units of the final board's traits.\nThe derivation does not measure how strong a board is.\nClick a board to open it in the planner. Save it there under its stage and it replaces the derived board here. Delete the saved board and the derived one returns.";
+  "Ways through the early levels, derived: no match records a board before the one a player ends on.\nA row is one way, and each level is the level before it with units added. The front row's units come first.\nA ringed unit holds items: one holds the carry's items and one the tank's, each a cheaper unit of the same item group, until the level buys the carry or the tank.\nA line takes a front unit and a back unit in turn, each the one that shares the most traits with the units of its own row.\nThe derivation does not measure how strong a board is.\nClick a level to open it in the planner. Save it there under its stage and it shows here as yours. Delete the saved board and it goes.";
 
 // The early boards a comp's page proposes: the levels of each stage, and the dearest unit a board
 // of that level fields without luck.
@@ -2165,43 +2165,87 @@ const EARLY_STAGES = [
   ["Stage 3", [6, 7]],
 ];
 const EARLY_COST = { 4: 2, 5: 3, 6: 3, 7: 4 };
-// A board for one early level of a comp, as { units, holds, sold }. It takes a holder for each
-// carry the level cannot buy, then the final board's units it can buy, then cheap units of the
-// final board's traits. `holds` is holder → carry, and `sold` lists what the final board lacks.
-function earlyBoard(comp, level) {
-  const cap = EARLY_COST[level];
-  const wanted = new Set(activeTraits(comp.core).filter((trait) => trait.reached).map((trait) => trait.trait));
-  const shares = (id) => unitOf(id).traits.some((trait) => wanted.has(trait));
-  const units = [];
+const EARLY_LEVELS = Object.keys(EARLY_COST).map(Number);
+const EARLY_OPTIONS = 3;
+const HOLDER_CHOICES = 2;
+const isFront = (id) => (unitOf(id).row ?? ROWS - 1) === 0;
+const sharedTraits = (id, others) => unitOf(id).traits.reduce((sum, trait) => sum + others.filter((other) => unitOf(other).traits.includes(trait)).length, 0);
+
+// The units that can hold a key unit's items from the first early level: the unit itself when
+// that level buys it, or else the cheaper units of its item group, the final board's first.
+function earlyHolders(comp, unit) {
+  if (!unit) return [];
+  const [first, second] = [...new Set(Object.values(EARLY_COST))].sort((a, b) => a - b);
+  if (unitOf(unit).cost <= first) return [unit];
+  const rank = (id) => Number(comp.core.includes(id));
+  const under = (cap) => holdersOf(unit).filter((id) => unitOf(id).cost <= cap).sort((a, b) => rank(b) - rank(a) || unitOf(a).cost - unitOf(b).cost);
+  return under(first).length ? under(first) : under(second);
+}
+// One way through the early levels, as { levels, holds }: `levels` is level → units, each level the
+// one before it with units added, and `holds` is holder → the key unit whose items it holds.
+// A line starts from the holder of the damage items and the holder of the tank items. It then
+// takes a front unit and a back unit in turn, each the one that shares the most traits with the
+// units of its own row. `core` is how much a unit of the final board counts for, and the line
+// takes no unit of `avoid`.
+function earlyLine(comp, damage, tank, core, avoid = new Set()) {
+  const keys = [comp.carries[0], tankOf(comp)].filter(Boolean);
   const holds = {};
-  for (const carry of comp.carries) {
-    if (unitOf(carry).cost <= cap) {
-      units.push(carry);
-      continue;
-    }
-    const rank = (id) => [comp.core.includes(id) ? 0 : 1, shares(id) ? 0 : 1, unitOf(id).cost];
-    const [holder] = holdersOf(carry)
-      .filter((id) => unitOf(id).cost <= cap && !units.includes(id))
-      .sort((a, b) => rank(a)[0] - rank(b)[0] || rank(a)[1] - rank(b)[1] || rank(a)[2] - rank(b)[2]);
-    if (!holder) continue;
-    units.push(holder);
-    holds[holder] = carry;
-  }
-  // The next unit is the one that shares the most wanted traits with the units already taken.
-  const links = (id) => unitOf(id).traits.filter((trait) => wanted.has(trait)).reduce((sum, trait) => sum + 1 + units.filter((other) => unitOf(other).traits.includes(trait)).length, 0);
-  const take = (pool) => {
+  if (damage && damage !== keys[0]) holds[damage] = comp.carries[0];
+  if (tank && tank !== tankOf(comp)) holds[tank] = tankOf(comp);
+  const holders = [...new Set([damage, tank].filter(Boolean))];
+  const units = [];
+  const wanted = new Set(activeTraits(comp.core).filter((trait) => trait.reached).map((trait) => trait.trait));
+  const score = (id) => {
+    const row = units.filter((other) => isFront(other) === isFront(id));
+    const across = units.filter((other) => isFront(other) !== isFront(id));
+    const final = unitOf(id).traits.some((trait) => wanted.has(trait)) ? 0.5 : 0;
+    return 2 * sharedTraits(id, row) + 0.5 * sharedTraits(id, across) + (comp.core.includes(id) ? core : 0) + (keys.includes(id) ? 4 : 0) + final;
+  };
+  const levels = {};
+  for (const level of EARLY_LEVELS) {
+    const buyable = Object.keys(snap().units).filter((id) => unitOf(id).cost <= EARLY_COST[level] && unitOf(id).traits.length);
+    // A holder joins at the first level that buys it.
+    units.push(...holders.filter((id) => buyable.includes(id) && !units.includes(id)));
     while (units.length < level) {
-      const [next] = pool.filter((id) => !units.includes(id)).sort((a, b) => links(b) - links(a) || unitOf(a).cost - unitOf(b).cost || (a < b ? -1 : 1));
-      if (!next) return;
+      const front = units.filter(isFront).length;
+      const free = buyable.filter((id) => !units.includes(id) && !avoid.has(id));
+      const side = free.filter((id) => isFront(id) === front <= units.length - front);
+      const [next] = (side.length ? side : free).sort((a, b) => score(b) - score(a) || unitOf(a).cost - unitOf(b).cost || (a < b ? -1 : 1));
+      if (!next) break;
       units.push(next);
     }
+    levels[level] = [...units];
+  }
+  return { levels, holds };
+}
+function tankOf(comp) {
+  const key = comp.key_units.find((unit) => unit.role === "tank");
+  return key && key.unit;
+}
+// The early lines of a comp, the likeliest first: one for each pairing of a damage holder and a
+// tank holder, built around the final board's units and then around traits. Two lines that start
+// with the same units are one line. A comp with one such line gets more, each built without the
+// units the lines before it start with.
+function earlyLines(comp) {
+  const damages = earlyHolders(comp, comp.carries[0]).slice(0, HOLDER_CHOICES);
+  const tanks = earlyHolders(comp, tankOf(comp)).slice(0, HOLDER_CHOICES);
+  const lines = [];
+  const seen = new Set();
+  const add = (line) => {
+    const key = [...line.levels[EARLY_LEVELS[1]]].sort().join();
+    if (!seen.has(key)) lines.push(line);
+    seen.add(key);
   };
-  const buyable = Object.keys(snap().units).filter((id) => unitOf(id).cost <= cap);
-  take(comp.core.filter((id) => buyable.includes(id)));
-  take(buyable.filter(shares));
-  take(buyable);
-  units.length = Math.min(units.length, level);
-  return { units, holds, sold: units.filter((id) => !comp.core.includes(id)) };
+  for (const core of [3, 1])
+    for (const damage of damages.length ? damages : [undefined])
+      for (const tank of tanks.length ? tanks : [undefined]) add(earlyLine(comp, damage, tank, core));
+  const avoid = new Set();
+  for (let more = 0; lines.length < EARLY_OPTIONS && more < EARLY_OPTIONS; more += 1) {
+    const kept = new Set([damages[0], tanks[0], comp.carries[0], tankOf(comp)]);
+    for (const id of lines[lines.length - 1].levels[EARLY_LEVELS[0]]) if (!kept.has(id)) avoid.add(id);
+    add(earlyLine(comp, damages[0], tanks[0], 3, avoid));
+  }
+  return lines.slice(0, EARLY_OPTIONS);
 }
 // The saved board that stands in for a comp's derived board of one stage and level, as its place
 // in the comp's list, or -1.
@@ -2209,31 +2253,33 @@ function ownEarly(comp, stage, level) {
   return savedBoards(comp.id).findIndex((board) => board.stage === stage && (board.name === `Level ${level}` || Object.keys(board.units).length === level));
 }
 function earlyBoardsHtml(comp) {
-  const names = (ids) => ids.map((id) => esc(unitOf(id).name)).join(", ");
-  return EARLY_STAGES.map(([stage, levels]) => {
-    const cards = levels.map((level) => {
-      const place = ownEarly(comp, stage, level);
-      if (place >= 0) {
-        const board = savedBoards(comp.id)[place];
-        return `<div class="saved-card early-card" data-load="${comp.id}:${place}" ${tipOf("Your board. Click to open it in the planner.")}>
-          ${miniBoardHtml(board.units)}<p class="note"><b>Level ${level}</b> · yours</p></div>`;
-      }
-      const early = earlyBoard(comp, level);
-      const held = Object.entries(early.holds).map(([holder, carry]) => `<p class="note">${esc(unitOf(holder).name)} holds ${esc(unitOf(carry).name)}'s items</p>`);
-      return `<div class="saved-card early-card" data-early="${comp.id}:${level}" ${tipOf("Click to open it in the planner, where you can change it and save it for this comp.")}>
-        ${miniBoardHtml(standing(early.units, [...comp.carries, ...Object.keys(early.holds)]))}<p class="note"><b>Level ${level}</b></p>
-        ${held.join("")}${early.sold.length ? `<p class="note">sold later: ${names(early.sold)}</p>` : ""}</div>`;
-    });
-    return `<div class="early-stage"><div class="note">${stage}</div><div class="saved-cards">${cards.join("")}</div></div>`;
-  }).join("");
+  const stageOf = (level) => EARLY_STAGES.find(([, levels]) => levels.includes(level))[0];
+  // The front row's units, then the back row's.
+  const tiles = (units, holds = {}) => {
+    const tile = (id) => `<span class="${holds[id] ? "early-holder" : ""}">${unitTile(id, "s", { note: holds[id] ? `Holds ${unitOf(holds[id]).name}'s items.` : "" })}</span>`;
+    const known = units.filter((id) => snap().units[id]);
+    return `<span class="early-row">${known.filter(isFront).map(tile).join("")}</span><span class="early-row">${known.filter((id) => !isFront(id)).map(tile).join("")}</span>`;
+  };
+  const head = EARLY_LEVELS.map((level) => `<span class="note"><b>Level ${level}</b> · ${stageOf(level)}</span>`).join("");
+  const options = earlyLines(comp).map(
+    (line, option) =>
+      `<span class="note">${option + 1}</span>` +
+      EARLY_LEVELS.map((level) => `<div class="early-cell" data-early="${comp.id}:${level}:${option}" ${tipOf("Click to open it in the planner, where you can change it and save it for this comp.")}>${tiles(line.levels[level], line.holds)}</div>`).join(""),
+  );
+  const own = EARLY_LEVELS.map((level) => ownEarly(comp, stageOf(level), level));
+  const yours = own.some((place) => place >= 0)
+    ? `<span class="note">yours</span>` +
+      own.map((place) => (place < 0 ? `<span></span>` : `<div class="early-cell" data-load="${comp.id}:${place}" ${tipOf("Your board. Click to open it in the planner.")}>${tiles(Object.values(savedBoards(comp.id)[place].units))}</div>`)).join("")
+    : "";
+  return `<span></span>${head}${yours}${options.join("")}`;
 }
-// Opens a comp's derived board of one level in the planner, named so that saving it replaces it.
-function loadEarly(compId, level) {
+// Opens one level of a comp's early line in the planner, named so that saving it stands in for that level.
+function loadEarly(compId, level, option) {
   const comp = snap().comps.find((candidate) => candidate.id === compId);
   const [stage] = EARLY_STAGES.find(([, levels]) => levels.includes(level));
-  const early = earlyBoard(comp, level);
+  const line = earlyLines(comp)[option];
   localStorage.setItem(emblemKey(), "{}");
-  localStorage.setItem(plannerKey(), JSON.stringify(standing(early.units, [...comp.carries, ...Object.keys(early.holds)])));
+  localStorage.setItem(plannerKey(), JSON.stringify(standing(line.levels[level], [...comp.carries, ...Object.keys(line.holds)])));
   Object.assign(state, { saveName: `Level ${level}`, saveStage: stage, saveComp: compId });
   setView("planner");
 }
@@ -2748,8 +2794,8 @@ el("detail").addEventListener("input", (event) => {
 });
 el("detail").addEventListener("click", (event) => {
   const early = state.view === "comps" && event.target.closest("[data-early]");
-  if (early) return loadEarly(early.dataset.early.split(":")[0], Number(early.dataset.early.split(":")[1]));
-  const card = state.view === "comps" && event.target.closest(".saved-card[data-load]");
+  if (early) return loadEarly(early.dataset.early.split(":")[0], ...early.dataset.early.split(":").slice(1).map(Number));
+  const card = state.view === "comps" && event.target.closest(".saved-card[data-load], .early-cell[data-load]");
   if (!card) return;
   const [compId, place] = card.dataset.load.split(":");
   loadSaved(compId, Number(place));
