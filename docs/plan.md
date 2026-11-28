@@ -741,8 +741,8 @@ comps, the suggested units and the suggested groups all read the same list.
 
 The suggestions follow what is on the board. The page loads the explorer's boards and takes the
 ones that hold every unit on the planner. With 20 of them or more, the suggested units are the
-units those boards add on a twentieth of them or more, each with its share, and a line above
-says how many boards there are and how many units they add. The suggested groups lead with the
+units those boards add on a twentieth of them or more, each with its share. The units wrap
+onto more rows where the section is narrow. The suggested groups lead with the
 sets of two or more units those boards add exactly, on five boards and 2% of them. Such a group
 has no label: the owner asked for the share line to go, and the hover card keeps the figures. The room left
 is the most units a tenth of those boards add. A comp's group is kept only when it fits in the

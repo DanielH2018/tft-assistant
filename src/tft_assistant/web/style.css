@@ -148,7 +148,6 @@ body[data-view="explorer"] :is(#switches, #head, #comps, #slams, #roster), body:
 .offer-items { display: flex; gap: 1px; min-height: 16px; }
 .offer-items .item-icon { width: 16px; height: 16px; border-radius: 3px; }
 .suggested { align-items: flex-start; }
-.like-line { margin: 0 0 6px; }
 .suggest-group { display: flex; align-items: center; gap: 8px; padding: 3px 0; cursor: pointer; }
 .suggest-group:hover .note { color: var(--mauve); }
 .group-tiles { display: flex; gap: 2px; }
