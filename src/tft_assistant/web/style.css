@@ -165,9 +165,11 @@ h1 .augment-icon { width: 36px; height: 36px; }
 .saved-card { cursor: pointer; }
 .saved-card:hover .board { border-color: var(--mauve); }
 .saved-card .note { margin: 3px 0 0; }
-.early-boards { display: flex; flex-wrap: wrap; gap: 8px 28px; }
-.early-stage > .note { margin-bottom: 4px; font-weight: 700; }
-.early-card { max-width: 230px; }
+.early-boards { display: grid; grid-template-columns: auto repeat(4, max-content); gap: 6px 22px; align-items: center; }
+.early-cell { display: flex; gap: 10px; cursor: pointer; padding: 3px 5px; border: 1px solid transparent; border-radius: 6px; }
+.early-cell:hover { border-color: var(--mauve); }
+.early-row { display: flex; gap: 3px; }
+.early-holder .unit { outline: 2px solid var(--yellow); outline-offset: -1px; border-radius: 5px; }
 .board.mini { gap: 2px; padding: 5px 14px 5px 5px; }
 .board.mini .line { gap: 2px; }
 .board.mini .line:nth-child(even) { margin-left: 12px; }
