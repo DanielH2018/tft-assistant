@@ -184,7 +184,7 @@ function categoriesHtml(comp) {
 //   "unit: item"           boards where that unit holds that item
 //   "3 star unit"          boards that field the unit at that star level; "unit 3*" too, and
 //                          "3 star unit: item" for the unit at that level holding the item
-Object.assign(state, { exploreFilters: [], exploreFilter: "", exploreSort: "play", exploreAscending: false, exploreHolder: true });
+Object.assign(state, { exploreFilters: [], exploreFilter: "", exploreSort: "play", exploreAscending: false, exploreHolder: true, exploreKind: null });
 const explored = new Map();
 // A row needs this many boards and this share of the boards that pass, so one board does not
 // read as a 1.00 average.
@@ -405,10 +405,14 @@ function renderExplorer() {
        <p class="note">of ${boards.length.toLocaleString()} in ${esc(s.label)}: ${pct(all[0] / boards.length)}</p>
        <dl><dt>Average placement</dt><dd>${(all[1] / all[0]).toFixed(2)}</dd><dt>Top 4</dt><dd>${pct(all[2] / all[0])}</dd><dt>Win</dt><dd>${pct(all[3] / all[0])}</dd></dl>${whose}${short}`
     : `<p class="big">No board</p><p class="note">No board of ${boards.length.toLocaleString()} passes every filter.</p>`;
+  // The kind buttons of the Items tab's stats. An item too rare for a row there is under "Other".
+  const kindOf = new Map((s.item_stats || []).map((stat) => [stat.item, stat.kind]));
+  const ofKind = new Map([...items].filter(([item]) => state.exploreKind === null || (kindOf.get(item) || "other") === state.exploreKind));
+  const kindButtons = `<span class="stat-kinds">${KINDS.map(([kind, label]) => `<button data-explore-kind="${kind || ""}" class="${kind === state.exploreKind ? "on" : ""}">${label}</button>`).join("")}</span>`;
   const tables = all[0]
     ? `<div class="explore-tables">
         ${exploreTable("Units", units, all, (id) => `${unitTile(id, "s")}<span class="row-name">${esc(unitOf(id).name)}</span>`, (id) => unitOf(id).name)}
-        ${exploreTable(holder ? `Items on ${esc(unitOf(holder).name)}` : "Items", items, all, (item) => `${itemIcon(item)}<span class="row-name">${itemName(item)}</span>`, (item) => (holder ? `${unitOf(holder).name}: ${itemName(item)}` : itemName(item)))}
+        ${exploreTable(`${holder ? `Items on ${esc(unitOf(holder).name)}` : "Items"}${kindButtons}`, ofKind, all, (item) => `${itemIcon(item)}<span class="row-name">${itemName(item)}</span>`, (item) => (holder ? `${unitOf(holder).name}: ${itemName(item)}` : itemName(item)))}
       </div>`
     : `<p class="empty">Remove a filter to see boards.</p>`;
   el("detail").innerHTML = shell(tables);
@@ -2228,7 +2232,11 @@ function exploreClick(event) {
   if (state.view !== "explorer") return;
   const row = event.target.closest("[data-explore]");
   const sort = event.target.closest("[data-explore-sort]");
-  if (sort) {
+  const kind = event.target.closest("[data-explore-kind]");
+  if (kind) {
+    state.exploreKind = kind.dataset.exploreKind || null;
+    renderExplorer();
+  } else if (sort) {
     state.exploreAscending = sort.dataset.exploreSort === state.exploreSort && !state.exploreAscending;
     state.exploreSort = sort.dataset.exploreSort;
     renderExplorer();
