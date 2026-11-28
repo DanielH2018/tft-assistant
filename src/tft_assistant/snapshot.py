@@ -414,6 +414,7 @@ def build_snapshot(
                 "icon": augment.icon,
                 "tier": augment.tier,
                 "traits": [trait for trait in augment.traits if trait in traits],
+                "stages": list(augment.stages),
             }
             for augment in sorted(static.augments.values(), key=lambda augment: augment.name)
         },

@@ -134,7 +134,7 @@ def test_a_radiant_item_finds_its_base_when_riot_spells_the_two_names_in_differe
     assert static.items["I_BladeRadiant"].radiant_of == "I_Blade"
 
 
-def test_an_augment_takes_its_tier_from_its_icons_name_and_is_listed_once_with_the_picture_a_namesake_has():
+def test_an_augment_takes_its_tier_and_picks_from_its_tags_and_is_listed_once_with_what_a_namesake_has():
     document = {
         "setData": [{**SET, "augments": ["A_Hunt", "A_Vault", "A_Quest", "Old_Vault"]}],
         "items": [
@@ -146,9 +146,10 @@ def test_an_augment_takes_its_tier_from_its_icons_name_and_is_listed_once_with_t
                 "effects": {"Gold": 4.0},
                 "icon": "ASSETS/Augments/The-Hunt-III.tex",
                 "associatedTraits": ["T_Hunter"],
+                "tags": ["{d22ae649}", "{ce1fd21c}", "{d02ae323}", "{b72bd3bf}"],
             },
             {"apiName": "A_Vault", "name": "Vault", "desc": "Open a vault.", "icon": "ASSETS/Augments/Missing-T2.tex"},
-            {"apiName": "Old_Vault", "name": "Vault", "icon": "ASSETS/Augments/Vault-II.tex"},
+            {"apiName": "Old_Vault", "name": "Vault", "icon": "ASSETS/Augments/Vault-II.tex", "tags": ["{d12ae4b6}"]},
             {"apiName": "A_Quest", "name": "Quest", "desc": "Go.", "icon": "ASSETS/Augments/Missing-T1.tex"},
             {"apiName": "A_OtherSet", "name": "Relic", "icon": "ASSETS/Augments/Relic-I.tex"},
         ],
@@ -157,8 +158,8 @@ def test_an_augment_takes_its_tier_from_its_icons_name_and_is_listed_once_with_t
     augments = StaticData.from_document(document, "TFTSet99").augments
 
     assert augments == {
-        "A_Hunt": Augment("A_Hunt", "The Hunt", "Gain 4 gold.", f"{ICON_BASE}assets/augments/the-hunt-iii.png", 3, ("T_Hunter",)),
-        "A_Vault": Augment("A_Vault", "Vault", "Open a vault.", f"{ICON_BASE}assets/augments/vault-ii.png", 2),
+        "A_Hunt": Augment("A_Hunt", "The Hunt", "Gain 4 gold.", f"{ICON_BASE}assets/augments/the-hunt-iii.png", 2, ("T_Hunter",), (1, 3)),
+        "A_Vault": Augment("A_Vault", "Vault", "Open a vault.", f"{ICON_BASE}assets/augments/vault-ii.png", 2, (), (2,)),
         "A_Quest": Augment("A_Quest", "Quest", "Go.", None, 1),
     }
 

@@ -238,13 +238,14 @@ other component names, so the components in play are the ones the comps' own ite
 The number on an item is how many comps of tier B or better build it, counted from each comp's
 item priority, its key units' builds and its emblems. An item a third of those comps build is
 outlined as safe. An item none builds is dimmed. An item's hover card, here and wherever an item is drawn, opens on its picture, its name and
-the stats it adds, then what it does and the pictures of its components. The card
+the stats it adds, each as a small picture in the stat's colour with its number, then what it does and the pictures of its components. The card
 also draws the six units that hold the item on the largest share of their itemised boards,
 under "Recommended holders" on every item's card, an emblem's included. A trait's card opens
 on its picture and name, then what it does, a line for each breakpoint with the one reached
 in full and the others dimmed, and the pictures of the units that have the trait, with the
 ones on this board or in this comp lit. A unit's card opens on its picture, name, cost and
-traits. A stat's name in an item's text or a unit's ability takes the
+traits, each trait with its picture. The Items tab's stats list draws each item's four commonest holders beside it, except for the
+items under Other. A stat's name in an item's text or a unit's ability takes the
 stat's colour: attack damage orange, ability power purple, health green, mana a darker blue and
 magic resist a lighter one. It names no comp: the operator asked for holders alone on 2026-11-28.
 
@@ -359,7 +360,10 @@ better partly because only a winning player reaches it.
 
 ### Emblems and artifacts
 
-A comp lists the emblems and the artifacts its boards hold: up to three emblems, then up to two
+The section is a grid: a line names the item and how its boards place, and the line under it
+has four columns that line up down the section, labelled once at the top: the holder, the
+items beside it, and the units that come in and go out. The names switch hides the item's and
+the holder's names. A comp lists the emblems and the artifacts its boards hold: up to three emblems, then up to two
 artifacts, commonest first. An item is listed once 20 boards and 3% of the comp hold it. Each
 row gives the unit that most often holds it, the finished items that unit builds beside it, and
 the units that come in and go out: those whose share differs by 15 points between the boards
@@ -660,9 +664,12 @@ the page derives nothing about them, and Riot's policy forbids showing an augmen
 any case. What the page shows comes from two places:
 
 - **The static data lists the set's augments**, with a name, a text, the numbers for the text
-  and a picture (`static_data.Augment`). It states no tier: the name of the picture's file ends
-  with `-i`, `-ii` or `-iii`, and an augment with no picture has the file of its tier's
-  placeholder, which still gives the tier. The data lists an augment a set brought back twice,
+  and a picture (`static_data.Augment`). An augment's tags are hashes of hidden names. Three of
+  them are on one augment each and agree with the tier in the name of the picture's file for
+  511 of 527 augments: they give the tier. Three more have the hashes of names that end in
+  consecutive characters, and an augment has any number of them whatever its tier: they are
+  read as the picks that offer it, at stages 2-1, 3-2 and 4-2. That reading is inferred from
+  the structure, since the names could not be recovered, and the page says so. The data lists an augment a set brought back twice,
   under the set's id and under the id of the set it came from, and either record may lack the
   text or the picture: the two are merged into one. Set 18 has 410 augments after the merge, 365
   with a picture, and 17 tied to a trait.
@@ -672,8 +679,11 @@ any case. What the page shows comes from two places:
 The *Augments* tab lists the augments, with a filter box that reads a name, a text, a trait or a
 tier, and buttons for the three tiers. An augment's page gives what it does, the comps it is on
 with a box that adds it to another, and the comps of a trait the data ties it to, each with a
-button that adds it. A comp's page has an *Augments* section with the same chips and a box that
-adds one by name. The planner shows that section for the comp its board was built from, for as
+button that adds it. A comp's page has an *Augments* section with the same chips and a button that
+opens the picker: every augment as a picture with its name, over the page, with a search box,
+tier buttons and pick buttons. A click in the picker puts an augment on the comp or takes it
+off. The comp list's filter box reads a comp's augments, so an augment's name lists the comps
+it is on. The planner shows that section for the comp its board was built from, for as
 long as it shows the comp's button. The three places write the same field.
 
 An augment does not yet re-rank the comp list, and encounters have no data: the file Riot's
