@@ -162,6 +162,10 @@ body[data-view="explorer"] :is(#switches, #head, #comps, #slams, #roster), body:
 .plays .tier { width: 16px; height: 16px; line-height: 16px; font-size: 10px; }
 .suggest-name { width: 110px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .emblems { gap: 4px; }
+.item-kind { display: flex; align-items: flex-start; gap: 8px; }
+.item-kind + .item-kind { margin-top: 8px; }
+.item-kind > .note { flex: none; width: 3.2em; padding-top: 6px; }
+.item-kind > .row { flex: 1; min-width: 0; }
 .emblem { position: relative; cursor: pointer; opacity: 0.62; line-height: 0; }
 .emblem:hover, .emblem.on { opacity: 1; }
 .emblem .item-icon { width: 26px; height: 26px; border-radius: 4px; }
@@ -217,7 +221,6 @@ body[data-view="explorer"] :is(#switches, #head, #comps, #slams, #roster), body:
 .group-head { flex: none; width: 150px; padding-top: 5px; }
 .group-items { display: flex; gap: 3px; }
 /* A group is named by the two items its units hold most: a row of pictures alone is hard to find again. */
-.group-name { margin-top: 5px; font-size: 11.5px; line-height: 1.3; color: var(--subtext); }
 .group-units { display: flex; flex-wrap: wrap; gap: 6px 2px; min-width: 0; }
 .to-filter { cursor: pointer; }
 .slams th[data-component] { cursor: pointer; border-radius: 6px; }
@@ -255,14 +258,18 @@ body[data-view="explorer"] :is(#switches, #head, #comps, #slams, #roster), body:
 
 main { padding: 16px 22px 16px 10px; overflow-x: hidden; overflow-y: auto; scrollbar-gutter: stable; min-height: 0; min-width: 0; }
 /* The left padding is where a heading's fold mark hangs, so the mark takes no width from the heading. */
-#sheet { overflow: hidden; padding-left: 12px; }
+#sheet { overflow: hidden; padding-left: 1.3em; }
 /* Sections share a row while their widths fit it, then start the next row. A section is as wide as
    its content laid on one line, so a section with little content leaves room for its neighbour and
    one with a lot takes a row and wraps inside it. */
 .flow { display: flex; flex-wrap: wrap; column-gap: 28px; align-items: flex-start; }
 .flow > section { flex: 1 1 auto; min-width: 0; max-width: 100%; }
 .flow > section.wraps { flex: 8 1 300px; }
+.flow > section.wide { flex-basis: 520px; }
 .flow > section.half { flex-basis: 480px; }
+/* A section of short rows, which leaves the rest of its row to the section after it. */
+.flow > section.narrow { flex: 0 1 auto; }
+.flow > section.rest { flex-basis: 340px; }
 /* A folded section keeps a row to itself, so folding one does not move its neighbours onto its row. */
 .flow > section.folded { flex: 0 0 100%; }
 section > h2 .last { white-space: nowrap; }
@@ -288,7 +295,7 @@ section > h2 {
   cursor: pointer; user-select: none; position: relative;
 }
 section > h2:hover { color: var(--text); }
-section > h2::before { content: "▾"; position: absolute; left: -11px; }
+section > h2::before { content: "▾"; position: absolute; left: -1.4em; }
 section.folded > h2::before { content: "▸"; }
 section.folded > :not(h2) { display: none; }
 section.folded { grid-template-columns: 1fr; }
@@ -334,11 +341,11 @@ body.maximized #maximize .grow, body:not(.maximized) #maximize .shrink { display
 .slot .joint { color: var(--subtext); font-size: 13px; padding: 0 2px; }
 .package .figures { font-size: 12px; color: var(--subtext); font-variant-numeric: tabular-nums; line-height: 1.3; }
 .key-unit { display: flex; gap: 6px; align-items: flex-start; padding: 2px 0 6px; }
-.key-unit .role { width: 50px; font-size: 13.5px; line-height: 1.2; color: var(--subtext); text-align: right; padding-top: 4px; }
+.key-unit .role { width: 3.8em; text-transform: capitalize; font-size: 13.5px; line-height: 1.2; color: var(--subtext); text-align: right; padding-top: 4px; }
 .key-unit > * { flex: none; }
 .key-unit .uses { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
 .key-unit .row { align-items: center; gap: 4px 6px; }
-.key-unit .row > .note { width: 44px; }
+.key-unit .row > .note { width: 3.9em; white-space: nowrap; }
 .pivot { cursor: pointer; }
 .build-item { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px 2px 2px; border: 1px solid var(--surface0); border-radius: 6px; }
 .build-item .figures { font-size: 11.5px; color: var(--subtext); line-height: 1.15; font-variant-numeric: tabular-nums; }
@@ -348,6 +355,7 @@ body.maximized #maximize .grow, body:not(.maximized) #maximize .shrink { display
 .needs .item-icon { width: 18px; height: 18px; }
 .take { margin-bottom: 8px; align-items: center; }
 .special { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; padding: 2px 0; }
+.special + .special { margin-top: 6px; }
 .special .what { min-width: 200px; white-space: nowrap; }
 .special .figures { font-size: 12px; color: var(--subtext); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .special .figures b { color: var(--text); }

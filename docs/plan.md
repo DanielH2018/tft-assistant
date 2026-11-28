@@ -389,7 +389,9 @@ saved boards of slice 5.
 The Items section ends with the two components a comp uses least and the items its boards
 build with each: the two most built, of those the boards hold 0.05 times per board or more. A
 comp that uses few Rods shows Crownguard. The section names no holder. A component's use is
-counted over the recipes of every finished item on the comp's boards.
+counted over the recipes of every finished item on the comp's boards. A component more than
+half of whose recipes make an emblem is never listed, which leaves out the Spatula and the
+Frying Pan: a player holds one by luck and does not choose where its like goes.
 
 A share threshold for "unwanted" was tried and dropped. A comp's finished boards use every
 component, at shares between 6% and 25% on patch 18.7, so half the even share marked nothing in
@@ -752,7 +754,9 @@ sets the save form to the comp. It replaces the planner's working board.
 
 A selected item is drawn under each suggested unit that holds it on real boards, at the floor
 the Items tab uses: with Sivir on the board and three attack items selected, Nidalee shows the
-ones she takes. A row of craftable items sits above the emblems. A click selects one: an item the reader has or
+ones she takes. The craftable items sit above the emblems in two rows, a carry's items first and a tank's
+under them. A tank's item is one whose recipe has a defensive component and no offensive one,
+as the set file lists them. A click selects one: an item the reader has or
 expects, on no unit in particular. A selected item brings forward the comps that build it and
 suggests the units that hold it on real boards. The selection is kept in the browser with the
 board.
@@ -796,7 +800,7 @@ ignored. The side panel shows the boards that pass, with their average placement
 rates. The pane has three tables, Units, Items and Traits. A row gives its play rate under the
 filter, its placement, the difference from the average of the boards that pass, top 4 and win.
 The names switch hides a row's name and leaves its picture, here and in the Items tab's table of
-holders; the hover card still names it. A row's average placement and its delta from the boards' own average are two columns. The units and the items tables fill the page side by side. The traits table and the star
+holders; the hover card still names it. A trait keeps its name: its picture alone does not tell one trait from another. A row's average placement and its delta from the boards' own average are two columns. The units and the items tables fill the page side by side. The traits table and the star
 levels table are short, so they sit in the list pane under the figures, where the pane was
 empty. A click on a row adds it as a filter, and a column sorts both ways. The units table leaves out a unit
 the filters name: it is on every board that passes, so its row would say nothing. With one unit in the
