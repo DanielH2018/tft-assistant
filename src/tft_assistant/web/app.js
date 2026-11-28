@@ -2997,7 +2997,7 @@ function drawSuggestions(open = document.activeElement === el("filter")) {
   list.innerHTML = state.suggested
     .map((entry, at) => {
       const picture = entry.icon ? `<img src="${esc(entry.icon)}" alt="">` : `<span class="blank">${esc(entry.name.slice(0, 1))}</span>`;
-      return `<li data-suggest="${at}" class="${at === state.suggestAt ? "on" : ""}"><span class="suggest-icon ${entry.kind} tier${entry.tier || 0}">${picture}</span><span class="suggest-name">${esc(entry.name)}</span><span class="note">${entry.kind}</span></li>`;
+      return `<li data-suggest="${at}" class="${at === state.suggestAt ? "on" : ""}"><span class="suggest-icon suggest-${entry.kind}">${picture}</span><span class="suggest-name">${esc(entry.name)}</span><span class="note">${entry.kind}</span></li>`;
     })
     .join("");
 }
