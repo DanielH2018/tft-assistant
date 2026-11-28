@@ -10,23 +10,23 @@ of either stays unclassified, and that share is the health check on the method.
 from __future__ import annotations
 
 from collections import Counter
-from itertools import combinations
 from collections.abc import Sequence
 from dataclasses import dataclass
+from itertools import combinations
 
 import numpy as np
 from sklearn.cluster import HDBSCAN
 
 from tft_assistant.boards import Board
 from tft_assistant.comp_detail import (
+    TANK,
     CompTrait,
     ItemPick,
-    Tempo,
-    TANK,
     KeyUnit,
     LevelUp,
     SpareComponent,
     SpecialItem,
+    Tempo,
     carry_trait,
     components_to_take,
     item_priority,
@@ -38,6 +38,7 @@ from tft_assistant.comp_detail import (
     tempo,
     typical_traits,
 )
+from tft_assistant.context import Context, Trend
 from tft_assistant.static_data import StaticData
 
 MIN_UNITS = 7
@@ -125,6 +126,9 @@ class Comp:
     key_units: tuple[KeyUnit, ...]
     subcomps: tuple[Subcomp, ...] = ()
     """The commonest ways its boards fill the places its core leaves, most played first."""
+    avg_adjusted: float = 0.0
+    """Its average placement among boards that ended at the same levels."""
+    trend: Trend | None = None
 
 
 @dataclass(frozen=True)
@@ -286,7 +290,7 @@ def _subcomps(members: list[Board], core: set[str], level: int, static: StaticDa
     )
 
 
-def _comp(members: list[Board], total: int, core_share: float, static: StaticData) -> Comp:
+def _comp(members: list[Board], context: Context, total: int, core_share: float, static: StaticData) -> Comp:
     seen = Counter(unit for board in members for unit in _unit_ids(board, static))
     core = [unit for unit, count in seen.items() if count / len(members) >= core_share]
     core.sort(key=lambda unit: (-static.units[unit].cost, unit))
@@ -318,6 +322,8 @@ def _comp(members: list[Board], total: int, core_share: float, static: StaticDat
         level_ups(members, static),
         key,
         _subcomps(members, set(core), _board_size(pace, len(core)), static),
+        context.adjusted(members),
+        context.trend(members),
     )
 
 
@@ -357,11 +363,12 @@ def find_comps(
                 floors.append(floor)
         nearest, fits = _placed(vectors, centroids, floors)
 
+    context = Context(eligible)
     comps = []
     for index in range(len(centroids)):
         members = [board for board, near, fit in zip(eligible, nearest, fits) if fit and near == index]
         if members:
-            comp = _comp(members, len(eligible), core_share, static)
+            comp = _comp(members, context, len(eligible), core_share, static)
             pair = len(comp.core) == PAIR_CORE and comp.share >= PAIR_SHARE
             if len(comp.core) >= MIN_CORE or pair:
                 comps.append(comp)

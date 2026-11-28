@@ -48,6 +48,14 @@ def test_a_comp_is_named_by_trait_and_carry_tiered_by_placement_and_carries_its_
     assert snapshot["comps"][0]["id"] != snapshot["comps"][1]["id"]
 
 
+def test_a_comp_and_an_item_carry_a_level_adjusted_average_and_a_short_selection_has_no_trend(snapshot):
+    comp_a = snapshot["comps"][0]
+
+    assert comp_a["avg_placement"] == pytest.approx(3.6) and comp_a["avg_adjusted"] != comp_a["avg_placement"]
+    assert comp_a["trend"] is None and snapshot["recent_days"] == 3
+    assert all("avg_adjusted" in stat for stat in snapshot["item_stats"])
+
+
 def test_every_unit_item_and_trait_a_comp_names_is_in_the_lookup_tables(snapshot):
     for comp in snapshot["comps"]:
         units = [*comp["core"], *comp["three_stars"], *comp["fielded"]]
