@@ -399,7 +399,7 @@ function renderExplorer() {
   // The two long tables fill the page. The short ones go under the figures in the list pane,
   // which is otherwise empty below them.
   const short = `${one.length === 1 ? exploreTable(`${esc(unitOf(one[0]).name)} by stars`, levels, all, (stars) => `${unitTile(one[0], "s")}${"★".repeat(stars)}`, (stars) => `${stars} star ${unitOf(one[0]).name}`) : ""}
-    ${exploreTable("Traits", traits, all, (key) => ((s.traits[traitOf(key)] || {}).icon ? `<img src="${esc(s.traits[traitOf(key)].icon)}" alt="" ${tipOf(traitName(traitOf(key)), traitText(traitOf(key)))}>${parseInt(key, 10)} <span class="row-name">${esc(traitName(traitOf(key)))}</span>` : `${parseInt(key, 10)} ${esc(traitName(traitOf(key)))}`), (key) => `${parseInt(key, 10)} ${traitName(traitOf(key))}`)}`;
+    ${exploreTable("Traits", traits, all, (key) => ((s.traits[traitOf(key)] || {}).icon ? `<img src="${esc(s.traits[traitOf(key)].icon)}" alt="" ${tipOf(traitName(traitOf(key)), traitText(traitOf(key)))}>${parseInt(key, 10)} ${esc(traitName(traitOf(key)))}` : `${parseInt(key, 10)} ${esc(traitName(traitOf(key)))}`), (key) => `${parseInt(key, 10)} ${traitName(traitOf(key))}`)}`;
   el("explore").innerHTML = all[0]
     ? `<p class="big">${all[0].toLocaleString()} boards</p>
        <p class="note">of ${boards.length.toLocaleString()} in ${esc(s.label)}: ${pct(all[0] / boards.length)}</p>
@@ -645,7 +645,7 @@ function itemGroupsHtml() {
       (group) => `<div class="group ${picked.length ? "detailed" : ""}">
       <div class="group-head"><div class="group-items">${group.items
         .map((item) => `<span class="to-filter ${picked.includes(item) ? "picked" : ""}" data-filter="${esc(named(item))}">${itemIcon(item, { note: "Click to list the comps that build it." })}</span>`)
-        .join("")}</div><div class="group-name">${group.items.slice(0, 2).map((item) => esc(named(item))).join("<br>")}</div></div>
+        .join("")}</div></div>
       <div class="group-units">${listed(group, group.units).sort(order(group)).map(picked.length ? card(group) : tile(group)).join("")}${
         listed(group, group.also || []).length
           ? `<span class="note also-label" ${tipOf("Units of another group that build this way on a fifth of their itemised boards or more.", "Each is counted here over those boards only.")}>also</span>${listed(group, group.also).sort(order(group)).map(picked.length ? card(group) : tile(group)).join("")}`
@@ -1315,14 +1315,14 @@ function detailHtml(comp) {
         <table class="items">${items}</table>
         ${spare ? `<div class="spare"><div class="note">the components it uses least go into</div>${spare}</div>` : ""}</div>`,
         {
-          width: "half",
+          width: "narrow",
           info: "Priority: the components to take first.\nThe table lists the items the comp's boards hold most, the unit that holds each, and the share of boards.\navg: how boards with the item place against boards without it. Negative is better. A correlation, not an effect.\nThe last rows list the two components the comp uses least and the items built with them.",
         },
       )}
       ${
         specials
           ? section("Emblems, artifacts", `<div>${specials}</div>`, {
-              width: "half",
+              width: "rest",
               info: "An emblem or artifact on 3% of the comp's boards or more.\navg: how boards with it place against the comp's other boards. Negative is better. A correlation, not an effect.\non: the unit that holds it most.\nbeside: items that unit also holds.\ncomes in, goes out: units those boards play more or less often, by 15 points.\nHover a figure or a unit for its shares.",
             })
           : ""
@@ -2093,8 +2093,17 @@ function plannerHtml(board) {
         <span class="note">${esc(why.join(" · "))}${missing.length ? ", missing" : ""}</span>${missing.map((id) => unitTile(id, "s")).join("")}</div>`;
     })
     .join("");
-  const itemRow = offeredItems()
-    .map((item) => `<span class="emblem ${selected.includes(item) ? "on" : ""}" data-select-item="${esc(item)}" ${tipOf(itemName(item), selected.includes(item) ? "Click to unselect it." : "Click to select it: an item you have or expect.")}>${itemIcon(item)}</span>`)
+  // A carry's items come first: they decide the comp, and a tank takes what is left.
+  const offered = (items) =>
+    items
+      .map((item) => `<span class="emblem ${selected.includes(item) ? "on" : ""}" data-select-item="${esc(item)}" ${tipOf(itemName(item), selected.includes(item) ? "Click to unselect it." : "Click to select it: an item you have or expect.")}>${itemIcon(item)}</span>`)
+      .join("");
+  const itemRow = [
+    ["Carry", offeredItems().filter((item) => !snap().items[item].defensive)],
+    ["Tank", offeredItems().filter((item) => snap().items[item].defensive)],
+  ]
+    .filter(([, items]) => items.length)
+    .map(([kind, items]) => `<div class="item-kind"><span class="note">${kind}</span><div class="row emblems">${offered(items)}</div></div>`)
     .join("");
   const attachable = [...snap().comps].sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
   const saved = allSaved()
@@ -2124,7 +2133,7 @@ function plannerHtml(board) {
     <div class="flow">
       ${section("Board", `<div class="board planner-board" ${tipOf("The front row is at the top.")}>${lines.join("")}</div>`)}
       ${section("Traits", `<div class="row">${traits || `<span class="note">no unit on the board</span>`}</div>`, { width: "wraps" })}
-      ${itemRow ? section("Items", `<div class="row emblems">${itemRow}</div>`, { width: "wraps", info: "Items you have or expect, on no unit in particular.\nA selected item brings forward the comps that build it and the units that hold it." }) : ""}
+      ${itemRow ? section("Items", `<div>${itemRow}</div>`, { width: "wraps wide", info: "Items you have or expect, on no unit in particular, each kind with its most held first.\nTank: the recipe has a defensive component and no offensive one. Carry: every other item.\nA selected item brings forward the comps that build it and the units that hold it." }) : ""}
       ${section("Emblems", `<div class="row emblems">${emblemRow || `<span class="note">This set's data names no emblem.</span>`}</div>`, { width: "wraps" })}
       ${fielded ? section("On the board", `<div>${fielded}</div>`, { info: "Each unit on the board, with the items it holds most on real boards and the comps it carries, tanks or holds items for.\nClick a comp to open it." }) : ""}
       ${groups ? section("Suggested groups", `<div>${groups}</div>`, { info: "Units worth adding together.\nA group with no label is a set the real boards that hold every unit here add, exactly; its hover card gives the share and the placement. The others are the rest of a close comp's core or a whole board of that comp, kept only when they fit in what those boards add.\nClick a group to add all of it." }) : ""}

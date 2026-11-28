@@ -18,6 +18,7 @@ from tft_assistant.comp_detail import (
     build_notes,
     level_ups,
     main_trait,
+    spare_components,
     special_items,
     tempo,
 )
@@ -132,6 +133,28 @@ def test_the_two_components_a_comp_uses_least_list_the_items_its_boards_build_wi
         SpareComponent("Bow", share=pytest.approx(2 / 12), uses=("Whisper",)),
     )
     assert [(spare.component, spare.share) for spare in comp_a.spare] == [("Bow", 0.1875), ("Sword", 0.3125)]
+
+
+def test_a_component_that_mostly_builds_emblems_is_never_one_of_the_least_used(planted_static):
+    emblems = {
+        name: Item(name, name, recipe, "T_A", None, False)
+        for name, recipe in {
+            "Alpha Emblem": ("Spatula", "Vest"),
+            "Beta Emblem": ("Spatula", "Glove"),
+            "Gamma Emblem": ("Pan", "Vest"),
+            "Delta Emblem": ("Pan", "Glove"),
+        }.items()
+    }
+    crown = {"Crown": Item("Crown", "Crown", ("Spatula", "Pan"), None, None, False)}
+    units = (BoardUnit("A1", 2, ("Crown", "Edge")), BoardUnit("A2", 2, ("Edge",)))
+    boards = [Board("NA1_1", 4, 8, 30, units, {})] * 20
+
+    def least_used(items):
+        static = dataclasses.replace(planted_static, items=planted_static.items | items)
+        return [spare.component for spare in spare_components(boards, static)]
+
+    assert least_used(crown | emblems) == ["Glove", "Sword"]
+    assert least_used(crown) == ["Pan", "Spatula"]
 
 
 def test_an_artifact_lists_its_holder_the_items_beside_it_and_the_units_its_boards_add_and_drop(planted_static):

@@ -220,6 +220,17 @@ class SpareComponent:
     uses: tuple[str, ...]
 
 
+def _emblem_components(static: StaticData) -> set[str]:
+    """The components more than half of whose recipes make an emblem."""
+    recipes: Counter[str] = Counter()
+    emblems: Counter[str] = Counter()
+    for item in static.items.values():
+        for component in set(item.components):
+            recipes[component] += 1
+            emblems[component] += item.emblem_of is not None
+    return {component for component, count in recipes.items() if emblems[component] * 2 > count}
+
+
 def spare_components(members: Sequence[Board], static: StaticData) -> tuple[SpareComponent, ...]:
     """Where a comp puts the components it uses least, least used first.
 
@@ -227,8 +238,11 @@ def spare_components(members: Sequence[Board], static: StaticData) -> tuple[Spar
     A comp's boards use every component at some rate, so no share marks one as unwanted: the
     `_SPARE_COMPONENTS` least used are listed. Each carries the items built with it, the most
     built first, that the boards hold `_SPARE_USE_FLOOR` times per board or more. A component
-    with no such item is passed over, which drops one that only a rare item uses.
+    with no such item is passed over, which drops one that only a rare item uses. So is a
+    component that mostly builds emblems: a player holds one by luck and does not choose where
+    its like goes.
     """
+    emblem_makers = _emblem_components(static)
     built: Counter[str] = Counter()
     for (item, _), count in _Holdings(members, static).held.items():
         built[item] += count
@@ -243,7 +257,7 @@ def spare_components(members: Sequence[Board], static: StaticData) -> tuple[Spar
             for item, held in built.most_common()
             if component in static.items[item].components and held / len(members) >= _SPARE_USE_FLOOR
         ]
-        if uses and len(spare) < _SPARE_COMPONENTS:
+        if uses and component not in emblem_makers and len(spare) < _SPARE_COMPONENTS:
             spare.append(SpareComponent(component, count / used.total(), tuple(uses[:_SPARE_USES])))
     return tuple(spare)
 
