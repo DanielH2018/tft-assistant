@@ -652,8 +652,34 @@ comma-separated list where `-reroll` takes the comp out of a derived category an
 entry puts it in one. Putting back what was taken out removes the entry, so the field holds only
 what differs from the rules.
 
-Augments and encounters join these categories once Set 19 matches exist to check them against:
-a condition names the categories it helps, and choosing it moves their comps up.
+### Augments
+
+Read on 2026-11-28, Riot's match API says nothing about augments: 3,193 boards of 400 matches
+hold none, and no field of a match or a board names an augment, an encounter or a portal. So
+the page derives nothing about them, and Riot's policy forbids showing an augment's win rate in
+any case. What the page shows comes from two places:
+
+- **The static data lists the set's augments**, with a name, a text, the numbers for the text
+  and a picture (`static_data.Augment`). It states no tier: the name of the picture's file ends
+  with `-i`, `-ii` or `-iii`, and an augment with no picture has the file of its tier's
+  placeholder, which still gives the tier. The data lists an augment a set brought back twice,
+  under the set's id and under the id of the set it came from, and either record may lack the
+  text or the picture: the two are merged into one. Set 18 has 410 augments after the merge, 365
+  with a picture, and 17 tied to a trait.
+- **The reader says which augments a comp wants.** A comp's edit holds their ids in its
+  `augments` field, in the order they were added.
+
+The *Augments* tab lists the augments, with a filter box that reads a name, a text, a trait or a
+tier, and buttons for the three tiers. An augment's page gives what it does, the comps it is on
+with a box that adds it to another, and the comps of a trait the data ties it to, each with a
+button that adds it. A comp's page has an *Augments* section with the same chips and a box that
+adds one by name. The planner shows that section for the comp its board was built from, for as
+long as it shows the comp's button. The three places write the same field.
+
+An augment does not yet re-rank the comp list, and encounters have no data: the file Riot's
+notice names, `tft-encounters.json`, is not published, and the static data holds no Set 18
+encounter. Encounters take the same shape once it is: a list from the static data, and a comp's
+edit that names the ones it wants.
 
 ### Comp names
 

@@ -407,6 +407,16 @@ def build_snapshot(
             for item in sorted(items)
             if item in static.items
         },
+        "augments": {
+            augment.api_name: {
+                "name": augment.name,
+                "desc": augment.description,
+                "icon": augment.icon,
+                "tier": augment.tier,
+                "traits": [trait for trait in augment.traits if trait in traits],
+            }
+            for augment in sorted(static.augments.values(), key=lambda augment: augment.name)
+        },
         "traits": {
             trait: {
                 "name": static.traits[trait].name,

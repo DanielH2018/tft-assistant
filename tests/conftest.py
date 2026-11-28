@@ -5,7 +5,7 @@ import random
 import pytest
 
 from tft_assistant.boards import Board, BoardUnit, RiotTrait
-from tft_assistant.static_data import Breakpoint, Item, StaticData, Trait, Unit
+from tft_assistant.static_data import Augment, Breakpoint, Item, StaticData, Trait, Unit
 
 A_CORE = [f"A{n}" for n in range(1, 7)]
 B_CORE = [f"B{n}" for n in range(1, 9)]
@@ -36,6 +36,7 @@ def planted_static():
             "Stone": Item("Stone", "Stone", ("Vest", "Vest"), None, None, False, is_defensive=True),
             "Cape": Item("Cape", "Cape", ("Vest", "Belt"), None, None, False, is_defensive=True),
         },
+        augments={"Hunt": Augment("Hunt", "The Hunt", "Gain 4 gold.", None, 1, ("T", "T_Unplayed"))},
     )
 
 

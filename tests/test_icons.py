@@ -5,7 +5,7 @@ from tft_assistant.icons import mirror
 
 def snapshot_of(*urls):
     units = {f"U{index}": {"name": f"U{index}", "icon": url} for index, url in enumerate(urls)}
-    return {"units": units, "traits": {"T": {"name": "T", "icon": None}}, "items": {}}
+    return {"units": units, "traits": {"T": {"name": "T", "icon": None}}, "items": {}, "augments": {}}
 
 
 def test_a_mirrored_icon_is_a_file_in_the_site_that_the_snapshot_points_at(tmp_path):

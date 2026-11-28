@@ -192,6 +192,118 @@ function categoriesHtml(comp) {
   return `<p class="categories">${chips.join("")}${add}<span class="note edit-state"></span></p>`;
 }
 
+// ── Augments ─────────────────────────────────────────────────────────────────────────────────
+// No match says which augments a board took, so the page derives nothing about them. It lists
+// the set's augments from the static data, and the reader says which ones a comp wants: a comp's
+// edit holds their ids in its `augments` field, in the order they were added.
+const TIER_NAMES = { 1: "Silver", 2: "Gold", 3: "Prismatic" };
+Object.assign(state, { augmentFilters: [], augmentFilter: "", augmentTier: null, augment: null });
+const augmentOf = (id) => (snap().augments || {})[id];
+const compOf = (id) => snap().comps.find((comp) => comp.id === id);
+const augmentsOf = (comp) => ((edits && edits[comp.id] && edits[comp.id].augments) || "").split(",").filter(augmentOf);
+function setAugment(comp, id, member) {
+  const kept = augmentsOf(comp).filter((other) => other !== id);
+  return putEdit(comp.id, "augments", (member ? [...kept, id] : kept).join(",")).then(renderList);
+}
+// The augment a typed name means, among those the comp does not have yet.
+function augmentNamed(text, comp) {
+  const wanted = text.trim().toLowerCase();
+  const mine = augmentsOf(comp);
+  return Object.keys(snap().augments || {}).find((id) => !mine.includes(id) && augmentOf(id).name.toLowerCase() === wanted);
+}
+const tintedHtml = (text) => esc(text).replace(STAT_WORDS, (word) => `<b class="stat-${STAT_TINTS.find(([name]) => name === word)[1]}">${word}</b>`);
+
+function augmentIcon(id) {
+  const augment = augmentOf(id);
+  const picture = augment.icon ? `<img src="${esc(augment.icon)}" alt="" loading="lazy">` : `<span class="blank">${esc(augment.name.slice(0, 1))}</span>`;
+  return `<span class="augment-icon tier${augment.tier || 0}" data-augment="${esc(id)}" ${tipOf(augment.name, augment.desc)}>${picture}</span>`;
+}
+
+// A comp's augments, each with a button that takes it off, and a box that adds one by name. On a
+// page that cannot save, the list alone; nothing where it is empty.
+function augmentsHtml(comp) {
+  const mine = augmentsOf(comp);
+  if (!edits && !mine.length) return "";
+  const chips = mine.map(
+    (id) => `<span class="augment-chip">${augmentIcon(id)}<span class="augment-name" data-augment-open="${esc(id)}" ${tipOf("Click to see the augment and the comps it is on.")}>${esc(augmentOf(id).name)}</span>${
+      edits ? `<button data-unaugment="${esc(id)}" data-comp="${comp.id}" data-tip="Take this augment off the comp">×</button>` : ""
+    }</span>`,
+  );
+  const known = Object.keys(snap().augments || {}).filter((id) => !mine.includes(id));
+  const add = edits
+    ? `<input class="add-augment" data-comp="${comp.id}" list="known-augments" maxlength="60" placeholder="add an augment" ${tipOf("Type an augment's name and press Enter to put it on this comp.")}>
+       <datalist id="known-augments">${[...new Set(known.map((id) => augmentOf(id).name))].map((name) => `<option value="${esc(name)}">`).join("")}</datalist>`
+    : "";
+  return `<div class="augment-row">${chips.join("")}${add}</div>`;
+}
+const AUGMENTS_INFO = "The augments you recommend for this comp. No match records augments, so the page derives none.\nType a name and press Enter to add one, and use an augment's × to take it off. The Augments tab lists them all.";
+
+const augmentPhrases = () => [...state.augmentFilters, state.augmentFilter].map((phrase) => phrase.trim().toLowerCase()).filter(Boolean);
+function augmentPasses(id) {
+  const augment = augmentOf(id);
+  if (state.augmentTier !== null && augment.tier !== state.augmentTier) return false;
+  const words = [augment.name, augment.desc, TIER_NAMES[augment.tier] || "", ...augment.traits.map(traitName)].join(" ").toLowerCase();
+  return augmentPhrases().every((phrase) => words.includes(phrase));
+}
+
+// The list of augments beside one augment's page: what it does, the comps it is on, and the
+// comps of the traits the data ties it to.
+function renderAugments() {
+  showTip(null);
+  const all = Object.keys(snap().augments || {});
+  const users = new Map();
+  for (const comp of snap().comps) for (const id of augmentsOf(comp)) users.set(id, [...(users.get(id) || []), comp]);
+  const listed = all.filter(augmentPasses);
+  if (!listed.includes(state.augment)) state.augment = listed[0] || null;
+  const tiers = [[null, "All"], ...Object.entries(TIER_NAMES).map(([tier, name]) => [Number(tier), name])]
+    .map(([tier, name]) => `<button data-augment-tier="${tier === null ? "" : tier}" class="${tier === state.augmentTier ? "on" : ""}">${name}</button>`)
+    .join("");
+  const rows = listed
+    .map((id) => {
+      const count = (users.get(id) || []).length;
+      return `<li data-augment-pick="${esc(id)}" class="${id === state.augment ? "selected" : ""}">${augmentIcon(id)}<span class="augment-name">${esc(augmentOf(id).name)}</span>
+        <span class="note">${count ? `${count} comp${count === 1 ? "" : "s"}` : ""}</span></li>`;
+    })
+    .join("");
+  el("augments").innerHTML = `<div class="stat-kinds">${tiers}</div><ol>${rows || `<li class="note">No augment passes the filters.</li>`}</ol>`;
+  const id = state.augment;
+  if (!id) {
+    el("detail").innerHTML = `<p class="empty">${MAXIMIZE} ${all.length ? "No augment passes the filters." : "This snapshot lists no augments."}</p>`;
+    return;
+  }
+  const augment = augmentOf(id);
+  const on = users.get(id) || [];
+  const chips = on
+    .map(
+      (comp) => `<span class="augment-chip"><span class="plays" data-open="${comp.id}" ${tipOf(nameOf(comp), "Click to open the comp.")}><span class="tier t${comp.tier}">${comp.tier}</span>${esc(nameOf(comp))}</span>${
+        edits ? `<button data-unaugment="${esc(id)}" data-comp="${comp.id}" data-tip="Take the augment off this comp">×</button>` : ""
+      }</span>`,
+    )
+    .join("");
+  const others = snap().comps.filter((comp) => !on.includes(comp));
+  const add = edits
+    ? `<input class="add-augment-comp" data-augment-for="${esc(id)}" list="known-comps" maxlength="60" placeholder="add to a comp" ${tipOf("Type a comp's name and press Enter to put this augment on it.")}>
+       <datalist id="known-comps">${others.map((comp) => `<option value="${esc(nameOf(comp))}">`).join("")}</datalist>`
+    : `<span class="note">${on.length ? "" : "On no comp. "}This page cannot save: open it from its server to add augments to comps.</span>`;
+  // The comps of a trait the data ties the augment to, as places it is likely to belong.
+  const suggested = others.filter((comp) => comp.traits.some((trait) => augment.traits.includes(trait.trait))).sort(SORTS.play);
+  const offers = suggested
+    .map(
+      (comp) => `<span class="augment-chip"><span class="plays" data-open="${comp.id}" ${tipOf(nameOf(comp), "Click to open the comp.")}><span class="tier t${comp.tier}">${comp.tier}</span>${esc(nameOf(comp))}</span>${
+        edits ? `<button data-augment-add="${esc(id)}" data-comp="${comp.id}" data-tip="Put the augment on this comp">+</button>` : ""
+      }</span>`,
+    )
+    .join("");
+  const facts = [TIER_NAMES[augment.tier] || "tier not stated", ...augment.traits.map(traitName)].join(" · ");
+  el("detail").innerHTML = `<div id="sheet">
+    <header><div class="title">${MAXIMIZE}<h1>${augmentIcon(id)}${esc(augment.name)}</h1></div><p class="stats">${esc(facts)}</p></header>
+    ${section("What it does", `<div class="augment-text">${tintedHtml(augment.desc || "The data has no text for this augment.")}</div>`)}
+    ${section("Comps", `<div class="augment-row">${chips}${add}</div>`, { info: "The comps you recommend this augment for.\nNo match records augments, so the page derives none: the list is yours." })}
+    ${offers ? section("Trait comps", `<div class="augment-row">${offers}</div>`, { info: "Comps that field a trait the data ties this augment to, the most played first." }) : ""}
+  </div>`;
+  fitWidth();
+}
+
 // ── The explorer ─────────────────────────────────────────────────────────────────────────────
 // The explorer filters every board of the selection and says how units, items and traits do on
 // the boards that pass. The boards are a file beside the page, which the page loads when the tab
@@ -441,7 +553,7 @@ function renderExplorer() {
 // The filter box belongs to the view: the comps view filters its comps, and the items view
 // filters the units of the item groups. Each keeps its own filters and its own typed text.
 Object.assign(state, { groupFilters: [], groupFilter: "" });
-const filterKeys = () => ({ items: ["groupFilters", "groupFilter"], explorer: ["exploreFilters", "exploreFilter"] })[state.view] || ["filters", "filter"];
+const filterKeys = () => ({ items: ["groupFilters", "groupFilter"], explorer: ["exploreFilters", "exploreFilter"], augments: ["augmentFilters", "augmentFilter"] })[state.view] || ["filters", "filter"];
 // A unit passes a filter that is part of its name, of one of its traits' names or of its cost:
 // "4", "4 cost" and "cost 4" all list the 4-cost units.
 function unitPasses(id, phrase) {
@@ -457,7 +569,7 @@ function renderFilters() {
   el("chips").innerHTML = state[kept]
     .map((filter, index) => `<span class="filter-chip ${state.view === "explorer" && !exploreCondition(filter) ? "unmatched" : ""}">${esc(filter)}<button data-remove="${index}" data-tip="Remove this filter">×</button></span>`)
     .join("");
-  const asks = { items: "unit, cost or trait", explorer: "unit, item, trait, level 8, 3 star unit, or unit: item" }[state.view] || "unit, trait, item or level";
+  const asks = { items: "unit, cost or trait", explorer: "unit, item, trait, level 8, 3 star unit, or unit: item", augments: "name, text, trait or tier" }[state.view] || "unit, trait, item or level";
   el("filter").placeholder = state[kept].length ? "add a filter" : asks;
   renderList();
 }
@@ -466,7 +578,7 @@ function renderFilters() {
 // "items" is the slam grid beside the item groups. "planner" is the roster beside a board the
 // reader fills. The browser keeps the view across a reload.
 const VIEW = "tft-assistant.view";
-state.view = ["items", "planner", "explorer"].includes(localStorage.getItem(VIEW)) ? localStorage.getItem(VIEW) : "comps";
+state.view = ["items", "planner", "explorer", "augments"].includes(localStorage.getItem(VIEW)) ? localStorage.getItem(VIEW) : "comps";
 // Shows one comp on the comps view. The list's filters go when they would leave the comp out,
 // because the list opens its first comp in place of one it does not hold.
 function openComp(id) {
@@ -771,6 +883,10 @@ function renderList() {
   }
   if (state.view === "explorer") {
     renderExplorer();
+    return;
+  }
+  if (state.view === "augments") {
+    renderAugments();
     return;
   }
   fitNames();
@@ -1346,6 +1462,7 @@ function detailHtml(comp) {
           : ""
       }
     </div>
+    ${augmentsHtml(comp) ? section("Augments", augmentsHtml(comp), { info: AUGMENTS_INFO }) : ""}
     ${section("Positioning", `<div>${boardHtml(comp)}</div>`)}
     ${savedBoards(comp.id).length ? section("Saved boards", `<div class="saved-cards">${compBoardsHtml(comp)}</div>`, { info: "Boards saved from the planner for this comp.\nClick one to open it in the planner." }) : ""}
     ${section("Notes", planHtml(comp), { info: "The lines are derived from the comp's boards: its item priority, its carry's item group, what it three-stars and the levels its boards end at.\nWhen the page can save, type a line and press Enter to add it, and use a line's buttons to reword or remove it. A derived line you leave alone keeps following the data." })}
@@ -1645,10 +1762,28 @@ function drawUnit(marked, unit) {
   placeTip(marked, parts);
 }
 
+// An augment's card: its picture, name, tier and traits, then what it does.
+function drawAugment(marked, augment) {
+  const head = made("div", "tip-head");
+  const words = made("div", "");
+  words.append(made("b", "tip-title", augment.name), made("span", "tip-stats", [TIER_NAMES[augment.tier], ...augment.traits.map(traitName)].filter(Boolean).join(" · ")));
+  const face = made("span", `augment-icon tier${augment.tier || 0}`);
+  face.append(augment.icon ? Object.assign(made("img", ""), { src: augment.icon, alt: "" }) : made("span", "blank", augment.name.slice(0, 1)));
+  head.append(face, words);
+  const parts = [head];
+  if (augment.desc) {
+    parts.push(made("div", "tip-block"));
+    parts[parts.length - 1].append(...tinted(augment.desc));
+  }
+  placeTip(marked, parts);
+}
+
 function showTip(target) {
   const marked = target && target.closest ? target.closest("[data-tip]") : null;
   tip.style.display = marked ? "block" : "none";
   if (!marked) return;
+  const augment = marked.dataset.augment && augmentOf(marked.dataset.augment);
+  if (augment) return drawAugment(marked, augment);
   const item = marked.dataset.item && snap().items[marked.dataset.item];
   if (item) return drawItem(marked, item);
   const trait = marked.dataset.trait && snap().traits[marked.dataset.trait];
@@ -2288,6 +2423,7 @@ function plannerHtml(board) {
       ${section("Traits", `<div class="row">${traits || `<span class="note">no unit on the board</span>`}</div>`, { width: "wraps" })}
       ${itemRow ? section("Items", `<div>${itemRow}</div>`, { width: "wraps wide", info: "Items you have or expect, on no unit in particular, each kind with its most held first.\nTank: the recipe has a defensive component and no offensive one. Carry: every other item.\nA selected item brings forward the comps that build it and the units that hold it." }) : ""}
       ${section("Emblems", `<div class="row emblems">${emblemRow || `<span class="note">This set's data names no emblem.</span>`}</div>`, { width: "wraps" })}
+      ${boardComp && augmentsHtml(boardComp) ? section("Augments", `<div><span class="note">${esc(nameOf(boardComp))}</span>${augmentsHtml(boardComp)}</div>`, { info: AUGMENTS_INFO }) : ""}
       ${fielded ? section("On the board", `<div>${fielded}</div>`, { info: "Each unit on the board, with the items it holds most on real boards and the comps it carries, tanks or holds items for.\nClick a comp to put its core on the board." }) : ""}
       ${section("Suggested groups", `<div>${groups || `<span class="note">No comp is close to this board.</span>`}</div>`, {
         info: "Units worth adding together, each row with the comp it makes.\nThe first rows are sets the real boards that hold every unit here add, exactly; the hover card gives the share and the placement. A comp is named beside one when the board and the set hold three quarters of its core.\nThe other rows are the comps this board is close to, each with the core units still missing, and for the two closest a whole board. A comp is close when the board holds two of its core units or one of its key units, when a unit on the board is an early holder for its carry, or when it builds a selected item.\nClick the units to add them all, and the comp to put its core on the board. A button at the top then opens the comp's page, for as long as the board holds three quarters of its core.",
@@ -2567,6 +2703,36 @@ el("detail").addEventListener("click", (event) => {
     el("filter").value = state.filter = "";
     localStorage.setItem(VIEW, "comps");
     renderFilters();
+  }
+});
+document.addEventListener("click", (event) => {
+  const off = event.target.closest("[data-unaugment]");
+  const add = event.target.closest("[data-augment-add]");
+  const tier = event.target.closest("[data-augment-tier]");
+  const pick = event.target.closest("[data-augment-pick]");
+  const open = event.target.closest("[data-augment-open]");
+  if (off) setAugment(compOf(off.dataset.comp), off.dataset.unaugment, false);
+  else if (add) setAugment(compOf(add.dataset.comp), add.dataset.augmentAdd, true);
+  else if (tier) {
+    state.augmentTier = tier.dataset.augmentTier === "" ? null : Number(tier.dataset.augmentTier);
+    renderAugments();
+  } else if (pick || open) {
+    Object.assign(state, { augment: (pick || open).dataset.augmentPick || open.dataset.augmentOpen, augmentFilters: open ? [] : state.augmentFilters, augmentFilter: open ? "" : state.augmentFilter });
+    if (open) state.augmentTier = null;
+    if (state.view === "augments") renderAugments();
+    else setView("augments");
+  }
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Enter") return;
+  const box = event.target;
+  if (box.classList.contains("add-augment")) {
+    const comp = compOf(box.dataset.comp);
+    const id = augmentNamed(box.value, comp);
+    if (id) setAugment(comp, id, true);
+  } else if (box.classList.contains("add-augment-comp")) {
+    const comp = snap().comps.find((candidate) => nameOf(candidate).toLowerCase() === box.value.trim().toLowerCase());
+    if (comp) setAugment(comp, box.dataset.augmentFor, true);
   }
 });
 document.addEventListener("keydown", (event) => {

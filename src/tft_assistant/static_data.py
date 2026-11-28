@@ -8,9 +8,10 @@ payload directly.
 from __future__ import annotations
 
 import json
+import re
 import time
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 import httpx
@@ -171,12 +172,64 @@ def _radiant_base(item: dict[str, Any], by_name: dict[str, str]) -> str | None:
 
 
 @dataclass(frozen=True)
+class Augment:
+    api_name: str
+    name: str
+    description: str
+    icon: str | None
+    tier: int | None
+    """1 for silver, 2 for gold, 3 for prismatic; None where the data does not say."""
+    traits: tuple[str, ...] = ()
+    """The traits the data ties the augment to."""
+
+
+_TIER_MARKS = {"i": 1, "ii": 2, "iii": 3, "t1": 1, "t2": 2, "t3": 3}
+_TIER_MARK = re.compile(r"[-_](iii|ii|i|t[123])$")
+_NO_PICTURE = re.compile(r"^missing-t[123]$")
+
+
+def _augment(record: dict[str, Any], trait_by_name: Mapping[str, str]) -> Augment:
+    """An augment of the set. The data states no tier: the name of the icon's file ends with it.
+
+    An augment with no picture of its own has the file of its tier's placeholder, which still
+    gives the tier, and gets no icon.
+    """
+    file = (record.get("icon") or "").lower().rsplit("/", 1)[-1].removesuffix(".tex")
+    mark = _TIER_MARK.search(file)
+    return Augment(
+        record["apiName"],
+        record.get("name") or record["apiName"],
+        render(record.get("desc"), record.get("effects") or {}),
+        None if _NO_PICTURE.match(file) else _icon_url(record.get("icon")),
+        _TIER_MARKS[mark.group(1)] if mark else None,
+        tuple(trait_by_name[name] for name in record.get("associatedTraits") or () if name in trait_by_name),
+    )
+
+
+def _one_per_name(augments: Iterable[Augment]) -> dict[str, Augment]:
+    """One augment for each name and tier.
+
+    The data lists an augment a set brought back under the set's own id and under the id of the
+    set it came from, and either record may lack the text or the picture. The record with the
+    most is kept, and takes from the others what it lacks.
+    """
+    kept: dict[tuple[str, int | None], Augment] = {}
+    for augment in sorted(augments, key=lambda augment: (not augment.description, augment.icon is None, augment.api_name)):
+        first = kept.get((augment.name, augment.tier))
+        kept[(augment.name, augment.tier)] = (
+            augment if first is None else replace(first, icon=first.icon or augment.icon, traits=first.traits or augment.traits)
+        )
+    return {augment.api_name: augment for augment in kept.values()}
+
+
+@dataclass(frozen=True)
 class StaticData:
     units: dict[str, Unit]
     traits: dict[str, Trait]
     items: dict[str, Item]
     mutator: str = ""
     """The set's name in Riot's data, which a team code ends with."""
+    augments: dict[str, Augment] = field(default_factory=dict)
 
     def finished_items(self, held: Iterable[str]) -> set[str]:
         """The items among `held` that say how a unit is built: no emblem, no loose component.
@@ -266,4 +319,8 @@ class StaticData:
             )
             for item in records
         }
-        return cls(units, traits, items, mutator)
+        offered = set(entry.get("augments") or ())
+        # The data ties an augment to a trait by the trait's id.
+        named = {**trait_by_name, **{trait: trait for trait in traits}}
+        augments = _one_per_name(_augment(record, named) for record in source["items"] if record["apiName"] in offered and record.get("name"))
+        return cls(units, traits, items, mutator, augments)
