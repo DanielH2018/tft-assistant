@@ -1511,21 +1511,14 @@ function drawTip(marked, blocks) {
   tip.style.top = `${below + tip.offsetHeight > innerHeight ? Math.max(8, at.top - 6 - tip.offsetHeight) : below}px`;
 }
 
-// A unit's stats and ability are the same wherever it is drawn, so they are added here and not
-// written into every tile. They make a tall card that covers the tiles under it, so they come
-// only once the pointer has rested on the unit: a reader picking units from a row sees the short
-// card and the row.
-const TIP_DWELL_MS = 450;
-let tipDwell = 0;
+// A unit's ability is the same wherever it is drawn, so it is added here and not written into
+// every tile.
 function showTip(target) {
   const marked = target && target.closest ? target.closest("[data-tip]") : null;
-  clearTimeout(tipDwell);
   tip.style.display = marked ? "block" : "none";
   if (!marked) return;
-  drawTip(marked, [marked.dataset.tip]);
   const unit = marked.dataset.unit && snap().units[marked.dataset.unit];
-  const more = [unit && unit.stats, unit && unit.ability].filter(Boolean);
-  if (more.length) tipDwell = setTimeout(() => marked.isConnected && drawTip(marked, [marked.dataset.tip, ...more]), TIP_DWELL_MS);
+  drawTip(marked, [marked.dataset.tip, unit && unit.ability].filter(Boolean));
 }
 document.addEventListener("mouseover", (event) => showTip(event.target));
 document.addEventListener("focusin", (event) => showTip(event.target));
