@@ -1697,6 +1697,34 @@ const STAT_TINTS = [
   ["Omnivamp", "health"],
 ];
 const STAT_WORDS = new RegExp(`\\b(${STAT_TINTS.map(([name]) => name).join("|")})\\b`, "g");
+// A picture for each stat, drawn in the stat's colour. An item's card gives the stats it adds
+// as a picture and a number each, which reads faster than the stat's name.
+const STAT_ICONS = {
+  ad: "M13.6 1.4l1 1-7.3 8.4 1.4 1.4-1 1-1.6-1.6-2.3 2.3-1.3-1.3 2.3-2.3-1.6-1.6 1-1 1.4 1.4z",
+  ap: "M8 1.3c1.2 2.7 4 4.4 4 7.6a4 4 0 11-8 0c0-1.6.8-2.6 1.6-3.6.3 1 .8 1.6 1.4 1.9C6.8 5.3 7.2 3.2 8 1.3z",
+  as: "M9.6 1L3.4 9.1h3.7L5.9 15l6.7-8.6H8.9z",
+  armor: "M8 1.4l5.6 2v4.3c0 3.2-2.3 5.7-5.6 6.9-3.3-1.2-5.6-3.7-5.6-6.9V3.4z",
+  mr: "M8 1.4l5.6 2v4.3c0 3.2-2.3 5.7-5.6 6.9-3.3-1.2-5.6-3.7-5.6-6.9V3.4zM8 5.1a2.7 2.7 0 100 5.4 2.7 2.7 0 000-5.4z",
+  health: "M8 14.2S2.4 10.5 2.4 6.6C2.4 4.6 3.9 3.1 5.7 3.1c1 0 1.8.5 2.3 1.3.5-.8 1.3-1.3 2.3-1.3 1.8 0 3.3 1.5 3.3 3.5 0 3.9-5.6 7.6-5.6 7.6z",
+  mana: "M8 1.4s4.6 5.1 4.6 8.3a4.6 4.6 0 11-9.2 0C3.4 6.5 8 1.4 8 1.4z",
+  crit: "M8 .9l1.9 4.5 4.7.6-3.6 3.1 1.2 4.8L8 11.3l-4.2 2.6L5 9.1 1.4 6l4.7-.6z",
+};
+// "+10% Attack Damage · +20 Armor" as a picture and a number for each stat. A stat with no
+// picture keeps its name.
+function statLine(text) {
+  return String(text)
+    .split(" · ")
+    .filter(Boolean)
+    .map((part) => {
+      const [, amount, name] = part.match(/^(\S+) (.+)$/) || [null, "", part];
+      const tint = (STAT_TINTS.find(([known]) => known === name) || [])[1];
+      const one = made("span", `stat-amount ${tint ? `stat-${tint}` : ""}`);
+      if (STAT_ICONS[tint]) one.innerHTML = `<svg viewBox="0 0 16 16" aria-label="${esc(name)}"><path fill-rule="evenodd" d="${STAT_ICONS[tint]}"/></svg>`;
+      one.append(document.createTextNode(STAT_ICONS[tint] ? amount : part));
+      one.title = name;
+      return one;
+    });
+}
 function tinted(text) {
   const pieces = String(text).split(STAT_WORDS);
   return pieces.map((piece, index) => (index % 2 ? made("b", `stat-${STAT_TINTS.find(([name]) => name === piece)[1]}`, piece) : document.createTextNode(piece)));
@@ -1725,7 +1753,7 @@ function drawItem(marked, item) {
   const head = made("div", "tip-head");
   const words = made("div", "");
   const stats = made("span", "tip-stats");
-  stats.append(...tinted(item.stats || ""));
+  stats.append(...statLine(item.stats || ""));
   words.append(made("b", "tip-title", item.name), stats);
   head.append(picture(item.icon, "item-icon"), words);
   const parts = [head];
@@ -1792,7 +1820,16 @@ function drawUnit(marked, unit) {
   const head = made("div", "tip-head");
   const words = made("div", "");
   const [, , ...note] = marked.dataset.tip.split("\n");
-  words.append(made("b", "tip-title", unit.name), made("span", "tip-stats", [unit.cost && `${unit.cost} cost`, ...unit.traits.map(traitName)].filter(Boolean).join(" · ")));
+  const facts = made("span", "tip-stats tip-traits");
+  if (unit.cost) facts.append(made("span", "", `${unit.cost} cost`));
+  for (const trait of unit.traits) {
+    const named = made("span", "tip-trait");
+    const { icon } = snap().traits[trait] || {};
+    if (icon) named.append(Object.assign(made("img", ""), { src: icon, alt: "" }));
+    named.append(document.createTextNode(traitName(trait)));
+    facts.append(named);
+  }
+  words.append(made("b", "tip-title", unit.name), facts);
   const face = made("span", `tip-face cost${unit.cost}`);
   face.append(Object.assign(made("img", ""), { src: unit.icon || "", alt: "" }));
   head.append(face, words);

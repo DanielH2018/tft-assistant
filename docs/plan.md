@@ -238,13 +238,13 @@ other component names, so the components in play are the ones the comps' own ite
 The number on an item is how many comps of tier B or better build it, counted from each comp's
 item priority, its key units' builds and its emblems. An item a third of those comps build is
 outlined as safe. An item none builds is dimmed. An item's hover card, here and wherever an item is drawn, opens on its picture, its name and
-the stats it adds, then what it does and the pictures of its components. The card
+the stats it adds, each as a small picture in the stat's colour with its number, then what it does and the pictures of its components. The card
 also draws the six units that hold the item on the largest share of their itemised boards,
 under "Recommended holders" on every item's card, an emblem's included. A trait's card opens
 on its picture and name, then what it does, a line for each breakpoint with the one reached
 in full and the others dimmed, and the pictures of the units that have the trait, with the
 ones on this board or in this comp lit. A unit's card opens on its picture, name, cost and
-traits. The Items tab's stats list draws each item's four commonest holders beside it, except for the
+traits, each trait with its picture. The Items tab's stats list draws each item's four commonest holders beside it, except for the
 items under Other. A stat's name in an item's text or a unit's ability takes the
 stat's colour: attack damage orange, ability power purple, health green, mana a darker blue and
 magic resist a lighter one. It names no comp: the operator asked for holders alone on 2026-11-28.
