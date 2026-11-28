@@ -1454,18 +1454,20 @@ function detailHtml(comp) {
   // average is the mean of those boards and the rest, weighted by the share, so the rest follows.
   const placementWithout = (special, comp) =>
     special.share < 1 ? (comp.avg_placement - special.share * special.avg_placement) / (1 - special.share) : null;
-  const specials = comp.specials
+  // One line names the item and how its boards place. The line under it has four columns that
+  // line up down the section, under labels written once: the unit that holds it, the items that
+  // unit also holds, and the units its boards play more and less often.
+  const specialRows = comp.specials
     .map(
-      (special) => `<div class="special">
-        <span class="what" ${tipOf(onBoards(special))}>${itemIcon(special.item, { note: onBoards(special) })} ${itemName(special.item)} <span class="note">${special.kind}</span></span>
-        <span class="figures">${placementGap(special.avg_placement, placementWithout(special, comp))}</span>
-        <span class="part"><span class="note">on</span>${unitTile(special.holder, "s")} ${esc(unitOf(special.holder).name)} <span class="note">${pct(special.holder_share)}</span></span>
-        ${special.beside.length ? `<span class="part"><span class="note">beside</span>${special.beside.map((item) => itemIcon(item)).join("")}</span>` : ""}
-        ${special.adds.length ? `<span class="part"><span class="note">comes in</span>${smallTiles(special.adds)}</span>` : ""}
-        ${special.drops.length ? `<span class="part"><span class="note">goes out</span>${smallTiles(special.drops)}</span>` : ""}
-      </div>`,
+      (special) => `<div class="special-name" ${tipOf(onBoards(special))}><span class="what">${itemIcon(special.item, { note: onBoards(special) })}<span class="row-name">${itemName(special.item)}</span></span>
+          <span class="figures">${placementGap(special.avg_placement, placementWithout(special, comp))}</span></div>
+        <span class="part">${unitTile(special.holder, "s")}<span class="row-name">${esc(unitOf(special.holder).name)}</span><span class="note">${pct(special.holder_share)}</span></span>
+        <span class="part">${special.beside.map((item) => itemIcon(item)).join("")}</span>
+        <span class="part">${smallTiles(special.adds)}</span>
+        <span class="part">${smallTiles(special.drops)}</span>`,
     )
     .join("");
+  const specials = specialRows ? `<div class="specials">${["On", "With", "In", "Out"].map((label) => `<span class="special-label">${label}</span>`).join("")}${specialRows}</div>` : "";
   return `<div id="sheet">
     <header><div class="title">${MAXIMIZE}<h1><span class="tier t${comp.tier}">${comp.tier}</span>${nameHtml(comp)}</h1>
       <button id="copy-team" ${tipOf(teamCode(comp), `${teamNote}: the core and the picked flex units`)}>Copy team code</button>
@@ -1502,7 +1504,7 @@ function detailHtml(comp) {
         specials
           ? section("Emblems, artifacts", `<div>${specials}</div>`, {
               width: "rest",
-              info: "An emblem or artifact on 3% of the comp's boards or more.\navg: how boards with it place against the comp's other boards. Negative is better. A correlation, not an effect.\non: the unit that holds it most.\nbeside: items that unit also holds.\ncomes in, goes out: units those boards play more or less often, by 15 points.\nHover a figure or a unit for its shares.",
+              info: "An emblem or artifact on 3% of the comp's boards or more.\navg: how boards with it place against the comp's other boards. Negative is better. A correlation, not an effect.\nOn: the unit that holds it most, and the share of those boards where it does.\nWith: items that unit also holds.\nIn, Out: units those boards play more or less often, by 15 points.\nHover a figure or a unit for its shares.",
             })
           : ""
       }
