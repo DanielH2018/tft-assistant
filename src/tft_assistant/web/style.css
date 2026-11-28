@@ -163,6 +163,9 @@ h1 .augment-icon { width: 36px; height: 36px; }
 .saved-card { cursor: pointer; }
 .saved-card:hover .board { border-color: var(--mauve); }
 .saved-card .note { margin: 3px 0 0; }
+.early-boards { display: flex; flex-wrap: wrap; gap: 8px 28px; }
+.early-stage > .note { margin-bottom: 4px; font-weight: 700; }
+.early-card { max-width: 230px; }
 .board.mini { gap: 2px; padding: 5px 14px 5px 5px; }
 .board.mini .line { gap: 2px; }
 .board.mini .line:nth-child(even) { margin-left: 12px; }

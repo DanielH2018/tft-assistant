@@ -831,8 +831,31 @@ Late or none) and the comp it is attached to, if any. It is kept in the `boards`
 comp's edit, and a board attached to no comp is kept under the id `0000000000`. A board saved
 under the name and stage of another board of its comp replaces it. The planner lists every
 saved board; a click puts one back on the working board, and a button deletes one. A comp's
-page shows the boards saved for it, and a click opens one in the planner. An early board is a
-saved board with a stage, attached to its comp.
+page shows the boards saved for it, and a click opens one in the planner.
+
+### Early boards
+
+A comp's page proposes four early boards: level 4 and 5 for Stage 2, level 6 and 7 for Stage 3.
+The page derives them, because a match records only the board a player ends on. Of 20,000
+stored boards, none ended in Stage 2 and 36 ended in Stage 3, and those are losing boards.
+
+A level buys units up to a cost: 2 at level 4, 3 at level 5 and 6, 4 at level 7. A board takes
+units in this order until it is full:
+
+1. Each carry the level can buy. For a carry it cannot buy, the cheapest unit of the carry's
+   item group that it can, preferring a unit of the final board and then a unit that shares a
+   trait with it. That unit holds the carry's items, and it is the same unit at every level.
+2. The final board's other units that the level can buy.
+3. Cheap units of the final board's traits.
+
+Within a step, the next unit is the one that shares the most of the final board's traits with
+the units already taken. Each board names its holders and the units the final board sells.
+The derivation does not measure how strong a board is.
+
+A click opens a derived board in the planner, named `Level N` under its stage and attached to
+the comp. Saving it there replaces the derived board on the comp's page: a saved board stands
+in for a level when it has the level's stage and either that name or that many units. Deleting
+the saved board brings the derived one back.
 
 ### The explorer
 
