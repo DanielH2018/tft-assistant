@@ -2,8 +2,9 @@
 
 Density clustering finds the comps on a sample of boards. Every board is then assigned to the
 nearest comp it resembles closely enough, so the clustering's own "noise" label does not decide
-how many boards count. A board that resembles no comp stays unclassified, and that share is the
-health check on the method.
+how many boards count. A second clustering, of the boards that resemble none of those comps,
+finds the comps the first one left inside a larger neighbour. A board that resembles no comp
+of either stays unclassified, and that share is the health check on the method.
 """
 
 from __future__ import annotations
@@ -43,7 +44,15 @@ MIN_UNITS = 7
 """A board with fewer distinct units belongs to a player eliminated early; it describes no comp."""
 
 MIN_CORE = 3
-"""A group of boards that share fewer units than this is not a comp; its boards are unclassified."""
+"""A group of boards that share fewer units than this is not a comp, unless it is a common pair."""
+
+PAIR_CORE = 2
+PAIR_SHARE = 0.004
+"""A group that shares only two units is a comp when it holds this share of the boards: two units
+that many boards are built around, with no third unit they agree on."""
+
+_SECOND_PASS = 500
+"""Fewer unplaced boards than this get no second clustering: it would find noise."""
 
 _FIT_SAMPLE = 15_000
 _PACKAGE_FLOOR = 0.10
@@ -161,6 +170,25 @@ def _merge_variants(sample: np.ndarray, labels: np.ndarray, likeness: float) -> 
             return labels
         first, second = np.unravel_index(alike.argmax(), alike.shape)
         labels[labels == found[second]] = found[first]
+
+
+def _dense(sample: np.ndarray, min_cluster: int, merge_likeness: float, fit_likeness: float) -> tuple[list[np.ndarray], list[float]]:
+    """The centre of each dense group of a sample, and how alike a board must be to it to belong."""
+    labels = HDBSCAN(min_cluster_size=min_cluster, min_samples=5, cluster_selection_method="leaf", copy=True).fit_predict(sample)
+    centroids, floors = [], []
+    for label in sorted(set(_merge_variants(sample, labels, merge_likeness)) - {-1}):
+        cluster = sample[labels == label]
+        centroid = _centroid(cluster)
+        centroids.append(centroid)
+        floors.append(min(float(np.percentile(cluster @ centroid, 5)), fit_likeness))
+    return centroids, floors
+
+
+def _placed(vectors: np.ndarray, centroids: list[np.ndarray], floors: list[float]) -> tuple[np.ndarray, np.ndarray]:
+    """For each board, the nearest centre and whether the board is alike enough to belong to it."""
+    likeness = vectors @ np.array(centroids).T
+    nearest = likeness.argmax(axis=1)
+    return nearest, likeness[np.arange(len(vectors)), nearest] >= np.array(floors)[nearest]
 
 
 def _flex(members: list[Board], core: set[str], static: StaticData) -> tuple[FlexSlot, ...]:
@@ -308,35 +336,34 @@ def find_comps(
     columns = {unit: index for index, unit in enumerate(sorted(static.units))}
     vectors = _vectors(eligible, columns, static)
 
-    sample = vectors
-    if len(vectors) > _FIT_SAMPLE:
-        sample = vectors[np.random.default_rng(seed).choice(len(vectors), _FIT_SAMPLE, replace=False)]
-    labels = HDBSCAN(
-        min_cluster_size=min_cluster or max(10, len(sample) // 400),
-        min_samples=5,
-        cluster_selection_method="leaf",
-        copy=True,
-    ).fit_predict(sample)
+    def sampled(rows: np.ndarray) -> np.ndarray:
+        if len(rows) <= _FIT_SAMPLE:
+            return rows
+        return rows[np.random.default_rng(seed).choice(len(rows), _FIT_SAMPLE, replace=False)]
 
-    centroids, floors = [], []
-    for label in sorted(set(_merge_variants(sample, labels, merge_likeness)) - {-1}):
-        cluster = sample[labels == label]
-        centroid = _centroid(cluster)
-        centroids.append(centroid)
-        floors.append(min(np.percentile(cluster @ centroid, 5), fit_likeness))
+    sample = sampled(vectors)
+    centroids, floors = _dense(sample, min_cluster or max(10, len(sample) // 400), merge_likeness, fit_likeness)
     if not centroids:
         return CompReport((), len(eligible), 1.0 if eligible else 0.0)
+    nearest, fits = _placed(vectors, centroids, floors)
 
-    likeness = vectors @ np.array(centroids).T
-    nearest = likeness.argmax(axis=1)
-    fits = likeness[np.arange(len(vectors)), nearest] >= np.array(floors)[nearest]
+    rest = sampled(vectors[~fits])
+    if len(rest) >= _SECOND_PASS:
+        # A centre alike a comp of the first clustering is that comp's variant, which the first one's floor left out.
+        known = np.array(centroids)
+        for centroid, floor in zip(*_dense(rest, min_cluster or max(10, len(rest) // 200), merge_likeness, fit_likeness)):
+            if (known @ centroid).max() < merge_likeness:
+                centroids.append(centroid)
+                floors.append(floor)
+        nearest, fits = _placed(vectors, centroids, floors)
 
     comps = []
     for index in range(len(centroids)):
         members = [board for board, near, fit in zip(eligible, nearest, fits) if fit and near == index]
         if members:
             comp = _comp(members, len(eligible), core_share, static)
-            if len(comp.core) >= MIN_CORE:
+            pair = len(comp.core) == PAIR_CORE and comp.share >= PAIR_SHARE
+            if len(comp.core) >= MIN_CORE or pair:
                 comps.append(comp)
     comps.sort(key=lambda comp: -comp.boards)
     return CompReport(tuple(comps), len(eligible), 1 - sum(comp.boards for comp in comps) / len(eligible))
