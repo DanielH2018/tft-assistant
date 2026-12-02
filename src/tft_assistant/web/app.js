@@ -1405,6 +1405,11 @@ function renderDetail() {
     return;
   }
   el("detail").innerHTML = detailHtml(comp);
+  // Only an item the planner offers can be selected there, and unselected again.
+  const offered = new Set(offeredItems());
+  for (const icon of el("detail").querySelectorAll(".item-icon[data-item]")) {
+    if (offered.has(icon.dataset.item)) icon.classList.add("plans");
+  }
   fitWidth();
   const shown = `${state.snapshot}:${comp.id}`;
   if (shown !== shownComp) el("detail").scrollTop = 0;
@@ -1867,6 +1872,7 @@ function drawItem(marked, item) {
     holders.append(made("b", "", "Recommended holders"), unitRow(units));
     parts.push(holders);
   }
+  if (marked.classList.contains("plans")) parts.push(made("div", "tip-block", "Click to open the comp in the planner with this item selected."));
   placeTip(marked, parts);
 }
 
@@ -2029,16 +2035,14 @@ el("detail").addEventListener("click", (event) => {
     return;
   }
   const flex = event.target.closest("[data-flex]");
+  const plans = state.view === "comps" && event.target.closest(".item-icon.plans");
   if (flex) {
     togglePick(comp, flex.dataset.flex);
     renderDetail();
+  } else if (plans) {
+    openInPlanner(comp, [plans.dataset.item]);
   } else if (event.target.closest("#open-planner")) {
-    // The comp's board as its page draws it, the reader's own places included.
-    localStorage.setItem(plannerKey(), JSON.stringify(placesOf(comp)));
-    localStorage.removeItem(emblemKey());
-    localStorage.setItem(compKey(), comp.id);
-    Object.assign(state, { saveName: nameOf(comp), saveStage: "", saveComp: comp.id });
-    setView("planner");
+    openInPlanner(comp);
   } else if (event.target.closest("#copy-team")) {
     copyText(teamCode(comp)).then(() => {
       const button = el("copy-team");
@@ -2103,6 +2107,17 @@ function planComp(comp, extra = []) {
   }
   localStorage.setItem(compKey(), comp.id);
   keepPlanner(board);
+}
+// Replaces the planner's board with the comp's board as its page draws it, the reader's own
+// places included. Given `items`, they replace the planner's selected items; without, the
+// selection stays.
+function openInPlanner(comp, items) {
+  localStorage.setItem(plannerKey(), JSON.stringify(placesOf(comp)));
+  localStorage.removeItem(emblemKey());
+  localStorage.setItem(compKey(), comp.id);
+  if (items) localStorage.setItem(selectedKey(), JSON.stringify(items));
+  Object.assign(state, { saveName: nameOf(comp), saveStage: "", saveComp: comp.id });
+  setView("planner");
 }
 function plannerEmblems() {
   try {
