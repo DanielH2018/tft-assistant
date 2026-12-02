@@ -218,6 +218,7 @@ h1 .augment-icon { width: 36px; height: 36px; }
 .emblem { position: relative; cursor: pointer; opacity: 0.62; line-height: 0; }
 .emblem:hover, .emblem.on { opacity: 1; }
 .emblem .item-icon { width: 26px; height: 26px; border-radius: 4px; }
+.item-icon.plans { cursor: pointer; }
 .emblem.on .item-icon { outline: 2px solid var(--mauve); outline-offset: 1px; }
 #clear-plan, #open-planner, #open-comp { font: inherit; color: var(--subtext); background: none; border: 1px solid var(--surface1); border-radius: 4px; padding: 2px 8px; cursor: pointer; }
 :is(#clear-plan, #open-planner, #open-comp):hover { color: var(--text); border-color: var(--surface2); }
