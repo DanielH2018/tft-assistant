@@ -52,8 +52,38 @@ changes that bear on the plan:
   were blocked on Community Dragon's calculated values. Read the 19.1 export before resuming.
 - **Champion square icons are added**, and the sprite sheets are removed.
 
-The page states that further, smaller changes may follow. None of it is verified against a
-19.1 export, which does not exist before 2026-12-01.
+The page states that further, smaller changes may follow.
+
+#### What the 19.1 export holds, read on 2026-12-02
+
+Community Dragon published no Set 19 by 2026-12-02: its `latest` and `pbe` documents and its
+team planner file stop at `TFTSet18`. Data Dragon 16.23.1 has Set 19, and the set file's
+`source = "data-dragon"` builds the roster from it (`data_dragon.py`).
+
+- **The ids join.** 9,658 ranked Set 19 matches named 94 units, 49 traits and 146 items. Each
+  unit and trait is in the export under the same id, and 145 of the items are. The set's
+  `tft_set_core_name` is `TFTSet19`, and the components keep their Set 18 ids.
+- **The export holds less than the page announced.** A unit has an id, a name, a cost and a
+  picture. A trait and an item have an id, a name and a picture, and an augment adds a text.
+  No unit lists its traits, no trait its breakpoints and no item its recipe. Unlock conditions
+  are not in it.
+- **A unit's traits come from the boards.** A trait is a unit's when the trait's tally is on
+  99% of the unit's boards and a least-squares fit of each board's count of the trait to its
+  units gives the unit a weight of 0.5 or more. The first test alone gives a trait that a
+  mechanic puts on nearly every board, such as Set 19's band traits on Lulu's. Against
+  Community Dragon's Set 18 roster, the two together gave no unit a trait it lacks and got 59
+  of 65 units exact. The six misses are Set 18's summoned Riftbeast creatures. A unit whose
+  traits change from board to board, such as Seraphine (Indie), gets none.
+- **A breakpoint is the fewest units a board counted at its tier.** A tier no board has
+  reached is left out until one does. Against Set 18, 35 of 36 traits matched.
+- **An item Community Dragon knows keeps its recipe and text.** 123 of the 171 items are there
+  under the same id. The others are mostly Set 19 emblems, whose trait comes from their name.
+- **A unit's range and role are the newest Community Dragon set's** for a unit of the same
+  name. A unit new to the game has neither and stands in the back row.
+- **No team code.** The team planner lists no Set 19, so the planner offers every unit with a
+  trait and the page hides "Copy team code".
+- **Encounters are named, not described.** `tft-encounters.json` lists 25, each with a name
+  only, and a match payload names none of them.
 
 ## Pipeline
 

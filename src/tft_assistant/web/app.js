@@ -1545,7 +1545,7 @@ function detailHtml(comp) {
   const specials = specialRows ? `<div class="specials">${["Item", "On", "With", "In", "Out"].map((label) => `<span class="special-label">${label}</span>`).join("")}${specialRows}</div>` : "";
   return `<div id="sheet">
     <header><div class="title">${MAXIMIZE}<h1><span class="tier t${comp.tier}">${comp.tier}</span>${nameHtml(comp)}</h1>
-      <button id="copy-team" ${tipOf(teamCode(comp), `${teamNote}: the core and the picked flex units`)}>Copy team code</button>
+      ${hasTeamCodes() ? `<button id="copy-team" ${tipOf(teamCode(comp), `${teamNote}: the core and the picked flex units`)}>Copy team code</button>` : ""}
       <button id="open-planner" ${tipOf("Put this board on the planner: the core and the picked flex units, where they stand here.", "It replaces the planner's working board.")}>Open in planner</button></div>
       <p class="stats"><b>${esc(comp.style)}</b> · avg <b>${comp.avg_placement.toFixed(2)}</b>${comp.avg_adjusted == null ? "" : ` <span ${tipOf("Its average placement among boards that ended at the same levels.")}>(level-adjusted <b>${comp.avg_adjusted.toFixed(2)}</b>)</span>`} · top 4 <b>${pct(comp.top4)}</b> · win <b>${pct(comp.win_rate)}</b> · play <b>${(comp.share * 100).toFixed(1)}%</b> · ${comp.boards.toLocaleString()} boards${comp.trend ? ` · <span>last ${snap().recent_days} days ${trendCell(comp)} ${trendLine(comp.trend)}</span>` : ""}</p>${categoriesHtml(comp)}</header>
     <div class="flow">
@@ -2347,10 +2347,13 @@ function emblemItems() {
   return [...found].sort((a, b) => traitName(a[0]).localeCompare(traitName(b[0])));
 }
 
-// The units a player can buy, cheapest first: the ones Riot's team planner lists.
+// Whether Riot's team planner lists this set, so a board has a team code.
+const hasTeamCodes = () => Object.values(snap().units).some((unit) => unit.planner_code);
+// The units a player can buy, cheapest first: the ones Riot's team planner lists, or every unit
+// with a trait for a set it does not list.
 const rosterUnits = () =>
   Object.keys(snap().units)
-    .filter((id) => unitOf(id).planner_code && unitOf(id).traits.length)
+    .filter((id) => (unitOf(id).planner_code || !hasTeamCodes()) && unitOf(id).traits.length)
     .sort((a, b) => unitOf(a).cost - unitOf(b).cost || unitOf(a).name.localeCompare(unitOf(b).name));
 
 // Each trait the units field, with its count, how many breakpoints that count reaches and the
@@ -2744,7 +2747,7 @@ function plannerHtml(board) {
   const cut = units.length > TEAM_PLACES ? `the first ${TEAM_PLACES} of ${units.length} units` : `${units.length} units`;
   return `<div id="sheet">
     <header><div class="title">${MAXIMIZE}<h1>Planner</h1>
-      <button id="copy-plan" ${tipOf(teamCodeOf(units), cut)}>Copy team code</button>
+      ${hasTeamCodes() ? `<button id="copy-plan" ${tipOf(teamCodeOf(units), cut)}>Copy team code</button>` : ""}
       <button id="clear-plan" ${tipOf("Take every unit off the board.")}>Clear</button>${
         boardComp ? `<button id="open-comp" data-open="${boardComp.id}" ${tipOf(`The board holds ${boardComp.core.filter((id) => units.includes(id)).length} of the ${boardComp.core.length} core units of ${nameOf(boardComp)}.`, "Click to open its page.")}>Open ${esc(nameOf(boardComp))}</button>` : ""
       }</div>

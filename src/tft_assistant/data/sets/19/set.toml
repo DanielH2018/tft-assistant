@@ -1,0 +1,30 @@
+# Facts about one set that no API states.
+
+static_data = "TFTSet19"
+ranked_queue = 1100
+
+# Community Dragon describes no Set 19, so the roster comes from Riot's Data Dragon export, and
+# the traits of the units and the breakpoints of the traits from the stored boards
+# (`data_dragon.py`). Set this to "community-dragon", or remove it, once Community Dragon lists
+# TFTSet19.
+source = "data-dragon"
+
+# The static data marks no item as defensive. An item counts as defensive when its recipe has a
+# defensive component and no offensive one, and a unit whose build is mostly such items is a
+# comp's tank. A component in neither list is neutral.
+defensive_components = ["DA_Component_ChainVest", "DA_Component_NegatronCloak", "DA_Component_GiantsBelt"]
+offensive_components = [
+    "DA_Component_BFSword",
+    "DA_Component_RecurveBow",
+    "DA_Component_NeedlesslyLargeRod",
+    "DA_Component_SparringGloves",
+]
+
+# The static data marks no item as an artifact. An artifact's API name starts with one of these.
+artifact_prefixes = ["DA_Artifact_", "DA_Item_Artifact_"]
+
+# A match payload carries no patch number, so a patch is the window from its start to the next
+# entry's start. A match that started before the first entry belongs to no patch.
+[[patches]]
+name = "19.1"
+starts = 2026-12-01T00:00:00Z

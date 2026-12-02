@@ -134,7 +134,7 @@ def build_page(store: Store, set_number: int, out: Path) -> None:
     from tft_assistant.snapshot import build_snapshot  # here, so serve and crawl load no numpy
 
     game_set = GameSet.load(set_number)
-    static = game_set.roster()
+    static = game_set.roster(store)
     guides = academy.guides(set_number)
     print(f"{len(guides)} guides from TFT Academy")
     now, snapshots, built = datetime.now(UTC), [], {}
@@ -271,8 +271,9 @@ def main() -> None:
         selection = game_set.selection(
             patch=args.patch, since=args.since, until=args.until, platforms=tuple(args.platforms or ())
         )
-        static = game_set.roster()
-        found = [board for match in Store().matches(selection) for board in boards(match)]
+        store = Store()
+        static = game_set.roster(store)
+        found = [board for match in store.matches(selection) for board in boards(match)]
         if args.command == "comps":
             print("\n".join(comp_lines(find_comps(found, static), static, args.top)))
         else:

@@ -149,8 +149,10 @@ def roster(static: StaticData) -> list[str]:
 
     The static data also holds what a board cannot field by choice, such as a training dummy
     or an anvil. The page's planner offers these units, whether or not a comp fields them.
+    For a set the team planner does not list, every unit with a trait counts.
     """
-    return sorted(name for name, unit in static.units.items() if unit.planner_code and unit.traits)
+    listed = any(unit.planner_code for unit in static.units.values())
+    return sorted(name for name, unit in static.units.items() if (unit.planner_code or not listed) and unit.traits)
 
 
 COMPONENT_ORDER = (
