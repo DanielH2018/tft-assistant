@@ -10,7 +10,8 @@ from tft_assistant.academy import Guide
 from tft_assistant.build import build_site
 from tft_assistant.comp_ids import CompIds
 from tft_assistant.snapshot import SCHEMA, below_master, build_snapshot, components_in_order
-from tft_assistant.static_data import Augment, Item
+from tft_assistant.snapshot import roster as buyable
+from tft_assistant.static_data import Augment, Item, StaticData, Unit
 from tft_assistant.store import Selection
 
 NOW = datetime(2026, 12, 3, 12, tzinfo=UTC)
@@ -190,3 +191,12 @@ def test_a_snapshot_names_the_platforms_of_its_selection_that_were_crawled_below
 
     assert below_master(floors, Selection(19, 1100)) == [["euw1", "emerald I"], ["kr", "diamond II"]]
     assert below_master(floors, Selection(19, 1100, platforms=("kr", "na1"))) == [["kr", "diamond II"]]
+
+
+def test_the_planner_offers_the_listed_units_with_a_trait_or_every_unit_with_one_for_an_unlisted_set():
+    def static(codes):
+        units = {name: Unit(name, name, 1, traits, 1.0, None, planner_code=codes.get(name)) for name, traits in [("Ahri", ("T",)), ("Vi", ("T",)), ("Dummy", ())]}
+        return StaticData(units, {}, {})
+
+    assert buyable(static({"Ahri": 7, "Dummy": 9})) == ["Ahri"]
+    assert buyable(static({})) == ["Ahri", "Vi"]

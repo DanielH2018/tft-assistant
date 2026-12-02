@@ -130,8 +130,8 @@ def _icon_url(path: str | None) -> str | None:
     return f"{ICON_BASE}{path.lower().removesuffix('.tex')}.png" if path else None
 
 
-def _daily(url: str, cache_name: str) -> Any:
-    """A JSON file from Community Dragon, downloaded at most once a day."""
+def daily(url: str, cache_name: str) -> Any:
+    """A JSON file, downloaded at most once a day."""
     cached = CACHE_DIR / cache_name
     if not cached.exists() or time.time() - cached.stat().st_mtime > _MAX_AGE_SECONDS:
         CACHE_DIR.mkdir(parents=True, exist_ok=True)
@@ -143,12 +143,12 @@ def _daily(url: str, cache_name: str) -> Any:
 
 def document(channel: str = "latest") -> dict[str, Any]:
     """Community Dragon's TFT document."""
-    return _daily(DOCUMENT_URL.format(channel=channel), f"cdragon-{channel}.json")
+    return daily(DOCUMENT_URL.format(channel=channel), f"cdragon-{channel}.json")
 
 
 def planner_codes(mutator: str, channel: str = "latest") -> dict[str, int]:
     """The number Riot's team planner gives each unit of one set; empty for a set the file lacks."""
-    table = _daily(PLANNER_URL.format(channel=channel), f"cdragon-planner-{channel}.json")
+    table = daily(PLANNER_URL.format(channel=channel), f"cdragon-planner-{channel}.json")
     return {entry["character_id"]: entry["team_planner_code"] for entry in table.get(mutator, [])}
 
 

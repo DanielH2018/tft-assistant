@@ -4,6 +4,7 @@ import pytest
 
 from tft_assistant.sets import GameSet, Patch, latest_set_number
 from tft_assistant.static_data import CACHE_DIR
+from tft_assistant.store import Store
 
 
 def at(day):
@@ -57,7 +58,7 @@ def test_the_standing_selections_cover_the_live_patch_its_recent_days_the_previo
 )
 def test_a_sets_roster_knows_its_defensive_items_from_the_components_the_set_file_names():
     game_set = GameSet.load(18)
-    roster = game_set.roster()
+    roster = game_set.roster(Store(":memory:"))
 
     named = [*game_set.defensive_components, *game_set.offensive_components]
     assert len(named) == 7

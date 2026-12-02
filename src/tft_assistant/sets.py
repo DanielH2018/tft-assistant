@@ -11,10 +11,13 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from tft_assistant import data_dragon
 from tft_assistant.static_data import StaticData, document, planner_codes
-from tft_assistant.store import Selection
+from tft_assistant.store import Selection, Store
 
 SETS_DIR = Path(__file__).parent / "data" / "sets"
+ROSTER_MATCHES = 20_000
+"""The newest matches whose boards give a Data Dragon set its traits and breakpoints."""
 
 
 def latest_set_number(sets_dir: Path = SETS_DIR) -> int:
@@ -36,6 +39,8 @@ class GameSet:
     defensive_components: tuple[str, ...] = ()
     offensive_components: tuple[str, ...] = ()
     artifact_prefixes: tuple[str, ...] = ()
+    source: str = "community-dragon"
+    """Where the roster comes from: "community-dragon", or "data-dragon" for a set it lacks."""
 
     @classmethod
     def load(cls, number: int, sets_dir: Path = SETS_DIR) -> GameSet:
@@ -50,10 +55,27 @@ class GameSet:
             tuple(facts.get("defensive_components", ())),
             tuple(facts.get("offensive_components", ())),
             tuple(facts.get("artifact_prefixes", ())),
+            facts.get("source", "community-dragon"),
         )
 
-    def roster(self) -> StaticData:
-        """This set's units, traits and items, with the facts the set file adds to them."""
+    def roster(self, store: Store) -> StaticData:
+        """This set's units, traits and items, with the facts the set file adds to them.
+
+        A set Community Dragon does not describe reads its roster from Data Dragon, and the
+        traits of its units and the breakpoints of its traits from the boards `store` holds.
+        """
+        if self.source == "data-dragon":
+            version, files = data_dragon.documents()
+            return data_dragon.roster(
+                version,
+                files,
+                document(),
+                data_dragon.Observed.of(store.matches(store.capped(self.selection(), ROSTER_MATCHES))),
+                self.static_data,
+                self.defensive_components,
+                self.offensive_components,
+                self.artifact_prefixes,
+            )
         return StaticData.from_document(
             document(),
             self.static_data,
