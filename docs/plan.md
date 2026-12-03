@@ -297,10 +297,15 @@ by day, for each day with 200 boards.
 
 1. Each unit gets a vector of how often it holds each item, counted over boards where it holds
    two or more.
-2. Units with similar vectors form a group: average linkage on cosine distance, cut at 0.42. The
+2. Units with similar vectors form a group: average linkage on cosine distance, cut at 0.36. The
    cut was 0.45 until 77,496 live boards merged the ability power assassins with the attack
-   damage fighters, whose average distance was 0.44 with Akali between them. The static `role` places cheap units that final
-   boards rarely show with items.
+   damage fighters, whose average distance was 0.44 with Akali between them. It was 0.42 until
+   the Patch 19.1 boards put every marksman in one group: Infinity Edge and Last Whisper are on
+   nearly all of them, and at 0.42 that hid the split between the ones that build Guinsoo's
+   Rageblade and Kraken's Fury and the ones that build Spear of Shojin and Blue Buff. The split
+   appears at 0.36. The only other change at 0.36 is that Nunu and Rakan leave the ability power
+   casters as a pair. Weighting each item by how few units build it did not split them. The
+   static `role` places cheap units that final boards rarely show with items.
 3. A unit that builds two ways is in two groups. Each of its builds is given to the group whose
    units hold its items most, its own group read without it. A group that a fifth of its builds
    fit, on 30 boards or more, lists it as `also`, counted over those builds only. On the live
@@ -308,6 +313,11 @@ by day, for each day with 200 boards.
    with the attack damage fighters by her Infinity Edge builds, 29% of them.
 4. Pivots are other carries in the same group. A holder chain is the cheaper units of a carry's
    group in cost order. A safe slam is an item that many strong cores use.
+5. A hero augment can turn a tank into a carry, as Axe Crescendo does Olaf, and the item groups
+   cannot tell those boards apart. A match payload carries no augments
+   (`docs/slice-0-findings.md`), and Data Dragon lists no item or trait a hero augment adds. A
+   hero's carry builds show only as the unit's second group, under `also`, once a fifth of its
+   builds are carry builds.
 
 ### The Items tab
 
