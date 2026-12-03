@@ -63,15 +63,16 @@ def find_item_groups(
     boards: Sequence[Board],
     static: StaticData,
     *,
-    distance: float = 0.42,
+    distance: float = 0.36,
     min_builds: int = 30,
 ) -> tuple[ItemGroup, ...]:
     """Item groups among the boards, largest first.
 
     A unit counts where it holds two or more finished items and no Thief's Gloves, and it joins
     a group only once `min_builds` such boards exist. `distance` is how unlike two builds may be
-    within one group. A unit is in one group by all its builds, and also in each other group that
-    `_SECOND_SHARE` of its builds fit best.
+    within one group: at 0.36 the marksmen that build attack speed and the ones that build
+    critical strikes and mana stand apart. A unit is in one group by all its builds, and also in
+    each other group that `_SECOND_SHARE` of its builds fit best.
     """
     # Each itemised board of a unit: its finished items, the emblems it wears, the placement.
     seen: dict[str, list[tuple[frozenset[str], frozenset[str], int]]] = defaultdict(list)

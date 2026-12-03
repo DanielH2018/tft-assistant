@@ -129,3 +129,25 @@ def test_a_second_build_on_too_few_boards_joins_no_second_group():
     boards = [board(("Tank4", TANK), ("Tank1", TANK), ("Mage5", MAGE), ("Mage2", MAGE)) for _ in range(5)] + flex
 
     assert [group.also for group in find_item_groups(boards, STATIC, min_builds=3)] == [(), ()]
+
+
+def test_marksmen_that_share_their_crit_items_part_on_attack_speed_against_mana():
+    static = StaticData(
+        units={u.api_name: u for u in [unit("Rager3", 3), unit("Rager4", 4), unit("Caster3", 3), unit("Caster4", 4)]},
+        traits={},
+        items={i.api_name: i for i in [item("Edge"), item("Whisper"), item("Rage"), item("Spear")]},
+    )
+
+    def builds(own):
+        # Edge and `own` on 9 of 10 boards, Whisper on 6: the two families are 0.41 apart.
+        return [["Edge", "Whisper"]] + [["Edge", "Whisper", own]] * 4 + [["Edge", own]] * 4 + [["Whisper", own]]
+
+    boards = [
+        board(("Rager3", rage), ("Rager4", rage), ("Caster3", spear), ("Caster4", spear))
+        for rage, spear in zip(builds("Rage"), builds("Spear"))
+    ]
+
+    assert [group.units for group in find_item_groups(boards, static, min_builds=3)] == [
+        ("Caster3", "Caster4"),
+        ("Rager3", "Rager4"),
+    ]
