@@ -14,6 +14,9 @@ the icons of its own build, so a browser asks whether the page changed each time
 
 A probe asks `/api/health`, not the page. The page is megabytes, and a prober that reads the
 first kilobytes and hangs up leaves the server writing to a closed connection.
+
+`dev_server` is the same API over a different page: it renders the page from `web/` on every
+load, around the snapshots of a running server, so an edit to the page's files shows on reload.
 """
 
 from __future__ import annotations
@@ -27,6 +30,9 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
+import httpx
+
+from tft_assistant.build import WEB_DIR, render_page, snapshots_of
 from tft_assistant.edits import Edits
 from tft_assistant.explorer import EXPLORER_DIR
 from tft_assistant.icons import ICON_DIR
@@ -100,6 +106,38 @@ class _Handler(SimpleHTTPRequestHandler):
         self._reply(HTTPStatus.NO_CONTENT)
 
 
+class _DevHandler(_Handler):
+    """The page from `web/` around a source server's snapshots, and the source's other files.
+
+    The edits stay with this server, so a click while testing never writes the source's notes.
+    """
+
+    def __init__(self, *args: Any, source: str, **kwargs: Any) -> None:
+        self._source = source.rstrip("/")
+        super().__init__(*args, **kwargs)
+
+    def do_GET(self) -> None:
+        if self.path.startswith("/api/"):
+            super().do_GET()
+            return
+        try:
+            if self.path.split("?")[0] in ("/", "/index.html"):
+                fetched = httpx.get(f"{self._source}/index.html", timeout=60).raise_for_status()
+                status, kind = HTTPStatus.OK, "text/html; charset=utf-8"
+                body = render_page(snapshots_of(fetched.text)).encode()
+            else:
+                fetched = httpx.get(f"{self._source}{self.path}", timeout=60)
+                status, kind, body = fetched.status_code, fetched.headers.get("Content-Type", ""), fetched.content
+        except (httpx.HTTPError, ValueError) as failure:
+            status, kind = HTTPStatus.BAD_GATEWAY, "text/plain; charset=utf-8"
+            body = f"{self._source} gave no page: {failure}".encode()
+        self.send_response(status)
+        self.send_header("Content-Type", kind or "application/octet-stream")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
 class _Server(ThreadingHTTPServer):
     def handle_error(self, request: Any, client_address: Any) -> None:
         """Say in one line that a client hung up; anything else keeps its traceback."""
@@ -115,3 +153,12 @@ def server(site: Path, edits: Edits, port: int) -> ThreadingHTTPServer:
     Port 0 takes any free port, and `server_address` then names it.
     """
     return _Server(("", port), partial(_Handler, directory=str(site), edits=edits))
+
+
+def dev_server(source: str, edits: Edits, port: int) -> ThreadingHTTPServer:
+    """A server of the page as `web/` holds it now, around the snapshots of the server at `source`.
+
+    It binds the loopback address only, because the API checks nobody's identity. Port 0 takes
+    any free port, and `server_address` then names it.
+    """
+    return _Server(("127.0.0.1", port), partial(_DevHandler, directory=str(WEB_DIR), edits=edits, source=source))

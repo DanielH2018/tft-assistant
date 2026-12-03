@@ -28,6 +28,27 @@ uv run tft serve --site site           # serve the page on port 8080, and keep t
 uv run pytest
 ```
 
+## Work on the page
+
+`tft dev` shows an edit to the page's files on the next reload, with no build and no release. To
+work on the page against real data, point it at a running `tft serve`:
+
+```sh
+uv run tft dev --source http://<serve-host>:8080     # then open http://127.0.0.1:8766
+```
+
+- **What reloads.** Every load renders the page from `src/tft_assistant/web/` as it is on disk,
+  around the snapshots of the page the source serves. An edit to `app.js`, `style.css` or
+  `index.html` shows on the next reload.
+- **What does not.** A change to the analysis, such as `snapshot.py` or `comp_detail.py`,
+  changes the snapshots, and those come from the source. Run `tft build` for that.
+- **Where the rest comes from.** The icons and the Explorer's board files come from the source.
+  It needs no Riot key.
+- **The notes stay here.** Notes written on the dev page go to a scratch store, which is gone
+  when `tft dev` stops. The dev page starts with no notes, and the source's notes stay untouched.
+- **It listens on 127.0.0.1 only.** Its API checks nobody's identity. To open it from another
+  machine, forward the port: `ssh -L 8766:127.0.0.1:8766 <host>`.
+
 ## Run it unattended
 
 `tft refresh` is the unattended run. It builds the page from the matches the store holds, then

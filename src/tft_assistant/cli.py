@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import re
+import tempfile
 import time
 from collections import Counter
 from collections.abc import Iterator
@@ -19,7 +20,7 @@ from tft_assistant.edits import Edits
 from tft_assistant.icons import mirror
 from tft_assistant.refresh import refresh
 from tft_assistant.riot import REGION_OF_PLATFORM, RiotClient, load_key
-from tft_assistant.serve import server
+from tft_assistant.serve import dev_server, server
 from tft_assistant.sets import GameSet, latest_set_number
 from tft_assistant.static_data import StaticData
 from tft_assistant.store import Store
@@ -243,11 +244,21 @@ def main() -> None:
     served = commands.add_parser("serve", help="serve the built page and the edits made on it, until stopped")
     served.add_argument("--site", type=Path, default=Path("site"), help="directory that holds index.html")
     served.add_argument("--port", type=int, default=8080)
+    dev = commands.add_parser(
+        "dev", help="serve the page as web/ holds it now, around a running server's snapshots, until stopped"
+    )
+    dev.add_argument("--source", required=True, help="the address of a running `tft serve`, such as http://host:8080")
+    dev.add_argument("--port", type=int, default=8766)
     args = parser.parse_args()
 
     if args.command == "serve":
         print(f"serving {args.site} and the edits on port {args.port}")
         server(args.site, Edits(), args.port).serve_forever()
+    elif args.command == "dev":
+        with tempfile.TemporaryDirectory() as scratch:
+            print(f"serving web/ around the snapshots of {args.source} at http://127.0.0.1:{args.port}")
+            print("notes written here go to a scratch store, which is gone when this stops")
+            dev_server(args.source, Edits(Path(scratch) / "edits.db"), args.port).serve_forever()
     elif args.command == "build":
         build_page(Store(), args.set_number, args.out)
     elif args.command == "crawl":

@@ -19,6 +19,9 @@ live API showed, and it overrides any assumption about Riot's payload.
   calls the API while `tft crawl` runs pushes both into 429 responses, so check for a running
   crawl before starting one. A deployment's `tft refresh` crawls all day on its key, so a local
   crawl on the same key collides with it: develop against the matches the store holds.
+- To see a change to `web/` on real data before a release, run `tft dev --source <a running tft
+  serve>` and reload the page. The README's *Work on the page* says what it reloads and what it
+  does not. The deployment that serves as the source is named outside this repository.
 - `.github/workflows/ci.yml` runs the tests and builds the image on every commit. Wait for a
   pull request's checks before merging: `cc-wait gh-ci --pr <n>`.
 - A release publishes the image, and a deployment follows releases. To release, raise `version`
