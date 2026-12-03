@@ -1,3 +1,6 @@
+import httpx
+import pytest
+
 from tft_assistant.paths import state_path
 from tft_assistant.refresh import refresh
 
@@ -39,6 +42,37 @@ def test_a_refresh_outlives_a_crawl_that_fails_and_crawls_again_next_cycle(capsy
 
     assert done == ["build", "crawl", "build", "sleep 3600", "crawl", "build", "sleep 3600"]
     assert "returned 401" in capsys.readouterr().out
+
+
+def test_a_refresh_outlives_a_build_that_cannot_download_its_static_data(capsys):
+    done = []
+    builds = iter([httpx.ConnectError("cannot reach ddragon.leagueoflegends.com"), httpx.ConnectError("still down"), None])
+
+    def build():
+        done.append("build")
+        outcome = next(builds)
+        if outcome:
+            raise outcome
+
+    refresh(
+        lambda: done.append("crawl"),
+        build,
+        cycle_seconds=3600,
+        cycles=2,
+        clock=lambda: 0,
+        sleep=lambda seconds: done.append(f"sleep {seconds:.0f}"),
+    )
+
+    assert done == ["build", "crawl", "build", "sleep 3600", "crawl", "build", "sleep 3600"]
+    assert "could not download its static data" in capsys.readouterr().out
+
+
+def test_a_refresh_ends_on_a_build_that_fails_for_any_other_reason():
+    def build():
+        raise KeyError("TFTSet19")
+
+    with pytest.raises(KeyError):
+        refresh(lambda: None, build, cycle_seconds=3600, cycles=1, clock=lambda: 0, sleep=lambda _: None)
 
 
 def test_state_lives_under_the_state_directory_when_one_is_named(monkeypatch, tmp_path):
