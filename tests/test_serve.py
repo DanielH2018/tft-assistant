@@ -170,10 +170,27 @@ def test_notes_written_on_the_dev_page_never_reach_the_source(dev):
     assert httpx.get(f"{source}/api/edits/19").json() == {}
 
 
-def test_the_dev_server_listens_on_the_loopback_address_only(tmp_path):
-    made = dev_server("http://127.0.0.1:9", Edits(tmp_path / "scratch.db"), 0)
+def test_the_dev_page_asks_for_the_stamp_that_says_what_changed(dev, web):
+    address, _ = dev
+    page = httpx.get(f"{address}/").text
+    first = httpx.get(f"{address}/api/dev/stamp").json()
+
+    (web / "style.css").write_text("body { color: red }")
+    styled = httpx.get(f"{address}/api/dev/stamp").json()
+    (web / "app.js").write_text("draw(2);")
+    scripted = httpx.get(f"{address}/api/dev/stamp").json()
+
+    assert "/api/dev/stamp" in page
+    assert (styled["page"], styled["style"] != first["style"]) == (first["page"], True)
+    assert (scripted["style"], scripted["page"] != styled["page"]) == (styled["style"], True)
+    assert httpx.get(f"{address}/api/dev/style").text == "body { color: red }"
+
+
+@pytest.mark.parametrize(("asked", "bound"), [((), "127.0.0.1"), (("127.0.0.2",), "127.0.0.2")])
+def test_the_dev_server_listens_on_the_loopback_address_unless_told_another(tmp_path, asked, bound):
+    made = dev_server("http://127.0.0.1:9", Edits(tmp_path / "scratch.db"), 0, *asked)
     try:
-        assert made.server_address[0] == "127.0.0.1"
+        assert made.server_address[0] == bound
     finally:
         made.server_close()
 
