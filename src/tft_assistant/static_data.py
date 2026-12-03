@@ -131,13 +131,25 @@ def _icon_url(path: str | None) -> str | None:
 
 
 def daily(url: str, cache_name: str) -> Any:
-    """A JSON file, downloaded at most once a day."""
+    """A JSON file, downloaded at most once a day.
+
+    A download that fails returns the copy already cached, however old, and the next call tries
+    again: a host that is down for an hour must not stop a build that has what it needs. With no
+    copy cached, the failure raises.
+    """
     cached = CACHE_DIR / cache_name
     if not cached.exists() or time.time() - cached.stat().st_mtime > _MAX_AGE_SECONDS:
+        try:
+            response = httpx.get(url, timeout=120.0, follow_redirects=True).raise_for_status()
+            parsed = json.loads(response.content)
+        except (httpx.HTTPError, ValueError) as failure:
+            if not cached.exists():
+                raise
+            print(f"kept the cached {cache_name}: the download failed: {failure}", flush=True)
+            return json.loads(cached.read_bytes())
         CACHE_DIR.mkdir(parents=True, exist_ok=True)
-        response = httpx.get(url, timeout=120.0, follow_redirects=True)
-        response.raise_for_status()
         cached.write_bytes(response.content)
+        return parsed
     return json.loads(cached.read_bytes())
 
 

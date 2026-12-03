@@ -142,6 +142,11 @@ prints the failure, builds from what the crawl stored, and crawls again next cyc
 that was built last stays up meanwhile, and its footer states the age of its newest match, which
 is how a reader learns of an expired key.
 
+A failed download of static data does not end the run either. The cache keeps each file's last
+copy, and a build uses that copy, however old, when its download fails. A build with no copy to
+fall back on, such as the first one after a new Data Dragon version, prints the failure, leaves
+the last page in place, and builds again next cycle. Any other failed build ends the run.
+
 Until release 0.2.7 a failed crawl ended the run. A development key expires after 24 hours, so
 on 2026-11-27 the crawler container of the deployment restarted in a loop, its pod read as not
 ready, and the deployment read as unavailable while the page itself was up. A container that

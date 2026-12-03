@@ -6,6 +6,8 @@ import itertools
 import time
 from collections.abc import Callable
 
+import httpx
+
 
 def refresh(
     crawl: Callable[[], object],
@@ -27,14 +29,23 @@ def refresh(
     restart takes, and a run that exits on one leaves its container restarting, which a
     deployment reads as the whole service being down while the page is fine. The run prints the
     failure, builds from the matches the crawl stored before it failed, and crawls again next
-    cycle. A build that fails does end the run: that is a fault in this code, not in the API.
+    cycle. A build that cannot download its static data does not end the run either, for the same
+    reason: the last page stays, and the next cycle builds again. Any other failed build ends the
+    run, because that is a fault in this code, not in a host it calls.
     """
-    build()
+    _build(build)
     for _ in itertools.count() if cycles is None else range(cycles):
         started = clock()
         try:
             crawl()
         except Exception as failure:  # noqa: BLE001 - whatever the API did, the next cycle tries again
             print(f"the crawl failed and the next cycle tries again: {failure}", flush=True)
-        build()
+        _build(build)
         sleep(max(0.0, cycle_seconds - (clock() - started)))
+
+
+def _build(build: Callable[[], object]) -> None:
+    try:
+        build()
+    except httpx.HTTPError as failure:
+        print(f"the build could not download its static data and the next cycle tries again: {failure}", flush=True)
