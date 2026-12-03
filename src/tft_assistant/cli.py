@@ -249,6 +249,11 @@ def main() -> None:
     )
     dev.add_argument("--source", required=True, help="the address of a running `tft serve`, such as http://host:8080")
     dev.add_argument("--port", type=int, default=8766)
+    dev.add_argument(
+        "--host",
+        default="127.0.0.1",
+        help="the address to listen on; the API checks nobody's identity, so name one behind a login or a firewall",
+    )
     args = parser.parse_args()
 
     if args.command == "serve":
@@ -256,9 +261,9 @@ def main() -> None:
         server(args.site, Edits(), args.port).serve_forever()
     elif args.command == "dev":
         with tempfile.TemporaryDirectory() as scratch:
-            print(f"serving web/ around the snapshots of {args.source} at http://127.0.0.1:{args.port}")
+            print(f"serving web/ around the snapshots of {args.source} at http://{args.host}:{args.port}")
             print("notes written here go to a scratch store, which is gone when this stops")
-            dev_server(args.source, Edits(Path(scratch) / "edits.db"), args.port).serve_forever()
+            dev_server(args.source, Edits(Path(scratch) / "edits.db"), args.port, args.host).serve_forever()
     elif args.command == "build":
         build_page(Store(), args.set_number, args.out)
     elif args.command == "crawl":

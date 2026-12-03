@@ -16,7 +16,12 @@ A probe asks `/api/health`, not the page. The page is megabytes, and a prober th
 first kilobytes and hangs up leaves the server writing to a closed connection.
 
 `dev_server` is the same API over a different page: it renders the page from `web/` on every
-load, around the snapshots of a running server, so an edit to the page's files shows on reload.
+load, around the snapshots of a running server. The page it serves asks every half second
+whether `web/` changed. It swaps in a changed `style.css` in place and reloads for any other
+change, so an edit shows with no reload by hand.
+
+    GET /api/dev/stamp                {"page": digest, "style": digest} of the files under web/
+    GET /api/dev/style                style.css as it is now
 """
 
 from __future__ import annotations
@@ -32,7 +37,8 @@ from typing import Any
 
 import httpx
 
-from tft_assistant.build import WEB_DIR, render_page, snapshots_of
+from tft_assistant import build
+from tft_assistant.build import render_page, snapshots_of, web_stamp
 from tft_assistant.edits import Edits
 from tft_assistant.explorer import EXPLORER_DIR
 from tft_assistant.icons import ICON_DIR
@@ -40,6 +46,26 @@ from tft_assistant.icons import ICON_DIR
 _SET_EDITS = re.compile(r"/api/edits/(\d{1,4})")
 _COMP_EDITS = re.compile(r"/api/edits/(\d{1,4})/([0-9a-f]{10})")
 _LARGEST_BODY = 64 * 1024
+
+_LIVE_RELOAD = """<script>
+(() => {
+  let seen;
+  const check = () => fetch("/api/dev/stamp", { cache: "no-store" })
+    .then((reply) => reply.json())
+    .then(async (stamp) => {
+      if (seen && stamp.page !== seen.page) return location.reload();
+      if (seen && stamp.style !== seen.style) {
+        const css = await fetch("/api/dev/style", { cache: "no-store" }).then((reply) => reply.text());
+        document.querySelector("style").textContent = css;
+      }
+      seen = stamp;
+    })
+    .catch(() => {})
+    .finally(() => setTimeout(check, 500));
+  check();
+})();
+</script>
+"""
 
 
 class _Handler(SimpleHTTPRequestHandler):
@@ -117,14 +143,24 @@ class _DevHandler(_Handler):
         super().__init__(*args, **kwargs)
 
     def do_GET(self) -> None:
-        if self.path.startswith("/api/"):
+        if self.path == "/api/dev/stamp":
+            self._reply(HTTPStatus.OK, web_stamp())
+            return
+        if self.path.startswith("/api/") and self.path != "/api/dev/style":
             super().do_GET()
             return
         try:
-            if self.path.split("?")[0] in ("/", "/index.html"):
+            if self.path == "/api/dev/style":
+                status, kind = HTTPStatus.OK, "text/css; charset=utf-8"
+                body = (build.WEB_DIR / "style.css").read_bytes()
+            elif self.path.split("?")[0] in ("/", "/index.html"):
                 fetched = httpx.get(f"{self._source}/index.html", timeout=60).raise_for_status()
                 status, kind = HTTPStatus.OK, "text/html; charset=utf-8"
-                body = render_page(snapshots_of(fetched.text)).encode()
+                page = render_page(snapshots_of(fetched.text))
+                end = page.rfind("</body>")
+                if end < 0:
+                    end = len(page)
+                body = f"{page[:end]}{_LIVE_RELOAD}{page[end:]}".encode()
             else:
                 fetched = httpx.get(f"{self._source}{self.path}", timeout=60)
                 status, kind, body = fetched.status_code, fetched.headers.get("Content-Type", ""), fetched.content
@@ -155,10 +191,12 @@ def server(site: Path, edits: Edits, port: int) -> ThreadingHTTPServer:
     return _Server(("", port), partial(_Handler, directory=str(site), edits=edits))
 
 
-def dev_server(source: str, edits: Edits, port: int) -> ThreadingHTTPServer:
+def dev_server(source: str, edits: Edits, port: int, host: str = "127.0.0.1") -> ThreadingHTTPServer:
     """A server of the page as `web/` holds it now, around the snapshots of the server at `source`.
 
-    It binds the loopback address only, because the API checks nobody's identity. Port 0 takes
-    any free port, and `server_address` then names it.
+    It binds `host`, the loopback address unless told otherwise. The API checks nobody's
+    identity, so another address belongs behind a login or a firewall. Port 0 takes any free
+    port, and `server_address` then names it.
     """
-    return _Server(("127.0.0.1", port), partial(_DevHandler, directory=str(WEB_DIR), edits=edits, source=source))
+    handler = partial(_DevHandler, directory=str(build.WEB_DIR), edits=edits, source=source)
+    return _Server((host, port), handler)

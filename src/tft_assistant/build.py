@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from collections.abc import Sequence
 from pathlib import Path
@@ -10,6 +11,19 @@ from typing import Any
 WEB_DIR = Path(__file__).parent / "web"
 
 _SNAPSHOTS_OPEN = '<script id="snapshots" type="application/json">'
+
+
+def web_stamp() -> dict[str, str]:
+    """A digest of the page's files as they are now: `style.css` apart, `index.html` and `app.js` together.
+
+    A browser swaps in a new style sheet without a reload, so a change to it alone need not
+    reload the page.
+    """
+
+    def digest(*names: str) -> str:
+        return hashlib.sha256(b"".join((WEB_DIR / name).read_bytes() for name in names)).hexdigest()[:16]
+
+    return {"page": digest("index.html", "app.js"), "style": digest("style.css")}
 
 
 def render_page(data: str) -> str:
