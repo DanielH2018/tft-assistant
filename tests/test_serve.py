@@ -6,8 +6,9 @@ import time
 import httpx
 import pytest
 
+from tft_assistant import build
 from tft_assistant.edits import Edits
-from tft_assistant.serve import server
+from tft_assistant.serve import dev_server, server
 
 COMP = "0123456789"
 
@@ -106,3 +107,84 @@ def test_an_empty_note_removes_the_edit(site):
 def test_a_put_the_api_cannot_take_is_refused_and_stores_nothing(site, path, sent, status):
     assert httpx.put(f"{site}{path}", **sent).status_code == status
     assert httpx.get(f"{site}/api/edits/19").json() == {}
+
+
+def _running(made):
+    threading.Thread(target=made.serve_forever, daemon=True).start()
+    return made
+
+
+@pytest.fixture
+def web(tmp_path, monkeypatch):
+    """A `web/` directory of three small files, which the build reads in place of the real one."""
+    (tmp_path / "web").mkdir()
+    (tmp_path / "web" / "index.html").write_text(
+        '<style>/*STYLE*/</style><script id="snapshots" type="application/json">/*SNAPSHOTS*/</script>'
+        "<script>/*SCRIPT*/</script>"
+    )
+    (tmp_path / "web" / "style.css").write_text("body {}")
+    (tmp_path / "web" / "app.js").write_text("draw(1);")
+    monkeypatch.setattr(build, "WEB_DIR", tmp_path / "web")
+    return tmp_path / "web"
+
+
+@pytest.fixture
+def dev(tmp_path, web):
+    """The address of a dev server over a source server, whose site was built from one snapshot."""
+    build.build_site([{"label": "Patch 19.1", "note": "</script> stays in the data"}], tmp_path / "site")
+    (tmp_path / "site" / "icons").mkdir()
+    (tmp_path / "site" / "icons" / "0123.png").write_bytes(b"a picture")
+    source = _running(server(tmp_path / "site", Edits(tmp_path / "edits.db"), 0))
+    source_address = f"http://127.0.0.1:{source.server_address[1]}"
+    running = _running(dev_server(source_address, Edits(tmp_path / "scratch.db"), 0))
+    yield f"http://127.0.0.1:{running.server_address[1]}", source_address
+    for made in (running, source):
+        made.shutdown()
+        made.server_close()
+
+
+def test_the_dev_page_shows_an_edit_to_the_page_files_on_the_next_load(dev, web):
+    address, _ = dev
+    before = httpx.get(f"{address}/").text
+    (web / "app.js").write_text("draw(2);")
+
+    after = httpx.get(f"{address}/").text
+
+    assert "draw(1);" in before and "draw(2);" in after
+    assert '"note":"<\\/script> stays in the data"' in after
+
+
+def test_the_dev_server_passes_the_source_files_through(dev):
+    address, _ = dev
+
+    assert httpx.get(f"{address}/icons/0123.png").content == b"a picture"
+    assert httpx.get(f"{address}/icons/gone.png").status_code == 404
+
+
+def test_notes_written_on_the_dev_page_never_reach_the_source(dev):
+    address, source = dev
+
+    httpx.put(f"{address}/api/edits/19/{COMP}", json={"notes": "only a test"})
+
+    assert httpx.get(f"{address}/api/edits/19").json() == {COMP: {"notes": "only a test"}}
+    assert httpx.get(f"{source}/api/edits/19").json() == {}
+
+
+def test_the_dev_server_listens_on_the_loopback_address_only(tmp_path):
+    made = dev_server("http://127.0.0.1:9", Edits(tmp_path / "scratch.db"), 0)
+    try:
+        assert made.server_address[0] == "127.0.0.1"
+    finally:
+        made.server_close()
+
+
+def test_a_source_that_does_not_answer_is_a_bad_gateway_that_names_it(tmp_path, web):
+    running = _running(dev_server("http://127.0.0.1:9", Edits(tmp_path / "scratch.db"), 0))
+    try:
+        reply = httpx.get(f"http://127.0.0.1:{running.server_address[1]}/")
+    finally:
+        running.shutdown()
+        running.server_close()
+
+    assert reply.status_code == 502
+    assert "http://127.0.0.1:9" in reply.text
