@@ -24,7 +24,10 @@ offensive_components = [
 artifact_prefixes = ["DA_Artifact_", "DA_Item_Artifact_"]
 
 # A match payload carries no patch number, so a patch is the window from its start to the next
-# entry's start. A match that started before the first entry belongs to no patch.
+# entry's start. A match that started before the first entry belongs to no patch. `notes` is the
+# address of Riot's notes for the patch, which the Meta tab links; without it the tab links
+# Riot's list of patch notes.
 [[patches]]
 name = "19.1"
 starts = 2026-12-01T00:00:00Z
+notes = "https://teamfighttactics.leagueoflegends.com/en-us/news/game-updates/teamfight-tactics-patch-19-1/"

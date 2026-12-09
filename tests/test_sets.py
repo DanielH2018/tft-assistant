@@ -72,3 +72,8 @@ def test_a_set_file_loads_its_queue_and_a_calendar_of_timezone_aware_starts():
     assert latest_set_number() >= 18
     assert game_set.ranked_queue == 1100
     assert game_set.patch_at(datetime(2026, 11, 20, tzinfo=UTC)) == "18.7"
+
+
+def test_a_calendar_entry_carries_its_patch_notes_when_it_names_them():
+    assert GameSet.load(19).patches[0].notes.endswith("/teamfight-tactics-patch-19-1/")
+    assert GameSet.load(18).patches[0].notes is None

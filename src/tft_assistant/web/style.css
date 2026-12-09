@@ -114,7 +114,11 @@ body:not(.adjusted) :is(.c-adj, .adj) { display: none; }
 body[data-view="items"] :is(#switches, #head, #comps, #roster), body[data-view="comps"] :is(#slams, #roster),
 body[data-view="planner"] :is(#filters, #switches, #head, #comps, #slams),
 body[data-view="explorer"] :is(#switches, #head, #comps, #slams, #roster), body:not([data-view="explorer"]) #explore,
-body[data-view="augments"] :is(#switches, #head, #comps, #slams, #roster), body:not([data-view="augments"]) #augments { display: none; }
+body[data-view="augments"] :is(#switches, #head, #comps, #slams, #roster), body:not([data-view="augments"]) #augments,
+body[data-view="meta"] :is(.bar, #switches, #head, #comps, #slams, #roster, #health) { display: none; }
+.meta-table td { padding: 3px 6px; vertical-align: middle; }
+.meta-table .meta-core { white-space: nowrap; }
+#sheet .stats a { color: var(--blue); }
 #augments { flex: 1; overflow: auto; padding: 4px 0 10px; }
 #augments .stat-kinds { padding: 0 10px; }
 #augments ol { list-style: none; margin: 0; padding: 0; }

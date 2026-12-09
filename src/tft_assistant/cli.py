@@ -18,6 +18,7 @@ from tft_assistant.crawl import MIN_PLAYERS, crawl
 from tft_assistant import academy, explorer
 from tft_assistant.edits import Edits
 from tft_assistant.icons import mirror
+from tft_assistant.meta import meta_read
 from tft_assistant.refresh import refresh
 from tft_assistant.riot import CRAWLED_PLATFORMS, RiotClient, load_key
 from tft_assistant.serve import dev_server, server
@@ -138,7 +139,7 @@ def build_page(store: Store, set_number: int, out: Path) -> None:
     static = game_set.roster(store)
     guides = academy.guides(set_number)
     print(f"{len(guides)} guides from TFT Academy")
-    now, snapshots, built = datetime.now(UTC), [], {}
+    now, snapshots, built, of_standing = datetime.now(UTC), [], {}, {}
     for label, standing in game_set.standing_selections(now):
         selection = store.capped(standing, MAX_MATCHES)
         if selection is not standing:
@@ -165,7 +166,12 @@ def build_page(store: Store, set_number: int, out: Path) -> None:
             )
         )
         snapshots[-1]["explorer"] = explorer.write(found, static, out)
+        of_standing[standing] = snapshots[-1]
         print(f"built {label}: {len(found)} boards, {len(snapshots[-1]['comps'])} comps")
+    live, *earlier = reversed(game_set.patches)
+    if (snapshot := of_standing.get(game_set.selection(patch=live.name))) is not None:
+        previous = of_standing.get(game_set.selection(patch=earlier[0].name)) if earlier else None
+        snapshot["meta"] = meta_read(snapshot, previous, live)
     explorer.prune(out, [snapshot["explorer"] for snapshot in snapshots])
     print(mirror(snapshots, out))
     print(f"wrote {build_site(snapshots, out)}")
