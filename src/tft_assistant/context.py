@@ -46,6 +46,19 @@ class Trend:
     """The share on each day that has enough boards, oldest first."""
 
 
+def direction(share: float, boards: int, baseline_share: float, baseline_boards: int) -> int:
+    """1 when a share of `boards` clearly rose from a share of `baseline_boards`, -1 when it clearly fell, 0 within noise.
+
+    Clearly means the two proportions are `_CLEAR` standard errors of their difference apart.
+    """
+    if not boards or not baseline_boards:
+        return 0
+    pooled = (share * boards + baseline_share * baseline_boards) / (boards + baseline_boards)
+    error = sqrt(pooled * (1 - pooled) * (1 / boards + 1 / baseline_boards))
+    apart = (share - baseline_share) / error if error else 0.0
+    return (apart >= _CLEAR) - (apart <= -_CLEAR)
+
+
 class Context:
     """The boards a group is measured against: every board of the selection."""
 
@@ -72,16 +85,13 @@ class Context:
         recent = [board.placement for board in members if board.played > self._cut]
         earlier = [board.placement for board in members if board.played <= self._cut]
         recent_share, earlier_share = len(recent) / self._recent, len(earlier) / self._earlier
-        pooled = len(members) / (self._recent + self._earlier)
-        error = sqrt(pooled * (1 - pooled) * (1 / self._recent + 1 / self._earlier))
-        apart = (recent_share - earlier_share) / error if error else 0.0
         by_day = Counter(board.played // _DAY_MS for board in members)
         return Trend(
             recent_share,
             earlier_share,
             sum(recent) / len(recent) if recent else None,
             sum(earlier) / len(earlier) if earlier else None,
-            (apart >= _CLEAR) - (apart <= -_CLEAR),
+            direction(recent_share, self._recent, earlier_share, self._earlier),
             tuple(
                 (datetime.fromtimestamp(day * _DAY_MS / 1000, UTC).date().isoformat(), by_day[day] / total)
                 for day, total in sorted(self._by_day.items())

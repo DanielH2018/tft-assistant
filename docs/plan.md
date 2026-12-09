@@ -298,6 +298,23 @@ The comp list has a Trend column, in points of play rate, with an arrow for a cl
 and it sorts by that change. A comp's page shows the same figure and a line of its play rate
 by day, for each day with 200 boards.
 
+### The Meta tab
+
+The Meta tab is a read of the live patch, the latest entry of the set's calendar
+(`meta.py`). The build puts it on the live patch's snapshot, so the tab shows it whatever
+the list selects, and a click on a comp opens that comp on the live patch.
+
+- **Strongest comps** lists the comps of tier S and A, the best average placement first.
+- **Rising and falling comps** list at most 5 comps each, by the change in play rate. Against
+  the previous patch, a comp in both snapshots moves when its play rate changed by the same
+  2-standard-error rule the trend uses (`context.direction`), and a comp only the live patch
+  has is new. The two snapshots share one comp-id file, so one id means one comp in both.
+- **Without a previous patch** in the set's calendar, or when its snapshot has too few boards,
+  a comp moves by its trend. The calendar gains an entry only with a release, so through most
+  of a set the read is the trend.
+- **The patch notes** link is the calendar entry's `notes`, or Riot's list of patch notes when
+  the entry names none.
+
 ### How item groups are derived
 
 1. Each unit gets a vector of how often it holds each item, counted over boards where it holds

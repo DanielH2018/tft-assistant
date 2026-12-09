@@ -28,6 +28,8 @@ def latest_set_number(sets_dir: Path = SETS_DIR) -> int:
 class Patch:
     name: str
     starts: datetime
+    notes: str | None = None
+    """The address of Riot's notes for the patch, when the calendar names one."""
 
 
 @dataclass(frozen=True)
@@ -46,7 +48,7 @@ class GameSet:
     def load(cls, number: int, sets_dir: Path = SETS_DIR) -> GameSet:
         with (sets_dir / str(number) / "set.toml").open("rb") as file:
             facts = tomllib.load(file)
-        patches = sorted((Patch(p["name"], p["starts"]) for p in facts["patches"]), key=lambda p: p.starts)
+        patches = sorted((Patch(p["name"], p["starts"], p.get("notes")) for p in facts["patches"]), key=lambda p: p.starts)
         return cls(
             number,
             facts["static_data"],
