@@ -19,7 +19,7 @@ from tft_assistant import academy, explorer
 from tft_assistant.edits import Edits
 from tft_assistant.icons import mirror
 from tft_assistant.refresh import refresh
-from tft_assistant.riot import REGION_OF_PLATFORM, RiotClient, load_key
+from tft_assistant.riot import CRAWLED_PLATFORMS, RiotClient, load_key
 from tft_assistant.serve import dev_server, server
 from tft_assistant.sets import GameSet, latest_set_number
 from tft_assistant.static_data import StaticData
@@ -181,7 +181,7 @@ def crawl_platforms(
 ) -> None:
     """Crawl each platform's ladder at once, every platform when none is named, and report what the store holds."""
     since = int(time.time() - days_back * 86400)
-    platforms = platforms or sorted(REGION_OF_PLATFORM)
+    platforms = platforms or sorted(CRAWLED_PLATFORMS)
     with ThreadPoolExecutor(len(platforms)) as pool:
         reports = pool.map(
             lambda platform: crawl(
@@ -200,13 +200,52 @@ def crawl_platforms(
         print(f"rate limit, {bucket}: {limits}")
 
 
+def _given_id(text: str) -> tuple[str, str]:
+    name, _, riot_id = text.partition("=")
+    if not name or "#" not in riot_id:
+        raise argparse.ArgumentTypeError(f"{text!r} is not NAME=GAMENAME#TAG")
+    return name, riot_id
+
+
+def scout_lobby(stage: str, me: str, source: str, given_ids: dict[str, str], games: int, set_number: int, out: Path) -> None:
+    """Find your lobby on a competetft stage, profile its players and write the report to `out`."""
+    import json
+
+    import httpx
+
+    from tft_assistant import competetft, scout_page, tactics_tools
+    from tft_assistant.build import snapshots_of
+    from tft_assistant.scout import IdBook, MatchCache, Meta, scout
+
+    lobby = competetft.lobby_of(competetft.stage_page(stage), me)
+    print(f"{lobby.heat}, station {lobby.station}: {', '.join(lobby.players)}", flush=True)
+    page = httpx.get(source.rstrip("/") + "/", timeout=60.0)
+    page.raise_for_status()
+    meta = Meta.of(json.loads(snapshots_of(page.text))[0])
+    report = scout(
+        RiotClient(load_key()),
+        lobby,
+        me,
+        meta,
+        game_set=GameSet.load(set_number),
+        games=games,
+        given_ids=given_ids,
+        book=IdBook(),
+        cache=MatchCache(),
+        search=lambda platform, name: tactics_tools.riot_id(platform, name, set_number),
+        log=lambda line: print(line, flush=True),
+    )
+    out.write_text(scout_page.render(report))
+    print(f"wrote {out}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="tft")
     commands = parser.add_subparsers(dest="command", required=True)
     probe_args = commands.add_parser("probe", help="report the rate limits and the fields of one real match")
     probe_args.add_argument("--platform", default="na1")
     crawled = argparse.ArgumentParser(add_help=False)
-    crawled.add_argument("--platform", action="append", choices=sorted(REGION_OF_PLATFORM), dest="platforms")
+    crawled.add_argument("--platform", action="append", choices=sorted(CRAWLED_PLATFORMS), dest="platforms")
     crawled.add_argument("--days-back", type=float, default=2.0, help="how far back a match may have started")
     crawled.add_argument("--minutes", type=float, default=60.0, help="time budget per platform")
     crawled.add_argument(
@@ -233,7 +272,7 @@ def main() -> None:
     selected.add_argument("--patch", help="a patch from the set's calendar, such as 18.7")
     selected.add_argument("--since", type=_moment, help="ISO date or time, UTC unless it carries an offset")
     selected.add_argument("--until", type=_moment)
-    selected.add_argument("--platform", action="append", choices=sorted(REGION_OF_PLATFORM), dest="platforms")
+    selected.add_argument("--platform", action="append", choices=sorted(CRAWLED_PLATFORMS), dest="platforms")
     comps_args = commands.add_parser(
         "comps", parents=[selected], help="derive comps from the stored ranked boards of a selection"
     )
@@ -254,6 +293,21 @@ def main() -> None:
         default="127.0.0.1",
         help="the address to listen on; the API checks nobody's identity, so name one behind a login or a firewall",
     )
+    scouted = commands.add_parser("scout", help="write a report on the players of your lobby on a competetft stage")
+    scouted.add_argument("stage", help="the competetft.com stage page that lists the lobbies")
+    scouted.add_argument("--me", required=True, help="your display name on the stage")
+    scouted.add_argument("--source", required=True, help="a running `tft serve`, whose comps name the boards")
+    scouted.add_argument(
+        "--riot-id",
+        action="append",
+        default=[],
+        type=_given_id,
+        metavar="NAME=GAMENAME#TAG",
+        help="the Riot ID of a display name, where the guess is wrong or finds nothing; repeatable",
+    )
+    scouted.add_argument("--games", type=int, default=30, help="the most ranked games read per player")
+    scouted.add_argument("--set", type=int, dest="set_number", default=latest_set_number())
+    scouted.add_argument("--out", type=Path, default=Path("scout.html"))
     args = parser.parse_args()
 
     if args.command == "serve":
@@ -299,3 +353,5 @@ def main() -> None:
                 print("    " + ", ".join(f"{static.units[u].name} ({static.units[u].cost})" for u in group.units))
     elif args.command == "probe":
         print("\n".join(probe(RiotClient(load_key()), args.platform)))
+    elif args.command == "scout":
+        scout_lobby(args.stage, args.me, args.source, dict(args.riot_id), args.games, args.set_number, args.out)

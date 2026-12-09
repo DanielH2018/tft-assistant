@@ -52,6 +52,44 @@ uv run tft dev --source http://<serve-host>:8080     # then open http://127.0.0.
   identity, so another address belongs behind a login or a firewall. To open a loopback one
   from another machine, forward the port: `ssh -L 8766:127.0.0.1:8766 <host>`.
 
+## Scout a tournament lobby
+
+`tft scout` writes one HTML report on the players of your lobby on a competetft.com stage. It
+reads each player's newest ranked games of the set from Riot's API. It names every board after
+the comps of a running `tft serve`, so the report uses the page's comp names.
+
+```sh
+uv run tft scout https://competetft.com/en-US/tournament/<id>/stage/<id> \
+  --me "<your display name>" --riot-id "<your display name>=<name>#<tag>" \
+  --source http://<serve-host>:8080 --out scout.html
+```
+
+- **Each opponent's card** shows their rank and LP, the games read, their average placement,
+  top-4 and win rates, and their last ten placements. It lists the comps they played, with each
+  comp's average on the ladder beside theirs. It also lists the traits they took past the first
+  breakpoint and the units they gave three items.
+- **Forces, leans or flexes.** A player who plays one comp in half their games forces it. A
+  player who plays one comp in 30% of their games leans on it. Anyone else flexes.
+- **Contested comps.** A comp is in a player's pool when it is at least 20% of their games and
+  two or more games. The report lists every comp in more than one pool, and every comp in yours.
+- **The site shows display names, not Riot IDs, so the scout guesses.** It first asks
+  tactics.tools' player search, which finds a name without its tag on your own platform. The
+  search matches loosely, and its API is undocumented, so a failed search counts as no answer.
+  When the search finds no ranked account, the scout tries each name, and the name without a
+  leading team tag, with common tags. It passes over accounts unranked this set, then keeps the
+  one in your own region, then the highest ranked.
+- **A guess is marked.** A card marks a guessed ID and lists the other accounts the guess
+  found. A player with no ranked game this set gets a card that says no one was found. To give
+  an ID, pass `--riot-id "<display name>=<name>#<tag>"`, once per player. Pass your own the
+  same way, because the search runs on your account's platform. An in-person lobby shows
+  every Riot ID once the first game loads, so a rerun between games can use them.
+- **A rerun is cheap.** The chosen IDs and every match read stay under
+  `~/.cache/tft-assistant/scout`, or `$TFT_STATE_DIR/scout`, so a rerun reads only new players
+  and new games. A first run on a personal key takes several minutes: each player costs about
+  15 account lookups and up to 60 match reads.
+- **The report names real players.** It runs on a personal key, which Riot's terms bar from
+  public use, so keep the report private, as the page is.
+
 ## Run it unattended
 
 `tft refresh` is the unattended run. It builds the page from the matches the store holds, then
