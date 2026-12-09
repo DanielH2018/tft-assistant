@@ -1,7 +1,7 @@
 import httpx
 import pytest
 
-from tft_assistant.riot import RateLimiter, RiotClient, RiotError, load_key
+from tft_assistant.riot import Account, Rank, RateLimiter, RiotClient, RiotError, load_key
 
 
 class FakeTime:
@@ -108,3 +108,37 @@ def test_load_key_reads_the_key_file_and_prefers_the_environment(tmp_path, monke
 
     monkeypatch.setenv("RIOT_API_KEY", "from-environment")
     assert load_key(key_file) == "from-environment"
+
+
+def test_account_returns_the_registered_spelling_or_none_when_no_account_has_the_id():
+    found = httpx.Response(200, json={"puuid": "p", "gameName": "Ëxämplé", "tagLine": "NA1"})
+    missing = httpx.Response(404, json={"status": {"status_code": 404}})
+    client, requests = client_answering([found, missing], FakeTime())
+
+    assert client.account("example", "NA1") == Account("p", "Ëxämplé#NA1")
+    assert client.account("nobody", "NA1") is None
+    assert requests[0].url.host == "americas.api.riotgames.com"
+    assert requests[0].url.path == "/riot/account/v1/accounts/by-riot-id/example/NA1"
+
+
+def test_rank_reads_the_ranked_queue_entry_from_the_players_platform():
+    entries = [
+        {"queueType": "RANKED_TFT_DOUBLE_UP", "tier": "GOLD", "rank": "I", "leaguePoints": 5, "wins": 1, "losses": 1},
+        {"queueType": "RANKED_TFT", "tier": "EMERALD", "rank": "II", "leaguePoints": 27, "wins": 59, "losses": 54},
+    ]
+    client, requests = client_answering([httpx.Response(200, json=entries), httpx.Response(200, json=[])], FakeTime())
+
+    assert client.rank("br1", "p") == Rank("EMERALD", "II", 27, 59, 54)
+    assert client.rank("br1", "q") is None
+    assert requests[0].url.host == "br1.api.riotgames.com"
+
+
+def test_a_platform_the_crawl_does_not_walk_still_routes_its_matches_by_region():
+    region = httpx.Response(200, json={"puuid": "p", "game": "tft", "region": "LA1"})
+    client, requests = client_answering([region, httpx.Response(200, json={"info": {}})], FakeTime())
+
+    platform = client.tft_platform("p")
+    client.match(platform, "LA1_1")
+
+    assert platform == "la1"
+    assert requests[1].url.host == "americas.api.riotgames.com"
