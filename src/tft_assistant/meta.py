@@ -34,7 +34,8 @@ def meta_read(live: dict[str, Any], previous: dict[str, Any] | None, patch: Patc
 
     Against a previous patch, a comp in both snapshots moves when its play rate clearly changed,
     by the rule the trend uses, and a comp only `live` has is new. Without one, a comp moves when
-    its trend names a direction, and its change is the trend's.
+    its trend names a direction, and its change is the trend's. The baseline's kind is "patch",
+    "trend", or "none" when no comp of `live` has a trend to move by.
     """
     strongest = sorted((comp for comp in live["comps"] if comp["tier"] in _STRONG), key=lambda comp: comp["avg_placement"])
     moves: list[tuple[int, dict[str, Any]]] = []
@@ -55,7 +56,7 @@ def meta_read(live: dict[str, Any], previous: dict[str, Any] | None, patch: Patc
             if trend:
                 move = _move(comp["id"], trend["recent_share"], trend["earlier_share"], trend["recent_avg"], trend["earlier_avg"])
                 moves.append((trend["direction"], move))
-        baseline = {"kind": "trend", "label": f"the last {live['recent_days']} days against the days before"}
+        baseline = {"kind": "trend" if moves else "none"}
     by_change = sorted(moves, key=lambda pair: -pair[1]["share_change"])
     return {
         "patch": patch.name,

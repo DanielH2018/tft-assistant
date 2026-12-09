@@ -8,7 +8,8 @@ alone, and a level is in part a choice: a reroll comp that stays at level 7 by d
 compared with the boards that were stuck there.
 
 A group's trend compares its share of the boards of the selection's last days with its share
-of the boards before them.
+of the boards before them. The last days are `RECENT_DAYS`, or half the span of the boards when
+that is shorter, as it is when a selection is capped to its newest matches.
 """
 
 from __future__ import annotations
@@ -34,7 +35,7 @@ _DAY_MS = 86_400_000
 
 @dataclass(frozen=True)
 class Trend:
-    """A group's share and placement in the last `RECENT_DAYS` days and before them."""
+    """A group's share and placement in the selection's last days, `recent_days`, and before them."""
 
     recent_share: float
     earlier_share: float
@@ -44,6 +45,13 @@ class Trend:
     """1 when the share clearly rose, -1 when it clearly fell, 0 when the change is within noise."""
     days: tuple[tuple[str, float], ...]
     """The share on each day that has enough boards, oldest first."""
+
+
+def recent_days(boards: Sequence[Board]) -> float:
+    """How many of the boards' last days a trend compares with the days before: `RECENT_DAYS`, or half their span when that is shorter."""
+    played = [board.played for board in boards]
+    span = (max(played) - min(played)) / _DAY_MS if played else 0.0
+    return min(RECENT_DAYS, span / 2)
 
 
 def direction(share: float, boards: int, baseline_share: float, baseline_boards: int) -> int:
@@ -68,7 +76,7 @@ class Context:
         for board in boards:
             placed.setdefault(board.level, []).append(board.placement)
         self._by_level = {level: sum(places) / len(places) for level, places in placed.items()}
-        self._cut = max((board.played for board in boards), default=0) - RECENT_DAYS * _DAY_MS
+        self._cut = max((board.played for board in boards), default=0) - recent_days(boards) * _DAY_MS
         self._recent = sum(1 for board in boards if board.played > self._cut)
         self._earlier = len(boards) - self._recent
         self._by_day = Counter(board.played // _DAY_MS for board in boards)

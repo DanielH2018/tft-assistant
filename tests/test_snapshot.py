@@ -54,7 +54,7 @@ def test_a_comp_and_an_item_carry_a_level_adjusted_average_and_a_short_selection
     comp_a = snapshot["comps"][0]
 
     assert comp_a["avg_placement"] == pytest.approx(3.6) and comp_a["avg_adjusted"] != comp_a["avg_placement"]
-    assert comp_a["trend"] is None and snapshot["recent_days"] == 3
+    assert comp_a["trend"] is None and snapshot["recent_days"] == 0
     assert all("avg_adjusted" in stat for stat in snapshot["item_stats"])
 
 
