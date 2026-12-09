@@ -48,3 +48,8 @@ def test_lobby_of_finds_a_player_without_regard_to_case_and_refuses_one_not_seat
     assert lobby_of(PAGE, "self") == Lobby("Heat 2", 1, ("Self", "Quake"))
     with pytest.raises(LookupError, match="Nobody"):
         lobby_of(PAGE, "Nobody")
+
+
+def test_a_stage_whose_lobbies_are_not_drawn_yet_says_so_rather_than_that_you_are_not_seated():
+    with pytest.raises(LookupError, match="seats no one yet"):
+        lobby_of(page_of(heat("Heat 1")), "Self")
