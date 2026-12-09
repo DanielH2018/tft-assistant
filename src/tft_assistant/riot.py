@@ -16,13 +16,36 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 
 KEY_FILE = Path("~/.config/tft-assistant/riot.env").expanduser()
 
 # League endpoints route by platform; match endpoints route by the platform's region.
-REGION_OF_PLATFORM = {"na1": "americas", "euw1": "europe", "kr": "asia"}
+REGION_OF_PLATFORM = {
+    "na1": "americas",
+    "br1": "americas",
+    "la1": "americas",
+    "la2": "americas",
+    "euw1": "europe",
+    "eun1": "europe",
+    "tr1": "europe",
+    "ru": "europe",
+    "me1": "europe",
+    "kr": "asia",
+    "jp1": "asia",
+    "oc1": "sea",
+    "sg2": "sea",
+    "tw2": "sea",
+    "vn2": "sea",
+}
+
+CRAWLED_PLATFORMS = ("euw1", "kr", "na1")
+"""The platforms whose ladders a crawl walks. A scouted player can be on any platform."""
+
+ACCOUNT_REGION = "americas"
+"""Riot's account service answers for every account on any of its regions."""
 
 APEX_TIERS = ("challenger", "grandmaster", "master")
 LOWER_TIERS = ("diamond", "emerald", "platinum", "gold", "silver", "bronze", "iron")
@@ -35,6 +58,10 @@ _ATTEMPTS = 6
 
 
 class RiotError(Exception):
+    pass
+
+
+class NotFound(RiotError):
     pass
 
 
@@ -123,6 +150,23 @@ class Player:
     league_points: int
 
 
+@dataclass(frozen=True)
+class Account:
+    puuid: str
+    riot_id: str
+    """`gameName#tagLine` as the account spells it."""
+
+
+@dataclass(frozen=True)
+class Rank:
+    tier: str
+    """In Riot's spelling, such as "EMERALD" or "CHALLENGER"."""
+    division: str
+    league_points: int
+    wins: int
+    losses: int
+
+
 class RiotClient:
     def __init__(
         self,
@@ -173,6 +217,31 @@ class RiotClient:
     def match(self, platform: str, match_id: str) -> dict[str, Any]:
         return self._get(REGION_OF_PLATFORM[platform], "match", f"/tft/match/v1/matches/{match_id}")
 
+    def account(self, game_name: str, tag: str) -> Account | None:
+        """The account a Riot ID names, or None when none does.
+
+        Riot compares the name loosely: case and accents do not count, so "example#NA1" finds
+        "Ëxämplé#NA1". The account carries the spelling it was registered with.
+        """
+        path = f"/riot/account/v1/accounts/by-riot-id/{quote(game_name, safe='')}/{quote(tag, safe='')}"
+        try:
+            found = self._get(ACCOUNT_REGION, "account", path)
+        except NotFound:
+            return None
+        return Account(found["puuid"], f"{found['gameName']}#{found['tagLine']}")
+
+    def tft_platform(self, puuid: str) -> str:
+        """The platform a player's TFT history is on, such as "na1"."""
+        found = self._get(ACCOUNT_REGION, "active-region", f"/riot/account/v1/region/by-game/tft/by-puuid/{puuid}")
+        return found["region"].lower()
+
+    def rank(self, platform: str, puuid: str) -> Rank | None:
+        """A player's ranked standing this set, or None when they have played no ranked game."""
+        for entry in self._get(platform, "league-by-puuid", f"/tft/league/v1/by-puuid/{puuid}"):
+            if entry["queueType"] == "RANKED_TFT":
+                return Rank(entry["tier"], entry["rank"], entry["leaguePoints"], entry["wins"], entry["losses"])
+        return None
+
     def _get(self, route: str, method: str, path: str, params: dict[str, Any] | None = None) -> Any:
         app, per_method = f"{route} app", f"{route} {method}"
         if app not in self.limits_seen:
@@ -191,6 +260,8 @@ class RiotClient:
                 self._limiter.block(per_method, 2.0**attempt)
             elif response.is_success:
                 return response.json()
+            elif response.status_code == 404:
+                raise NotFound(f"{method} on {route} found nothing at {path}")
             else:
                 raise RiotError(f"{method} on {route} returned {response.status_code}: {response.text[:200]}")
         raise RiotError(f"{method} on {route} still failed after {_ATTEMPTS} attempts")

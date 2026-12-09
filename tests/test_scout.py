@@ -1,0 +1,248 @@
+from datetime import UTC, datetime
+
+import pytest
+
+from tft_assistant.boards import Board, BoardUnit, RiotTrait
+from tft_assistant.competetft import Lobby
+from tft_assistant.riot import Account, NotFound, Rank, RiotError
+from tft_assistant.scout import (
+    IdBook,
+    MatchCache,
+    Meta,
+    Seat,
+    comp_of,
+    contests,
+    profile,
+    ranked_boards,
+    resolve,
+    scout,
+)
+from tft_assistant.sets import GameSet, Patch
+
+RANKED = 1100
+SET = GameSet(19, "TFTSet19", RANKED, (Patch("19.1", datetime(2026, 12, 1, tzinfo=UTC)),))
+
+META = Meta(
+    "Patch 1.1",
+    (),
+    {"A1": "Ace", "C1": "Carry"},
+    {"T_Big": "Bigtrait", "T_Small": "Smalltrait"},
+)
+
+
+def meta_with(*comps):
+    from tft_assistant.scout import MetaComp
+
+    return Meta(
+        META.label,
+        tuple(MetaComp(name, frozenset(core), avg) for name, core, avg in comps),
+        META.unit_names,
+        META.trait_names,
+    )
+
+
+def board(units, placement=4, traits=None, items=None, level=8):
+    items = items or {}
+    return Board(
+        "M",
+        placement,
+        level,
+        30,
+        tuple(BoardUnit(u, 2, tuple(items.get(u, ()))) for u in units),
+        traits or {},
+    )
+
+
+class FakeRiot:
+    """Accounts by Riot ID, with each account's platform and rank, and matches by player."""
+
+    def __init__(self, accounts=(), matches=None, broken=()):
+        self.accounts = {riot_id.casefold(): (puuid, riot_id, platform, rank) for riot_id, puuid, platform, rank in accounts}
+        self.matches = matches or {}
+        self.broken = set(broken)
+        self.fetched = []
+
+    def account(self, name, tag):
+        found = self.accounts.get(f"{name}#{tag}".casefold())
+        return Account(found[0], found[1]) if found else None
+
+    def tft_platform(self, puuid):
+        for found_puuid, _, platform, _ in self.accounts.values():
+            if found_puuid == puuid:
+                if platform is None:
+                    raise NotFound("never played TFT")
+                return platform
+        raise NotFound(puuid)
+
+    def rank(self, platform, puuid):
+        return next(rank for found, _, _, rank in self.accounts.values() if found == puuid)
+
+    def match_ids(self, platform, puuid, *, since, count):
+        if puuid in self.broken:
+            raise RiotError("match-ids on americas returned 500")
+        return [match["metadata"]["match_id"] for match in self.matches.get(puuid, [])][:count]
+
+    def match(self, platform, match_id):
+        self.fetched.append(match_id)
+        return next(m for found in self.matches.values() for m in found if m["metadata"]["match_id"] == match_id)
+
+
+def payload(match_id, puuid, placement, queue=RANKED, units=("A1",), set_number=19):
+    others = [{"puuid": f"other{n}", "placement": n, "level": 8, "last_round": 30, "units": [], "traits": []} for n in range(1, 8)]
+    me = {
+        "puuid": puuid,
+        "placement": placement,
+        "level": 8,
+        "last_round": 30,
+        "units": [{"character_id": u, "tier": 2, "itemNames": []} for u in units],
+        "traits": [],
+    }
+    return {"metadata": {"match_id": match_id}, "info": {"queue_id": queue, "tft_set_number": set_number, "participants": [me, *others]}}
+
+
+def gold(lp):
+    return Rank("GOLD", "I", lp, 10, 10)
+
+
+def test_a_guess_prefers_the_home_region_then_the_higher_rank_and_keeps_the_others():
+    riot = FakeRiot([
+        ("Quake#KR1", "kr", "kr", Rank("CHALLENGER", "I", 900, 1, 1)),
+        ("Quake#NA2", "na2", "na1", gold(10)),
+        ("Quake#NA1", "na1", "na1", Rank("DIAMOND", "IV", 5, 1, 1)),
+    ])
+
+    found = resolve(riot, "Quake", home="americas")
+
+    assert found.riot_id == "Quake#NA1"
+    assert found.guessed
+    assert [other.split(" ")[0] for other in found.others] == ["Quake#NA2", "Quake#KR1"]
+
+
+def test_a_guess_drops_a_leading_team_tag_and_passes_over_accounts_that_never_played_tft():
+    riot = FakeRiot([("TM Player#NA1", "lol", None, None), ("Player#NA1", "tft", "na1", gold(1))])
+
+    assert resolve(riot, "TM Player").riot_id == "Player#NA1"
+
+
+def test_a_guess_that_finds_only_unranked_accounts_finds_no_one_but_a_given_id_may_be_unranked():
+    riot = FakeRiot([("Idle#NA1", "idle", "na1", None), ("Idle#EUW", "idle2", "euw1", None)])
+
+    assert resolve(riot, "Idle") is None
+    assert resolve(riot, "Idle", "Idle#NA1").rank is None
+
+
+def test_a_name_search_wins_over_a_tag_guess_even_in_placements_and_the_guess_covers_no_answer():
+    riot = FakeRiot([
+        ("LOI Rival#XYZ", "found", "na1", None),
+        ("Rival#NA1", "guess", "na1", gold(90)),
+    ])
+
+    found = resolve(riot, "Rival", search={"Rival": "LOI Rival#XYZ"}.get)
+    fallback = resolve(riot, "Rival", search={}.get)
+
+    assert (found.riot_id, found.rank, found.guessed) == ("LOI Rival#XYZ", None, True)
+    assert fallback.riot_id == "Rival#NA1"
+
+
+def test_the_id_book_keeps_a_guess_and_lets_a_given_id_replace_it(tmp_path):
+    riot = FakeRiot([("Walker22#NA1", "guess", "na1", gold(50)), ("Walk#2222", "real", "na1", gold(1))])
+    path = tmp_path / "ids.json"
+
+    assert IdBook(path).resolve(riot, "Walker22", None, None).riot_id == "Walker22#NA1"
+    assert IdBook(path).resolve(riot, "walker22", None, None).guessed
+    assert IdBook(path).resolve(riot, "Walker22", "Walk#2222", None).riot_id == "Walk#2222"
+    assert IdBook(path).resolve(riot, "Walker22", None, None).riot_id == "Walk#2222"
+
+
+def test_ranked_boards_skip_other_queues_and_sets_stop_at_the_limit_and_read_a_match_once(tmp_path):
+    games = [payload("M1", "p", 1), payload("M2", "p", 2, queue=1160), payload("M3", "p", 3, set_number=18), payload("M4", "p", 4), payload("M5", "p", 5)]
+    riot = FakeRiot([("P#NA1", "p", "na1", None)], {"p": games})
+    identity = resolve(riot, "P", "P#NA1")
+    cache = MatchCache(tmp_path)
+
+    first = ranked_boards(riot, identity, cache, SET, 2)
+    ranked_boards(riot, identity, cache, SET, 2)
+
+    assert [b.placement for b in first] == [1, 4]
+    assert riot.fetched == ["M1", "M2", "M3", "M4"]
+
+
+def test_a_board_is_the_comp_whose_core_it_fields_best_or_an_off_meta_trait_and_carry():
+    meta = meta_with(("Big Ace", ["A1", "A2", "A3", "A4", "A5"], 4.2), ("Small", ["A1", "B1"], 4.5))
+
+    assert comp_of(board(["A1", "A2", "A3", "B1"]), meta)[0] == "Big Ace"
+    off = board(
+        ["C1", "X1", "X2"],
+        traits={"T_Big": RiotTrait(6, 3, 4), "T_Small": RiotTrait(2, 1, 3)},
+        items={"C1": ["I1", "I2", "I3"]},
+    )
+    assert comp_of(off, meta) == ("Off-meta: Bigtrait Carry", None)
+
+
+@pytest.mark.parametrize(
+    ("comps", "style"),
+    [
+        (["Big Ace"] * 3 + ["Small"], "Forces Big Ace"),
+        (["Big Ace"] * 3 + ["Small"] * 3 + ["Other"] * 4, "Leans on Other"),
+        (["Big Ace", "Small", "Other", "Fourth"], "Flexes: 4 comps in 4 games"),
+    ],
+)
+def test_style_says_whether_a_player_forces_leans_on_or_flexes(comps, style):
+    cores = {"Big Ace": ["A1", "A2"], "Small": ["B1", "B2"], "Other": ["C1", "C2"], "Fourth": ["D1", "D2"]}
+    meta = meta_with(*((name, core, 4.5) for name, core in cores.items()))
+
+    played = profile(None, [board(cores[name]) for name in comps], meta)
+
+    assert played.style == style
+
+
+def test_contests_list_the_comps_in_more_than_one_pool_first():
+    meta = meta_with(("Big Ace", ["A1", "A2"], 4.2), ("Small", ["B1", "B2"], 4.5))
+    ace, small = board(["A1", "A2"]), board(["B1", "B2"])
+    seats = [
+        Seat("me", profile(None, [ace, ace, small, small], meta)),
+        Seat("rival", profile(None, [ace, ace, ace], meta)),
+        Seat("lost", None, "no account"),
+    ]
+
+    found = contests(seats)
+
+    assert [(c.comp, [name for name, _ in c.players]) for c in found] == [
+        ("Big Ace", ["rival", "me"]),
+        ("Small", ["me"]),
+    ]
+
+
+def test_scout_profiles_you_apart_and_keeps_a_seat_for_a_player_it_cannot_find_or_read(tmp_path):
+    riot = FakeRiot(
+        [("Self#HOME", "me", "na1", gold(1)), ("Rival#NA1", "rival", "na1", gold(2)), ("Broken#NA1", "broken", "na1", gold(3))],
+        {"me": [payload("M1", "me", 2)], "rival": [payload("M2", "rival", 6)]},
+        broken={"broken"},
+    )
+    lobby = Lobby("Heat 1", 3, ("Rival", "Ghost", "self", "Broken"))
+    searched = []
+
+    report = scout(
+        riot, lobby, "Self", meta_with(), game_set=SET, games=30,
+        given_ids={"SELF": "Self#HOME"}, book=IdBook(tmp_path / "ids.json"), cache=MatchCache(tmp_path / "m"),
+        search=lambda platform, name: searched.append((platform, name)), log=lambda line: None,
+    )
+
+    assert report.me.profile.identity.riot_id == "Self#HOME"
+    assert [(seat.display, seat.profile is not None) for seat in report.opponents] == [
+        ("Rival", True), ("Ghost", False), ("Broken", False),
+    ]
+    assert "--riot-id" in report.opponents[1].problem
+    assert "500" in report.opponents[2].problem
+    assert searched == [("na1", "Rival"), ("na1", "Ghost"), ("na1", "Broken")]
+
+
+def test_a_player_off_meta_share_counts_the_boards_that_fit_no_comp_however_they_are_named():
+    meta = meta_with(("Big Ace", ["A1", "A2"], 4.2))
+    no_trait = board(["C1", "X1"], items={"C1": ["I1", "I2"]})
+    strong_trait = board(["X1", "X2"], traits={"T_Big": RiotTrait(6, 3, 4)})
+
+    played = profile(None, [board(["A1", "A2"]), no_trait, strong_trait, no_trait], meta)
+
+    assert comp_of(no_trait, meta)[0] == "Off-meta: Carry"
+    assert played.off_meta == 0.75
