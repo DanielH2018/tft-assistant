@@ -17,7 +17,7 @@ from tft_assistant.comp_detail import TANK, ItemPick, Swap
 from tft_assistant.comp_ids import CompIds
 from tft_assistant.academy import GUIDE_URL, Guide, guide_for
 from tft_assistant.comps import Comp, find_comps
-from tft_assistant.context import RECENT_DAYS, Trend
+from tft_assistant.context import Trend, recent_days
 from tft_assistant.item_groups import ItemGroup, find_item_groups
 from tft_assistant.item_stats import find_item_stats
 from tft_assistant.positioning import usual_row
@@ -402,7 +402,7 @@ def build_snapshot(
         "below_master": below_master(floors, selection),
         "boards": report.boards,
         "unclassified": report.unclassified,
-        "recent_days": RECENT_DAYS,
+        "recent_days": round(recent_days(boards), 3),
         "comps": comps,
         "item_groups": [_group(group) for group in groups],
         "item_stats": [

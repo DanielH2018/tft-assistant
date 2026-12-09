@@ -21,13 +21,15 @@ const ADJ_TIP = "The average placement among boards that ended at the same level
 function trendOf(comp) {
   return comp.trend ? (comp.trend.recent_share - comp.trend.earlier_share) * 100 : null;
 }
+// A trend's window in words: days, or hours when it is under a day.
+const windowText = (days) => (days >= 1 ? `${+days.toFixed(1)} day${days === 1 ? "" : "s"}` : `${Math.round(days * 24)} hours`);
 function trendCell(comp) {
   const points = trendOf(comp);
   if (points === null) return `<span class="c-trend num"></span>`;
   const { trend } = comp;
   const way = trend.direction > 0 ? "up" : trend.direction < 0 ? "down" : "";
   const avgs = trend.recent_avg && trend.earlier_avg ? `Average placement ${trend.earlier_avg.toFixed(2)} before, ${trend.recent_avg.toFixed(2)} in them.` : "";
-  const tip = tipOf(`On ${(trend.earlier_share * 100).toFixed(1)}% of boards before the last ${snap().recent_days} days, ${(trend.recent_share * 100).toFixed(1)}% in them.`, avgs, way ? "" : "The change is within noise.");
+  const tip = tipOf(`On ${(trend.earlier_share * 100).toFixed(1)}% of boards before the last ${windowText(snap().recent_days)}, ${(trend.recent_share * 100).toFixed(1)}% in them.`, avgs, way ? "" : "The change is within noise.");
   return `<span class="c-trend num ${way}" ${tip}>${way === "up" ? "▲" : way === "down" ? "▼" : ""}${points >= 0 ? "+" : "−"}${Math.abs(points).toFixed(1)}</span>`;
 }
 // A comp's play rate by day, as a line.
@@ -991,8 +993,13 @@ function renderMeta() {
             .join(""),
           `<th>Play Δ</th><th>Avg Δ</th>`,
         )
-      : `<p class="note">No comp's play rate moved beyond noise.</p>`;
-  const against = meta.baseline.kind === "patch" ? `Against ${esc(meta.baseline.label)}.` : `Comparing ${esc(meta.baseline.label)}, because the set has no earlier patch with enough boards.`;
+      : `<p class="note">${meta.baseline.kind === "none" ? "No comp has a trend: these matches span too little time to compare." : "No comp's play rate moved beyond noise."}</p>`;
+  const span = windowText(s.recent_days);
+  const against = {
+    patch: () => `Against ${esc(meta.baseline.label)}.`,
+    trend: () => `The last ${span} of the patch against the ${span} before, because the set has no earlier patch with enough boards.`,
+    none: () => "The set has no earlier patch with enough boards, and the patch's matches span too little time for a trend.",
+  }[meta.baseline.kind]();
   const strongest = meta.strongest.filter((id) => byId.has(id)).map((id) => row(byId.get(id))).join("");
   const fresh = meta.new.filter((id) => byId.has(id)).map((id) => row(byId.get(id))).join("");
   el("detail").innerHTML = `<div id="sheet">
@@ -1046,7 +1053,7 @@ function renderList() {
     const cell = `class="${column} ${column === state.column ? "sorted" : ""}"`;
     const arrow = column === state.column ? `<span class="arrow">${state.ascending ? "▲" : "▼"}</span>` : "";
     const shown = label;
-    const tip = column.startsWith("c-adj") ? tipOf(ADJ_TIP) : column.startsWith("c-trend") ? tipOf(`The points of play rate a comp gained in the last ${s.recent_days} days of these matches. An arrow marks a change beyond noise.`) : "";
+    const tip = column.startsWith("c-adj") ? tipOf(ADJ_TIP) : column.startsWith("c-trend") ? tipOf(`The points of play rate a comp gained in the last ${windowText(s.recent_days)} of these matches, against the time before. An arrow marks a change beyond noise.`) : "";
     return sort ? `<button data-sort="${sort}" data-column="${column}" ${cell} ${tip}>${shown}${arrow}</button>` : `<span ${cell}>${shown}</span>`;
   }).join("");
   el("low-play").checked = state.lowPlay;
@@ -1598,7 +1605,7 @@ function detailHtml(comp) {
     <header><div class="title">${MAXIMIZE}<h1><span class="tier t${comp.tier}">${comp.tier}</span>${nameHtml(comp)}</h1>
       ${hasTeamCodes() ? `<button id="copy-team" ${tipOf(teamCode(comp), `${teamNote}: the core and the picked flex units`)}>Copy team code</button>` : ""}
       <button id="open-planner" ${tipOf("Put this board on the planner: the core and the picked flex units, where they stand here.", "It replaces the planner's working board.")}>Open in planner</button></div>
-      <p class="stats"><b>${esc(comp.style)}</b> · avg <b>${comp.avg_placement.toFixed(2)}</b>${comp.avg_adjusted == null ? "" : ` <span ${tipOf("Its average placement among boards that ended at the same levels.")}>(level-adjusted <b>${comp.avg_adjusted.toFixed(2)}</b>)</span>`} · top 4 <b>${pct(comp.top4)}</b> · win <b>${pct(comp.win_rate)}</b> · play <b>${(comp.share * 100).toFixed(1)}%</b> · ${comp.boards.toLocaleString()} boards${comp.trend ? ` · <span>last ${snap().recent_days} days ${trendCell(comp)} ${trendLine(comp.trend)}</span>` : ""}</p>${categoriesHtml(comp)}</header>
+      <p class="stats"><b>${esc(comp.style)}</b> · avg <b>${comp.avg_placement.toFixed(2)}</b>${comp.avg_adjusted == null ? "" : ` <span ${tipOf("Its average placement among boards that ended at the same levels.")}>(level-adjusted <b>${comp.avg_adjusted.toFixed(2)}</b>)</span>`} · top 4 <b>${pct(comp.top4)}</b> · win <b>${pct(comp.win_rate)}</b> · play <b>${(comp.share * 100).toFixed(1)}%</b> · ${comp.boards.toLocaleString()} boards${comp.trend ? ` · <span>last ${windowText(snap().recent_days)} ${trendCell(comp)} ${trendLine(comp.trend)}</span>` : ""}</p>${categoriesHtml(comp)}</header>
     <div class="flow">
       ${section("Core", `<div class="row">${comp.core.map((id) => unitTile(id, "l", { threeStar: threeStar(id) })).join("")}</div>`)}
       ${section("Traits", `<div class="row">${traits}</div>`, { width: "wraps" })}

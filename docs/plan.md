@@ -288,10 +288,13 @@ better adjusted than it is, and a comp that needs level 9 reads worse.
 
 ### Trends
 
-A comp's trend compares its share of the boards of the selection's last 3 days with its share
-of the boards before them, both from one clustering (`context.py`). The 3 days end at the
-selection's newest match, not at the build, so a stale store still has a trend. A selection
-needs 1,000 boards on each side. The trend names a direction when the two shares are 2
+A comp's trend compares its share of the boards of the selection's last days with its share
+of the boards before them, both from one clustering (`context.py`). The last days are 3, or
+half the span of the selection's boards when that is shorter (`context.recent_days`). A
+selection capped to its newest 20,000 matches spans about 42 hours on Patch 19.1, so its trend
+compares the last 21 hours with the 21 before. A fixed 3 days found no earlier board there,
+and the Trend column stayed empty. The window ends at the selection's newest match, not at
+the build, so a stale store still has a trend. A selection needs 1,000 boards on each side. The trend names a direction when the two shares are 2
 standard errors apart, and otherwise the change is within noise.
 
 The comp list has a Trend column, in points of play rate, with an arrow for a clear direction,
@@ -311,7 +314,8 @@ the list selects, and a click on a comp opens that comp on the live patch.
   has is new. The two snapshots share one comp-id file, so one id means one comp in both.
 - **Without a previous patch** in the set's calendar, or when its snapshot has too few boards,
   a comp moves by its trend. The calendar gains an entry only with a release, so through most
-  of a set the read is the trend.
+  of a set the read is the trend. When no comp has a trend either, the tab says so rather
+  than calling every change noise.
 - **The patch notes** link is the calendar entry's `notes`, or Riot's list of patch notes when
   the entry names none.
 

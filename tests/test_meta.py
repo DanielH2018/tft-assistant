@@ -44,6 +44,10 @@ def test_without_a_previous_patch_a_comp_moves_by_its_trend():
     assert read["fallers"] == [] and read["new"] == []
 
 
+def test_without_a_previous_patch_or_any_trend_the_read_has_no_baseline():
+    assert meta_read(snapshot(comp("short", 0.05)), None, PATCH)["baseline"] == {"kind": "none"}
+
+
 def test_the_strongest_comps_are_the_s_and_a_tiers_best_placed_first():
     live = snapshot(comp("a", 0.05, avg=4.3, tier="A"), comp("s", 0.05, avg=4.0, tier="S"), comp("b", 0.05, avg=4.5))
 
