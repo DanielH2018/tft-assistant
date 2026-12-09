@@ -47,10 +47,14 @@ def lobby_of(page: str, player: str) -> Lobby:
     """The lobby a player is seated in, matching their display name without regard to case.
 
     Raises:
-        LookupError: no lobby on the page seats the player.
+        LookupError: no lobby on the page seats the player, or the stage seats no one yet,
+            as a later round does until the round before it ends.
     """
     wanted = player.casefold()
-    for lobby in lobbies(page):
+    found = lobbies(page)
+    if not any(lobby.players for lobby in found):
+        raise LookupError("the stage seats no one yet; run the scout again once its lobbies are drawn")
+    for lobby in found:
         if any(name.casefold() == wanted for name in lobby.players):
             return lobby
     raise LookupError(f"no lobby on the page seats {player!r}")
