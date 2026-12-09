@@ -968,6 +968,7 @@ function renderMeta() {
   showTip(null);
   const index = SNAPSHOTS.findIndex((s) => s.meta);
   if (index < 0) {
+    el("meta").innerHTML = "";
     el("detail").innerHTML = `<p class="empty">${MAXIMIZE} The live patch has too few boards for a meta read.</p>`;
     return;
   }
@@ -1002,11 +1003,14 @@ function renderMeta() {
   }[meta.baseline.kind]();
   const strongest = meta.strongest.filter((id) => byId.has(id)).map((id) => row(byId.get(id))).join("");
   const fresh = meta.new.filter((id) => byId.has(id)).map((id) => row(byId.get(id))).join("");
+  el("meta").innerHTML = strongest
+    ? table(strongest).replace("<thead>", `<caption>Strongest comps <span class="info" tabindex="0" ${tipOf("The comps of tier S and A, the best average placement first.")}>i</span></caption><thead>`)
+    : `<p class="note">No comp places at tier A or better.</p>`;
   el("detail").innerHTML = `<div id="sheet">
     <header><div class="title">${MAXIMIZE}<h1>Meta read · Patch ${esc(meta.patch)}</h1></div>
-      <p class="stats">${s.boards.toLocaleString()} boards${s.newest_match ? ` · newest match ${hoursAgo(s.newest_match)}` : ""} · <a href="${esc(meta.notes)}" target="_blank" rel="noopener">Riot's patch notes</a></p></header>
-    ${section("Strongest comps", strongest ? table(strongest) : `<p class="note">No comp places at tier A or better.</p>`, { info: "The comps of tier S and A, the best average placement first." })}
-    ${section("Rising comps", `<p class="note">${against}</p>${moved(meta.risers)}`, { info: "The comps whose play rate rose most, among those whose change is beyond noise.\nPlay Δ is points of play rate, Avg Δ the change in average placement: a negative one places better." })}
+      <p class="stats">${s.boards.toLocaleString()} boards${s.newest_match ? ` · newest match ${hoursAgo(s.newest_match)}` : ""} · <a href="${esc(meta.notes)}" target="_blank" rel="noopener">Riot's patch notes</a></p>
+      <p class="note">${against}</p></header>
+    ${section("Rising comps", moved(meta.risers), { info: "The comps whose play rate rose most, among those whose change is beyond noise.\nPlay Δ is points of play rate, Avg Δ the change in average placement: a negative one places better." })}
     ${section("Falling comps", moved(meta.fallers), { info: "The comps whose play rate fell most, among those whose change is beyond noise." })}
     ${fresh ? section("New comps", table(fresh), { info: `Comps the clustering finds on this patch and did not find on ${meta.baseline.label}.` }) : ""}
   </div>`;

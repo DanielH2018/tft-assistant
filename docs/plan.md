@@ -307,7 +307,8 @@ The Meta tab is a read of the live patch, the latest entry of the set's calendar
 (`meta.py`). The build puts it on the live patch's snapshot, so the tab shows it whatever
 the list selects, and a click on a comp opens that comp on the live patch.
 
-- **Strongest comps** lists the comps of tier S and A, the best average placement first.
+- **Strongest comps** lists the comps of tier S and A, the best average placement first. It
+  fills the list pane, and the movers fill the detail pane.
 - **Rising and falling comps** list at most 5 comps each, by the change in play rate. Against
   the previous patch, a comp in both snapshots moves when its play rate changed by the same
   2-standard-error rule the trend uses (`context.direction`), and a comp only the live patch
