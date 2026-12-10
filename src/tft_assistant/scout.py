@@ -60,7 +60,7 @@ def rank_text(rank: Rank | None) -> str:
     return f"{named} · {rank.league_points} LP ({rank.wins}W–{rank.losses}L)"
 
 
-def _strength(rank: Rank | None) -> tuple[int, int, int]:
+def rank_strength(rank: Rank | None) -> tuple[int, int, int]:
     if rank is None:
         return (-1, -1, -1)
     division = _DIVISIONS.index(rank.division) if rank.division in _DIVISIONS else 0
@@ -104,7 +104,7 @@ def _best(client: RiotClient, display: str, riot_ids: Sequence[str], home: str |
             candidates.append((account, platform, rank))
     if not candidates:
         return None
-    candidates.sort(key=lambda c: (REGION_OF_PLATFORM.get(c[1]) == home, _strength(c[2])), reverse=True)
+    candidates.sort(key=lambda c: (REGION_OF_PLATFORM.get(c[1]) == home, rank_strength(c[2])), reverse=True)
     (account, platform, rank), rest = candidates[0], candidates[1:]
     others = tuple(f"{a.riot_id} ({p}, {rank_text(r)})" for a, p, r in rest)
     return Identity(display, account.riot_id, account.puuid, platform, rank, not given, others)
@@ -116,13 +116,16 @@ def resolve(
     riot_id: str | None = None,
     home: str | None = None,
     search: Callable[[str], str | None] | None = None,
+    *,
+    guess: bool = True,
 ) -> Identity | None:
     """The account a display name belongs to, or None when nothing tried finds a ranked one.
 
     With `riot_id` the account is that ID's. Without it, `search` turns the name into a Riot ID
     first, when it is given. A search answers only with a player who has games this set, so its
     answer stands even when the player is still in placements and unranked. Otherwise every
-    name and common tag pair is tried.
+    name and common tag pair is tried, unless `guess` is false: a guess costs a Riot request per
+    pair, about twenty-six, where a search costs none.
     """
     if riot_id:
         return _best(client, display, [riot_id], home, given=True)
@@ -131,14 +134,18 @@ def resolve(
         found = _best(client, display, [hint], home, given=True) if hint else None
         if found:
             return replace(found, guessed=True)
+    if not guess:
+        return None
     guesses = [f"{name}#{tag}" for name in _game_names(display) for tag in GUESSED_TAGS]
     return _best(client, display, guesses, home, given=False)
 
 
 class IdBook:
-    """The Riot ID chosen for each display name, kept between runs so a later round guesses no one twice.
+    """The account chosen for each display name, kept between runs so a later round guesses no one twice.
 
-    An ID the reader passed replaces a guess and stays.
+    An ID the reader passed replaces a guess and stays. A kept account is read again only for
+    its rank. A name that nothing found is kept as not found, so a later run guesses it again
+    only when the reader passes its ID.
     """
 
     def __init__(self, path: Path = CACHE_DIR / "riot-ids.json") -> None:
@@ -152,24 +159,37 @@ class IdBook:
         given: str | None,
         home: str | None,
         search: Callable[[str], str | None] | None = None,
+        *,
+        guess: bool = True,
     ) -> Identity | None:
+        """The kept account, or `resolve`'s. With `guess` false a name nothing found is not kept as not found."""
         kept = self._entries.get(display.casefold())
+        if not given and kept and kept.get("missing"):
+            return None
+        if not given and kept and "puuid" in kept:
+            rank = client.rank(kept["platform"], kept["puuid"])
+            return Identity(
+                display, kept["riot_id"], kept["puuid"], kept["platform"], rank, kept["guessed"], tuple(kept["others"]),
+            )
         if given or not kept:
-            identity = resolve(client, display, given, home, search)
+            identity = resolve(client, display, given, home, search, guess=guess)
         else:
             identity = resolve(client, display, kept["riot_id"], home)
             if identity:
-                identity = Identity(
-                    display, identity.riot_id, identity.puuid, identity.platform, identity.rank,
-                    kept["guessed"], tuple(kept["others"]),
-                )
+                identity = replace(identity, guessed=kept["guessed"], others=tuple(kept["others"]))
         if identity:
-            self._entries[display.casefold()] = {
-                "riot_id": identity.riot_id, "guessed": identity.guessed, "others": list(identity.others),
-            }
-            self._path.parent.mkdir(parents=True, exist_ok=True)
-            self._path.write_text(json.dumps(self._entries, indent=1, ensure_ascii=False))
+            self._keep(display, {
+                "riot_id": identity.riot_id, "puuid": identity.puuid, "platform": identity.platform,
+                "guessed": identity.guessed, "others": list(identity.others),
+            })
+        elif guess and not given:
+            self._keep(display, {"missing": True})
         return identity
+
+    def _keep(self, display: str, entry: dict[str, Any]) -> None:
+        self._entries[display.casefold()] = entry
+        self._path.parent.mkdir(parents=True, exist_ok=True)
+        self._path.write_text(json.dumps(self._entries, indent=1, ensure_ascii=False))
 
 
 class MatchCache:
@@ -188,14 +208,28 @@ class MatchCache:
         return match
 
 
+def match_window(client: RiotClient, identity: Identity, game_set: GameSet, games: int) -> list[str]:
+    """The IDs of a player's newest matches of a set's span, newest first, that `games` boards are read from.
+
+    The window holds twice `games`, because some of a player's games are in other queues.
+    """
+    since = int(game_set.patches[0].starts.timestamp())
+    return client.match_ids(identity.platform, identity.puuid, since=since, count=min(100, games * 2))
+
+
 def ranked_boards(client: RiotClient, identity: Identity, cache: MatchCache, game_set: GameSet, games: int) -> list[Board]:
-    """A player's final boards from their newest ranked games of a set, newest first, at most `games`.
+    """A player's final boards from their newest ranked games of a set, newest first, at most `games`."""
+    return boards_in(client, identity, match_window(client, identity, game_set, games), cache, game_set, games)
+
+
+def boards_in(
+    client: RiotClient, identity: Identity, ids: Sequence[str], cache: MatchCache, game_set: GameSet, games: int,
+) -> list[Board]:
+    """A player's final boards from the ranked games of a set among `ids`, in their order, at most `games`.
 
     The set's ranked queue also carries games of an older set after a new one opens, so a game
     counts only when its payload names the set.
     """
-    since = int(game_set.patches[0].starts.timestamp())
-    ids = client.match_ids(identity.platform, identity.puuid, since=since, count=min(100, games * 2))
     found = []
     for match_id in ids:
         match = cache.match(client, identity.platform, match_id)

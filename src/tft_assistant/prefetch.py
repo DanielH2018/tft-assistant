@@ -1,0 +1,136 @@
+"""Fetch a tournament's whole field ahead of time, so a later lobby scout reads its players from disk.
+
+A stage seats a thousand players or more, and a personal key reads about 3,000 requests an
+hour, so the field takes hours. The run spends the key breadth-first, so a run stopped early
+still leaves every player partly read:
+
+1. each player's account, from the name search alone;
+2. each found player's newest `FIRST_GAMES` ranked games, the highest ranked first;
+3. a tag guess for each name the search did not find, about twenty-six requests each;
+4. each player's games up to the scout's limit.
+
+A stopped run starts again where it stopped. The `IdBook` keeps the accounts and the names
+nothing found, the `MatchCache` keeps the matches, and `Windows` keeps each player's match IDs.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from tft_assistant.riot import REGION_OF_PLATFORM, RiotClient, RiotError
+from tft_assistant.scout import CACHE_DIR, Identity, IdBook, MatchCache, rank_strength, boards_in, match_window
+
+if TYPE_CHECKING:
+    from tft_assistant.sets import GameSet
+
+FIRST_GAMES = 10
+
+REQUESTS_PER_HOUR = 3000
+"""What a personal key's 100 requests per 2 minutes allow on one region, where a field's matches all route."""
+
+
+class Windows:
+    """Each player's match IDs, as `match_window` read them, one JSON line per player."""
+
+    def __init__(self, path: Path = CACHE_DIR / "windows.jsonl") -> None:
+        self._path = path
+        self._ids: dict[str, list[str]] = {}
+        if path.exists():
+            for line in path.read_text().splitlines():
+                kept = json.loads(line)
+                self._ids[kept["puuid"]] = kept["ids"]
+
+    def ids(self, client: RiotClient, identity: Identity, game_set: GameSet, games: int) -> list[str]:
+        if identity.puuid not in self._ids:
+            self._ids[identity.puuid] = match_window(client, identity, game_set, games)
+            self._path.parent.mkdir(parents=True, exist_ok=True)
+            with self._path.open("a") as out:
+                out.write(json.dumps({"puuid": identity.puuid, "ids": self._ids[identity.puuid]}) + "\n")
+        return self._ids[identity.puuid]
+
+
+@dataclass(frozen=True)
+class Field:
+    found: tuple[Identity, ...]
+    """The players whose account and games were read."""
+    missing: tuple[str, ...]
+    """The display names nothing found: each needs its Riot ID passed by hand."""
+    failed: tuple[tuple[str, str], ...]
+    """Each display name whose requests Riot's API failed, with the error. A rerun tries them again."""
+
+
+def prefetch(
+    client: RiotClient,
+    players: Sequence[str],
+    me: str,
+    *,
+    game_set: GameSet,
+    games: int,
+    given_ids: Mapping[str, str],
+    book: IdBook,
+    cache: MatchCache,
+    windows: Windows,
+    search: Callable[[str, str], str | None] | None = None,
+    log: Callable[[str], None] = print,
+) -> Field:
+    """Read every player's account and newest `games` ranked games into the caches a lobby scout reads.
+
+    Your own account comes first, from the book or `given_ids`, and is never searched: the
+    search runs on your platform, as the scout's does.
+
+    Raises:
+        LookupError: your own account is not found.
+    """
+    given = {name.casefold(): riot_id for name, riot_id in given_ids.items()}
+    mine = book.resolve(client, me, given.get(me.casefold()), None)
+    if mine is None:
+        raise LookupError(f"no account matches {me!r}; pass --riot-id")
+    home, platform = REGION_OF_PLATFORM.get(mine.platform), mine.platform
+    on_home = (lambda name: search(platform, name)) if search else None
+    first_spelling: dict[str, str] = {}
+    for name in players:
+        first_spelling.setdefault(name.casefold(), name)
+    others = [name for folded, name in first_spelling.items() if folded != me.casefold()]
+    found: dict[str, Identity] = {me: mine}
+    failed: dict[str, str] = {}
+
+    def attempt(display: str, step: Callable[[], Identity | None]) -> None:
+        try:
+            identity = step()
+        except RiotError as error:
+            failed[display] = str(error)
+            log(f"{display}: {error}")
+            return
+        failed.pop(display, None)
+        if identity:
+            found[display] = identity
+
+    def read(depth: int) -> None:
+        ranked = sorted(found.items(), key=lambda pair: rank_strength(pair[1].rank), reverse=True)
+        for n, (display, identity) in enumerate(ranked, 1):
+            def step(identity: Identity = identity) -> Identity:
+                boards_in(client, identity, windows.ids(client, identity, game_set, games), cache, game_set, depth)
+                return identity
+
+            attempt(display, step)
+            if n % 50 == 0 or n == len(ranked):
+                log(f"{depth} games: {n}/{len(ranked)} players read")
+
+    most = (len(others) + 1) * (games + 1)
+    log(f"{len(others) + 1} players: at most {most} match requests, less the cached ones,"
+        f" about {most / REQUESTS_PER_HOUR:.1f} hours on a key nobody else spends")
+    for display in others:
+        attempt(display, lambda: book.resolve(client, display, given.get(display.casefold()), home, on_home, guess=False))
+    unfound = [name for name in others if name not in found and name not in failed]
+    log(f"{len(found)} accounts found; {len(unfound)} names left to guess: {', '.join(unfound)}")
+    read(min(FIRST_GAMES, games))
+    for display in unfound:
+        attempt(display, lambda: book.resolve(client, display, None, home))
+    read(games)
+    missing = tuple(name for name in others if name not in found and name not in failed)
+    read_whole = tuple(identity for display, identity in found.items() if display not in failed)
+    return Field(read_whole, missing, tuple(failed.items()))

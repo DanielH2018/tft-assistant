@@ -245,6 +245,35 @@ def scout_lobby(stage: str, me: str, source: str, given_ids: dict[str, str], gam
     print(f"wrote {out}")
 
 
+def prefetch_field(stage: str, me: str, given_ids: dict[str, str], games: int, set_number: int) -> None:
+    """Read every player a competetft stage seats into the caches `tft scout` reads."""
+    from tft_assistant import competetft, tactics_tools
+    from tft_assistant.prefetch import Windows, prefetch
+    from tft_assistant.scout import IdBook, MatchCache
+
+    seated = [name for lobby in competetft.lobbies(competetft.stage_page(stage)) for name in lobby.players]
+    if not seated:
+        raise SystemExit("the stage seats no one yet; run the pre-fetch again once its lobbies are drawn")
+    field = prefetch(
+        RiotClient(load_key()),
+        seated,
+        me,
+        game_set=GameSet.load(set_number),
+        games=games,
+        given_ids=given_ids,
+        book=IdBook(),
+        cache=MatchCache(),
+        windows=Windows(),
+        search=lambda platform, name: tactics_tools.riot_id(platform, name, set_number),
+        log=lambda line: print(line, flush=True),
+    )
+    print(f"cached {len(field.found)} of {len(set(n.casefold() for n in seated))} players")
+    print(f"no account found for {len(field.missing)}; pass each one's --riot-id to the scout:")
+    print("\n".join(f"  {name}" for name in field.missing))
+    print(f"Riot's API failed for {len(field.failed)}; run the pre-fetch again to retry them:")
+    print("\n".join(f"  {name}: {error}" for name, error in field.failed))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="tft")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -314,6 +343,21 @@ def main() -> None:
     scouted.add_argument("--games", type=int, default=30, help="the most ranked games read per player")
     scouted.add_argument("--set", type=int, dest="set_number", default=latest_set_number())
     scouted.add_argument("--out", type=Path, default=Path("scout.html"))
+    fetched = commands.add_parser(
+        "prefetch", help="read every player of a competetft stage into the scout's cache, so a lobby scout is quick"
+    )
+    fetched.add_argument("stage", help="the competetft.com stage page that lists the lobbies")
+    fetched.add_argument("--me", required=True, help="your display name on the stage, which is never searched")
+    fetched.add_argument(
+        "--riot-id",
+        action="append",
+        default=[],
+        type=_given_id,
+        metavar="NAME=GAMENAME#TAG",
+        help="the Riot ID of a display name, where the search finds nothing; repeatable",
+    )
+    fetched.add_argument("--games", type=int, default=30, help="the most ranked games read per player; match the scout's")
+    fetched.add_argument("--set", type=int, dest="set_number", default=latest_set_number())
     args = parser.parse_args()
 
     if args.command == "serve":
@@ -361,3 +405,5 @@ def main() -> None:
         print("\n".join(probe(RiotClient(load_key()), args.platform)))
     elif args.command == "scout":
         scout_lobby(args.stage, args.me, args.source, dict(args.riot_id), args.games, args.set_number, args.out)
+    elif args.command == "prefetch":
+        prefetch_field(args.stage, args.me, dict(args.riot_id), args.games, args.set_number)
