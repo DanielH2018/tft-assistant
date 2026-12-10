@@ -61,8 +61,10 @@ class FakeRiot:
         self.matches = matches or {}
         self.broken = set(broken)
         self.fetched = []
+        self.looked_up = []
 
     def account(self, name, tag):
+        self.looked_up.append(f"{name}#{tag}")
         found = self.accounts.get(f"{name}#{tag}".casefold())
         return Account(found[0], found[1]) if found else None
 
@@ -152,6 +154,31 @@ def test_the_id_book_keeps_a_guess_and_lets_a_given_id_replace_it(tmp_path):
     assert IdBook(path).resolve(riot, "walker22", None, None).guessed
     assert IdBook(path).resolve(riot, "Walker22", "Walk#2222", None).riot_id == "Walk#2222"
     assert IdBook(path).resolve(riot, "Walker22", None, None).riot_id == "Walk#2222"
+
+
+def test_the_id_book_reads_a_kept_account_again_only_for_its_rank(tmp_path):
+    riot = FakeRiot([("Walk#2222", "real", "na1", gold(1))])
+    IdBook(tmp_path / "ids.json").resolve(riot, "Walker", "Walk#2222", None)
+    riot.accounts["walk#2222"] = ("real", "Walk#2222", "na1", gold(70))
+    riot.looked_up.clear()
+
+    kept = IdBook(tmp_path / "ids.json").resolve(riot, "Walker", None, None)
+
+    assert (kept.puuid, kept.platform, kept.rank) == ("real", "na1", gold(70))
+    assert riot.looked_up == []
+
+
+def test_the_id_book_keeps_a_name_no_guess_found_until_its_id_is_given(tmp_path):
+    riot = FakeRiot([("Walk#2222", "real", "na1", gold(1))])
+    path = tmp_path / "ids.json"
+    IdBook(path).resolve(riot, "Ghost", None, None, guess=False)
+    IdBook(path).resolve(riot, "Ghost", None, None)
+    assert riot.looked_up
+    riot.looked_up.clear()
+
+    assert IdBook(path).resolve(riot, "Ghost", None, None) is None
+    assert riot.looked_up == []
+    assert IdBook(path).resolve(riot, "Ghost", "Walk#2222", None).riot_id == "Walk#2222"
 
 
 def test_ranked_boards_skip_other_queues_and_sets_stop_at_the_limit_and_read_a_match_once(tmp_path):

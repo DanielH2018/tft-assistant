@@ -85,12 +85,34 @@ uv run tft scout https://competetft.com/en-US/tournament/<id>/stage/<id> \
   an ID, pass `--riot-id "<display name>=<name>#<tag>"`, once per player. Pass your own the
   same way, because the search runs on your account's platform. An in-person lobby shows
   every Riot ID once the first game loads, so a rerun between games can use them.
-- **A rerun is cheap.** The chosen IDs and every match read stay under
+- **A rerun is cheap.** The chosen accounts and every match read stay under
   `~/.cache/tft-assistant/scout`, or `$TFT_STATE_DIR/scout`, so a rerun reads only new players
-  and new games. A first run on a personal key takes several minutes: each player costs about
-  15 account lookups and up to 60 match reads.
+  and new games. A kept account costs one request for its rank and one for its match list. A
+  name nothing found stays not found until you pass its `--riot-id`. A first run on a personal
+  key takes several minutes: each player costs about 15 account lookups and up to 60 match reads.
 - **The report names real players.** It runs on a personal key, which Riot's terms bar from
   public use, so keep the report private, as the page is.
+
+### Fetch the whole field ahead of time
+
+To make every later lobby scout quick, run `tft prefetch` on the first stage once its lobbies
+are drawn. It reads every player the stage seats into the scout's cache.
+
+```sh
+uv run tft prefetch https://competetft.com/en-US/tournament/<id>/stage/<id> \
+  --me "<your display name>" --riot-id "<your display name>=<name>#<tag>"
+```
+
+- **A field takes hours.** A personal key reads about 3,000 requests an hour on one region, and
+  a player costs up to 31. The run prints its upper bound first.
+- **It reads breadth-first.** It searches every name, then reads each found player's newest 10
+  games, highest ranked first. It then guesses tags for the names the search missed, and reads
+  everyone's games up to `--games`. A run stopped at any point leaves every player partly read.
+- **A stopped run resumes.** Run the same command again, and it skips every account, match list
+  and match the cache holds.
+- **It ends with two lists.** The first names each player nothing found, whose `--riot-id` the
+  scout then needs. The second names each player Riot's API failed for, which a rerun retries.
+- **Stop it before you scout.** Two processes on one key push each other into 429 responses.
 
 ## Run it unattended
 
