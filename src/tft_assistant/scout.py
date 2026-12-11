@@ -90,7 +90,9 @@ def _best(client: RiotClient, display: str, riot_ids: Sequence[str], home: str |
     """The likeliest account of those the Riot IDs name: in the `home` region first, then the highest ranked.
 
     A guess passes over an account that has never played TFT, and one unranked this set: a
-    common name matches many idle accounts, and an unranked one has no games to scout.
+    common name matches many idle accounts, and an unranked one has no games to scout. A guess
+    also passes over an account whose platform Riot's API cannot name: it answers 500 on every
+    try for some accounts, and one such account would otherwise fail every guess beside it.
     """
     found = [client.account(*riot_id.rsplit("#", 1)) for riot_id in riot_ids]
     candidates = []
@@ -98,6 +100,10 @@ def _best(client: RiotClient, display: str, riot_ids: Sequence[str], home: str |
         try:
             platform = client.tft_platform(account.puuid)
         except NotFound:
+            continue
+        except RiotError:
+            if given:
+                raise
             continue
         rank = client.rank(platform, account.puuid)
         if rank or given:
