@@ -73,6 +73,8 @@ class FakeRiot:
             if found_puuid == puuid:
                 if platform is None:
                     raise NotFound("never played TFT")
+                if platform == "500":
+                    raise RiotError("active-region on americas still failed after 6 attempts")
                 return platform
         raise NotFound(puuid)
 
@@ -124,6 +126,14 @@ def test_a_guess_drops_a_leading_team_tag_and_passes_over_accounts_that_never_pl
     riot = FakeRiot([("TM Player#NA1", "lol", None, None), ("Player#NA1", "tft", "na1", gold(1))])
 
     assert resolve(riot, "TM Player").riot_id == "Player#NA1"
+
+
+def test_a_guess_passes_over_an_account_whose_platform_riot_cannot_name_but_a_given_id_reports_it():
+    riot = FakeRiot([("Send#NA1", "na", "na1", gold(1)), ("Send#001", "broken", "500", None)])
+
+    assert resolve(riot, "Send").riot_id == "Send#NA1"
+    with pytest.raises(RiotError):
+        resolve(riot, "Send", "Send#001")
 
 
 def test_a_guess_that_finds_only_unranked_accounts_finds_no_one_but_a_given_id_may_be_unranked():
