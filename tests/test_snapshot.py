@@ -103,7 +103,7 @@ def test_every_unit_item_and_trait_a_comp_names_is_in_the_lookup_tables(snapshot
         "row": 0,
         "ability": "",
     }
-    assert snapshot["traits"]["T"] == {"name": "Trait", "icon": None, "breakpoints": [2, 4], "desc": "", "rows": []}
+    assert snapshot["traits"]["T"] == {"name": "Trait", "icon": None, "breakpoints": [2, 4], "desc": "", "rows": [], "origin": False}
     assert snapshot["items"]["Edge"] == {"name": "Edge", "icon": None, "recipe": ["Sword", "Glove"], "emblem_of": None, "radiant_of": None, "desc": "", "stats": "", "defensive": False}
     assert snapshot["items"]["Stone"]["defensive"]
     assert snapshot["augments"] == {"Hunt": {"name": "The Hunt", "desc": "Gain 4 gold.", "icon": None, "tier": 1, "traits": ["T"], "stages": [2, 3]}}

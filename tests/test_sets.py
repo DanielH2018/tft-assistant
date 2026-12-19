@@ -94,3 +94,13 @@ def test_published_patch_notes_extend_the_calendar_after_its_first_entry_and_nev
     assert game_set.patches[0].notes.endswith("/teamfight-tactics-patch-19-1/")
     assert game_set.patch_at(at(16)) == "19.2"
     assert game_set.standing_selections(at(19))[0][0] == "Patch 19.2"
+
+
+def test_the_set_file_names_the_origins_and_the_roster_marks_them_and_no_class(planted_static):
+    game_set = GameSet(19, "TFTSet19", 1100, (Patch("19.1", at(1)),), origins=frozenset({"T_A", "T_Gone"}))
+
+    marked = game_set.mark_origins(planted_static)
+
+    assert {"DA_KDA19", "DA_TrueDamage19"} <= GameSet.load(19, published=lambda number: ()).origins
+    assert [name for name, trait in marked.traits.items() if trait.origin] == ["T_A"]
+    assert marked.units == planted_static.units
