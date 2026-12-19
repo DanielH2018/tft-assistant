@@ -2717,44 +2717,40 @@ function unitAdvice(id) {
 // a row after the unit, so each is labelled with its origin alone, which fits under a tile.
 const variantOf = (id) => (unitOf(id).name.match(/^.+ \((.+)\)$/) || [])[1];
 
-// The roster groups its units by cost, or by trait, where a unit stands under each of its traits.
-// A class and an origin narrow it to the units that hold them, in either grouping. A set whose
-// file names no origins has classes alone, and no origin to pick.
+// The roster groups its units by cost, by origin or by trait, where a trait is a class and a unit
+// stands under each of its origins or traits. A unit with none of the kind stands in a last
+// group. A set whose file names no origins has no Origin grouping, and its traits are all classes.
 const ROSTER_BY = "tft-assistant.roster-by";
 const ROSTER_GROUPINGS = [
   ["cost", "Cost"],
+  ["origin", "Origin"],
   ["trait", "Trait"],
 ];
-state.rosterBy = localStorage.getItem(ROSTER_BY) === "trait" ? "trait" : "cost";
-Object.assign(state, { rosterClass: "", rosterOrigin: "" });
 const isOrigin = (trait) => Boolean((snap().traits[trait] || {}).origin);
-function rosterFilterHtml() {
-  const held = [...new Set(rosterUnits().flatMap((id) => unitOf(id).traits))].sort((a, b) => traitName(a).localeCompare(traitName(b)));
-  const select = (key, label, traits, picked) =>
-    traits.length
-      ? `<select data-roster-filter="${key}" title="Show only the units that hold this ${label}"><option value="">any ${label}</option>${traits
-          .map((trait) => `<option value="${esc(trait)}" ${trait === picked ? "selected" : ""}>${esc(traitName(trait))}</option>`)
-          .join("")}</select>`
-      : "";
-  return select("rosterClass", "class", held.filter((trait) => !isOrigin(trait)), state.rosterClass) + select("rosterOrigin", "origin", held.filter(isOrigin), state.rosterOrigin);
-}
+const rosterGroupings = () => ROSTER_GROUPINGS.filter(([key]) => key !== "origin" || Object.keys(snap().traits).some(isOrigin));
+state.rosterBy = localStorage.getItem(ROSTER_BY) || "cost";
 function rosterGroups() {
+  if (!rosterGroupings().some(([key]) => key === state.rosterBy)) state.rosterBy = "cost";
   const groups = new Map();
   const add = (key, label, id) => groups.set(key, { label, ids: [...((groups.get(key) || {}).ids || []), id] });
-  const holds = (id, trait) => !trait || unitOf(id).traits.includes(trait);
-  for (const id of rosterUnits().filter((unit) => holds(unit, state.rosterClass) && holds(unit, state.rosterOrigin))) {
-    if (state.rosterBy === "trait") for (const trait of unitOf(id).traits) add(trait, traitName(trait), id);
-    else add(unitOf(id).cost, `${unitOf(id).cost} cost`, id);
+  const none = { origin: "No origin", trait: "No trait" }[state.rosterBy];
+  for (const id of rosterUnits()) {
+    if (state.rosterBy === "cost") {
+      add(unitOf(id).cost, `${unitOf(id).cost} cost`, id);
+      continue;
+    }
+    const held = unitOf(id).traits.filter((trait) => isOrigin(trait) === (state.rosterBy === "origin"));
+    for (const trait of held) add(trait, traitName(trait), id);
+    if (!held.length) add(null, none, id);
   }
   const ordered = [...groups.values()];
-  return state.rosterBy === "trait" ? ordered.sort((a, b) => a.label.localeCompare(b.label)) : ordered;
+  return state.rosterBy === "cost" ? ordered : ordered.sort((a, b) => (a.label === none) - (b.label === none) || a.label.localeCompare(b.label));
 }
 
 function rosterHtml(board) {
   const on = new Set(Object.values(board));
-  const buttons = ROSTER_GROUPINGS.map(([key, label]) => `<button data-roster-by="${key}" class="${key === state.rosterBy ? "on" : ""}">${label}</button>`).join("");
-  const groups = rosterGroups();
-  return `<div class="stat-kinds roster-by"><span class="note">Group by</span>${buttons}${rosterFilterHtml()}</div>${groups.length ? "" : `<p class="note">No unit holds both.</p>`}${groups
+  const buttons = rosterGroupings().map(([key, label]) => `<button data-roster-by="${key}" class="${key === state.rosterBy ? "on" : ""}">${label}</button>`).join("");
+  return `<div class="stat-kinds roster-by"><span class="note">Group by</span>${buttons}</div>${rosterGroups()
     .map(
       ({ label, ids }) => `<div class="roster-cost"><span class="note">${esc(label)}</span>${ids
         .map((id) => `<span class="pick ${on.has(id) ? "on" : ""}" data-pick="${id}">${unitTile(id, "m", { label: variantOf(id), note: on.has(id) ? "Click to take it off the board." : "Click to put it on the board." })}</span>`)
@@ -2898,12 +2894,6 @@ function movePlanned(from, to) {
   keepPlanner(board);
 }
 
-el("roster").addEventListener("change", (event) => {
-  const filter = event.target.closest("[data-roster-filter]");
-  if (!filter) return;
-  state[filter.dataset.rosterFilter] = filter.value;
-  renderPlanner();
-});
 el("roster").addEventListener("click", (event) => {
   const pick = event.target.closest("[data-pick]");
   const by = event.target.closest("[data-roster-by]");
