@@ -20,6 +20,38 @@ offensive_components = [
     "DA_Component_SparringGloves",
 ]
 
+# No source marks a trait as an origin or a class, so the origins are named here, and every other
+# trait is a class. The split follows tftactics.gg's lists of origins and classes for the set.
+origins = [
+    "DA_Alistar19_UniqueTrait",
+    "DA_Amumu19_UniqueTrait",
+    "DA_BaronNashor19_UniqueTrait",
+    "DA_DemonVision19",
+    "DA_DrMundo19_UniqueTrait",
+    "DA_EDM19",
+    "DA_Garen19_UniqueTrait",
+    "DA_GlitterBomb19",
+    "DA_Heartsteel19",
+    "DA_Heavenscale19",
+    "DA_Illbeats19",
+    "DA_IonicSpark19",
+    "DA_Jazz19",
+    "DA_KDA19",
+    "DA_Malzahar19_UniqueTrait",
+    "DA_MissFortune19_UniqueTrait",
+    "DA_Nidalee19_UniqueTrait",
+    "DA_Nunu19_UniqueTrait",
+    "DA_OceanSong19",
+    "DA_Pentakill19",
+    "DA_Rakan19_UniqueTrait",
+    "DA_RnB19",
+    "DA_Sona19_UniqueTrait",
+    "DA_TrueDamage19",
+    "DA_TwistedFate19_UniqueTrait",
+    "DA_Virtuosos19",
+    "DA_Zeri19_UniqueTrait",
+]
+
 # The static data marks no item as an artifact. An artifact's API name starts with one of these.
 artifact_prefixes = ["DA_Artifact_", "DA_Item_Artifact_"]
 

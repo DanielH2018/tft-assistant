@@ -61,6 +61,8 @@ class Trait:
     """What the trait does, before its breakpoints."""
     rows: tuple[str, ...] = ()
     """What each breakpoint gives, in the order of `breakpoints`."""
+    origin: bool = False
+    """An origin, as the set file names it. Every other trait is a class."""
 
 
 @dataclass(frozen=True)

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import tomllib
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -45,6 +45,8 @@ class GameSet:
     artifact_prefixes: tuple[str, ...] = ()
     source: str = "community-dragon"
     """Where the roster comes from: "community-dragon", or "data-dragon" for a set it lacks."""
+    origins: frozenset[str] = frozenset()
+    """The traits that are origins. No source marks one, so the set file names them."""
 
     @classmethod
     def load(
@@ -73,6 +75,7 @@ class GameSet:
             tuple(facts.get("offensive_components", ())),
             tuple(facts.get("artifact_prefixes", ())),
             facts.get("source", "community-dragon"),
+            frozenset(facts.get("origins", ())),
         )
 
     def roster(self, store: Store) -> StaticData:
@@ -83,7 +86,7 @@ class GameSet:
         """
         if self.source == "data-dragon":
             version, files = data_dragon.documents()
-            return data_dragon.roster(
+            static = data_dragon.roster(
                 version,
                 files,
                 document(),
@@ -93,14 +96,20 @@ class GameSet:
                 self.offensive_components,
                 self.artifact_prefixes,
             )
-        return StaticData.from_document(
-            document(),
-            self.static_data,
-            self.defensive_components,
-            self.offensive_components,
-            planner_codes(self.static_data),
-            self.artifact_prefixes,
-        )
+        else:
+            static = StaticData.from_document(
+                document(),
+                self.static_data,
+                self.defensive_components,
+                self.offensive_components,
+                planner_codes(self.static_data),
+                self.artifact_prefixes,
+            )
+        return self.mark_origins(static)
+
+    def mark_origins(self, static: StaticData) -> StaticData:
+        """`static` with each trait the set file names as an origin marked as one."""
+        return replace(static, traits={name: replace(trait, origin=name in self.origins) for name, trait in static.traits.items()})
 
     def window(self, patch: str) -> tuple[datetime, datetime | None]:
         """When a patch was live: from its start to the next patch's start, or open-ended."""
