@@ -19,7 +19,9 @@ offensive_components = [
 artifact_prefixes = ["DA_Artifact_", "DA_Item_Artifact_"]
 
 # A match payload carries no patch number, so a patch is the window from its start to the next
-# entry's start. A match that started before the first entry belongs to no patch.
+# entry's start. A match that started before the first entry belongs to no patch. The first entry
+# opens the set, and each patch Riot publishes notes for after it joins the calendar by itself
+# (`patch_notes.py`), so a later patch needs no entry here.
 [[patches]]
 name = "18.7"
 starts = 2026-11-17T00:00:00Z

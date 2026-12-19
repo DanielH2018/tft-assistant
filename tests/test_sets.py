@@ -77,3 +77,20 @@ def test_a_set_file_loads_its_queue_and_a_calendar_of_timezone_aware_starts():
 def test_a_calendar_entry_carries_its_patch_notes_when_it_names_them():
     assert GameSet.load(19).patches[0].notes.endswith("/teamfight-tactics-patch-19-1/")
     assert GameSet.load(18).patches[0].notes is None
+
+
+def test_published_patch_notes_extend_the_calendar_after_its_first_entry_and_never_replace_one():
+    notes = "https://teamfighttactics.leagueoflegends.com/en-us/news/game-updates/teamfight-tactics-patch-{}/"
+    game_set = GameSet.load(
+        19,
+        published=lambda number: (
+            ("18.7", datetime(2026, 11, 17, tzinfo=UTC), notes.format("18-7")),
+            ("19.1", at(1), "https://elsewhere.test/"),
+            ("19.2", at(15), notes.format("19-2")),
+        ),
+    )
+
+    assert [(patch.name, patch.starts) for patch in game_set.patches] == [("19.1", at(1)), ("19.2", at(15))]
+    assert game_set.patches[0].notes.endswith("/teamfight-tactics-patch-19-1/")
+    assert game_set.patch_at(at(16)) == "19.2"
+    assert game_set.standing_selections(at(19))[0][0] == "Patch 19.2"
