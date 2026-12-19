@@ -171,6 +171,7 @@ h1 .augment-icon { width: 36px; height: 36px; }
 #roster { flex: 1; overflow: auto; padding: 4px 10px 10px; }
 .roster-cost { display: flex; flex-wrap: wrap; gap: 4px 2px; align-items: center; padding: 6px 0; border-top: 1px solid var(--surface0); }
 .roster-cost > .note { width: 100%; }
+.roster-by { align-items: center; padding-top: 6px; }
 .pick { cursor: pointer; opacity: 0.78; }
 .pick:hover, .pick.on, .pick.offer { opacity: 1; }
 .pick.on img { outline: 2px solid var(--mauve); outline-offset: 1px; }
