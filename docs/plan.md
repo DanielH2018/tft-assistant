@@ -25,7 +25,7 @@ manual field is: data proposes, the user edits.
 |---|---|
 | A unit record in a match holds `character_id`, `tier` and `itemNames`, and nothing about position. | Positions come only from boards saved in the board editor. |
 | A participant record has no per-round data. | Stage plans and strong early boards are hand-written, with suggestions. |
-| A match payload names no patch. | A patch is a time window from the set's hand-kept calendar. |
+| A match payload names no patch. | A patch is a time window from the set's calendar, which Riot's published patch notes extend. |
 | A participant record carries Riot's own trait tally. | A comp from real boards shows that tally. The trait module serves boards a user builds. |
 | Riot enforces the rate limit per routing value. | Three regions crawl in parallel, each with 100 requests per 2 minutes. |
 | League endpoints route by platform (`na1`, `euw1`, `kr`). Match endpoints route by region (`americas`, `europe`, `asia`). | `riot.py` maps one to the other. |
@@ -163,7 +163,8 @@ Two bounds keep a run that never stops inside a fixed budget:
 
 CI builds and proves the image on every commit and publishes it when a version tag is pushed.
 A deployment follows releases, so it moves when a release is cut and not on every merge. A
-set's patch calendar is part of the image, so a new patch reaches a deployment as a release.
+set's calendar opens in the image, and each later patch reaches a deployment within six hours
+of Riot publishing its notes, without a release (`patch_notes`).
 
 ## Selecting data
 
@@ -314,8 +315,7 @@ the list selects, and a click on a comp opens that comp on the live patch.
   2-standard-error rule the trend uses (`context.direction`), and a comp only the live patch
   has is new. The two snapshots share one comp-id file, so one id means one comp in both.
 - **Without a previous patch** in the set's calendar, or when its snapshot has too few boards,
-  a comp moves by its trend. The calendar gains an entry only with a release, so through most
-  of a set the read is the trend. When no comp has a trend either, the tab says so rather
+  a comp moves by its trend. When no comp has a trend either, the tab says so rather
   than calling every change noise.
 - **The patch notes** link is the calendar entry's `notes`, or Riot's list of patch notes when
   the entry names none.

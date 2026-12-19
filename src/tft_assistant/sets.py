@@ -1,17 +1,19 @@
 """A set's own facts: its static-data source, its ranked queue and its patch calendar.
 
 A match payload carries no patch number, so the calendar here is what turns a patch name into
-the time window a Selection filters on.
+the time window a Selection filters on. The set file's calendar opens the set, and Riot's
+published patch notes add each patch after its first entry (`patch_notes`).
 """
 
 from __future__ import annotations
 
 import tomllib
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from tft_assistant import data_dragon
+from tft_assistant import data_dragon, patch_notes
 from tft_assistant.static_data import StaticData, document, planner_codes
 from tft_assistant.store import Selection, Store
 
@@ -45,10 +47,23 @@ class GameSet:
     """Where the roster comes from: "community-dragon", or "data-dragon" for a set it lacks."""
 
     @classmethod
-    def load(cls, number: int, sets_dir: Path = SETS_DIR) -> GameSet:
+    def load(
+        cls,
+        number: int,
+        sets_dir: Path = SETS_DIR,
+        published: Callable[[int], Sequence[tuple[str, datetime, str]]] = patch_notes.published,
+    ) -> GameSet:
+        """A set's facts, its calendar extended by the patches Riot published notes for since it opens.
+
+        An entry of the set file wins over a published patch of the same name, and a published
+        patch that starts before the file's first entry is not this set's.
+        """
         with (sets_dir / str(number) / "set.toml").open("rb") as file:
             facts = tomllib.load(file)
-        patches = sorted((Patch(p["name"], p["starts"], p.get("notes")) for p in facts["patches"]), key=lambda p: p.starts)
+        written = {p["name"]: Patch(p["name"], p["starts"], p.get("notes")) for p in facts["patches"]}
+        opens = min(patch.starts for patch in written.values())
+        derived = {name: Patch(name, starts, notes) for name, starts, notes in published(number) if starts > opens}
+        patches = sorted((derived | written).values(), key=lambda p: p.starts)
         return cls(
             number,
             facts["static_data"],
