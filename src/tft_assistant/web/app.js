@@ -921,12 +921,13 @@ const STAT_COLUMNS = [
   ["Win", "win", (a, b) => b.win_rate - a.win_rate],
   ["Play", "play", (a, b) => b.share - a.share],
 ];
-Object.assign(state, { statKind: "craftable", emblemCraft: null, statSort: "avg", statAscending: false });
+Object.assign(state, { statKind: "craftable", emblemCraft: null, statSort: "avg", statAscending: false, itemSearch: "" });
 function itemStatsHtml() {
   const stats = snap().item_stats || [];
   if (!stats.length) return "";
   const button = (attribute, value, label, on) => `<button ${attribute}="${value === null ? "" : value}" class="${on ? "on" : ""}">${label}</button>`;
-  const kinds = KINDS.map(([kind, label]) => button("data-kind", kind, label, kind === state.statKind)).join("");
+  const search = `<input id="item-search" type="search" placeholder="search items" autocomplete="off" value="${esc(state.itemSearch)}">`;
+  const kinds = KINDS.map(([kind, label]) => button("data-kind", kind, label, kind === state.statKind)).join("") + search;
   const emblems =
     state.statKind === "emblem"
       ? `<div class="stat-kinds sub">${EMBLEM_KINDS.map(([craft, label]) => button("data-craft", craft, label, craft === state.emblemCraft)).join("")}</div>`
@@ -937,7 +938,7 @@ function itemStatsHtml() {
     .filter((stat) => state.statKind !== "emblem" || state.emblemCraft === null || stat.has_recipe === state.emblemCraft)
     .sort((a, b) => (state.statAscending ? -1 : 1) * order(a, b))
     .map(
-      (stat) => `<tr data-slam="${esc(stat.item)}" class="${state.items.includes(stat.item) ? "picked" : ""}" ${tipOf(`On ${stat.boards.toLocaleString()} boards. Click to list the units that hold it.`)}>
+      (stat) => `<tr data-slam="${esc(stat.item)}" data-name="${itemName(stat.item).toLowerCase()}" class="${state.items.includes(stat.item) ? "picked" : ""}" ${tipOf(`On ${stat.boards.toLocaleString()} boards. Click to list the units that hold it.`)}>
         <td><span class="stat-item">${itemIcon(stat.item)} ${itemName(stat.item)}</span></td>
         <td><span class="stat-holders">${stat.kind === "other" ? "" : itemHolders(stat.item).slice(0, STAT_HOLDERS).map((id) => unitTile(id, "s")).join("")}</span></td>
         <td class="num">${stat.avg_placement.toFixed(2)}</td><td class="num adj">${adjusted(stat)}</td><td class="num">${pct(stat.top4)}</td>
@@ -951,12 +952,23 @@ function itemStatsHtml() {
   }).join("");
   return `<h3 class="stats-title">Item stats <span class="info" tabindex="0" ${tipOf("How the boards that hold an item place. A board holds an artifact or a radiant item because it was ahead or was offered one, so their figures say less about the item.")}>i</span></h3>
     <div class="stat-kinds">${kinds}</div>${emblems}
-    <table class="stats"><thead><tr>${head}</tr></thead><tbody>${rows.join("") || `<tr><td colspan="6" class="note">No item of this kind is on 50 boards.</td></tr>`}</tbody></table>`;
+    <table class="stats"><thead><tr>${head}</tr></thead><tbody>${rows.join("") || `<tr><td colspan="6" class="note">No item of this kind is on 50 boards.</td></tr>`}<tr id="no-item-match" hidden><td colspan="7" class="note">No item of this kind matches the search.</td></tr></tbody></table>`;
+}
+
+// The search narrows the rows the kind buttons leave, by the item's name, without rebuilding
+// the table, so the box keeps its focus as the reader types.
+function searchItems() {
+  const query = state.itemSearch.trim().toLowerCase();
+  const rows = [...el("slams").querySelectorAll("tr[data-name]")];
+  for (const row of rows) row.hidden = !row.dataset.name.includes(query);
+  const empty = el("no-item-match");
+  if (empty) empty.hidden = !rows.length || rows.some((row) => !row.hidden);
 }
 
 function renderItems() {
   showTip(null);
   el("slams").innerHTML = slamGridHtml() + itemStatsHtml();
+  searchItems();
   el("detail").innerHTML = itemGroupsHtml();
   fitWidth();
 }
@@ -3167,6 +3179,11 @@ el("tabs").addEventListener("click", (event) => {
 // A click on a slam lists the comps that build it: the comps view, filtered by the item's name.
 // A click on a component lights its row and column, and a click on an item orders the item
 // groups for it. A second click on either undoes it.
+el("slams").addEventListener("input", (event) => {
+  if (event.target.id !== "item-search") return;
+  state.itemSearch = event.target.value;
+  searchItems();
+});
 el("slams").addEventListener("click", (event) => {
   const part = event.target.closest("[data-component]");
   const slam = event.target.closest("[data-slam]");
