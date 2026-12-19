@@ -2717,17 +2717,35 @@ function unitAdvice(id) {
 // a row after the unit, so each is labelled with its origin alone, which fits under a tile.
 const variantOf = (id) => (unitOf(id).name.match(/^.+ \((.+)\)$/) || [])[1];
 
+// The roster groups its units by cost, or by trait, where a unit stands under each of its traits.
+// The data does not tell an origin from a class, so the trait groups hold both, by name.
+const ROSTER_BY = "tft-assistant.roster-by";
+const ROSTER_GROUPINGS = [
+  ["cost", "Cost"],
+  ["trait", "Trait"],
+];
+state.rosterBy = localStorage.getItem(ROSTER_BY) === "trait" ? "trait" : "cost";
+function rosterGroups() {
+  const groups = new Map();
+  const add = (key, label, id) => groups.set(key, { label, ids: [...((groups.get(key) || {}).ids || []), id] });
+  for (const id of rosterUnits()) {
+    if (state.rosterBy === "trait") for (const trait of unitOf(id).traits) add(trait, traitName(trait), id);
+    else add(unitOf(id).cost, `${unitOf(id).cost} cost`, id);
+  }
+  const ordered = [...groups.values()];
+  return state.rosterBy === "trait" ? ordered.sort((a, b) => a.label.localeCompare(b.label)) : ordered;
+}
+
 function rosterHtml(board) {
   const on = new Set(Object.values(board));
-  const costs = new Map();
-  for (const id of rosterUnits()) costs.set(unitOf(id).cost, [...(costs.get(unitOf(id).cost) || []), id]);
-  return [...costs]
+  const buttons = ROSTER_GROUPINGS.map(([key, label]) => `<button data-roster-by="${key}" class="${key === state.rosterBy ? "on" : ""}">${label}</button>`).join("");
+  return `<div class="stat-kinds roster-by"><span class="note">Group by</span>${buttons}</div>${rosterGroups()
     .map(
-      ([cost, ids]) => `<div class="roster-cost"><span class="note">${cost} cost</span>${ids
+      ({ label, ids }) => `<div class="roster-cost"><span class="note">${esc(label)}</span>${ids
         .map((id) => `<span class="pick ${on.has(id) ? "on" : ""}" data-pick="${id}">${unitTile(id, "m", { label: variantOf(id), note: on.has(id) ? "Click to take it off the board." : "Click to put it on the board." })}</span>`)
         .join("")}</div>`,
     )
-    .join("");
+    .join("")}`;
 }
 
 function plannerHtml(board) {
@@ -2867,7 +2885,13 @@ function movePlanned(from, to) {
 
 el("roster").addEventListener("click", (event) => {
   const pick = event.target.closest("[data-pick]");
+  const by = event.target.closest("[data-roster-by]");
   if (pick) togglePlanned(pick.dataset.pick);
+  else if (by) {
+    state.rosterBy = by.dataset.rosterBy;
+    localStorage.setItem(ROSTER_BY, state.rosterBy);
+    renderPlanner();
+  }
 });
 el("detail").addEventListener("click", (event) => {
   if (state.view !== "planner") return;
