@@ -2053,6 +2053,18 @@ document.addEventListener("focusout", () => showTip(null));
 document.addEventListener("scroll", () => showTip(null), true);
 document.documentElement.addEventListener("mouseleave", () => showTip(null));
 
+// Opens the comp a [data-open] element names. A comp on the meta read belongs to the live
+// patch's snapshot, whatever the list shows.
+function openFrom(opened) {
+  if (opened.dataset.snapshot) state.snapshot = Number(el("selection").value = opened.dataset.snapshot);
+  openComp(opened.dataset.open);
+  document.querySelector("#comps li.selected")?.scrollIntoView({ block: "nearest" });
+}
+// The meta tab's strongest comps sit in the list pane, not the detail pane.
+el("meta").addEventListener("click", (event) => {
+  const opened = event.target.closest("[data-open]");
+  if (opened) openFrom(opened);
+});
 el("detail").addEventListener("click", (event) => {
   if (event.target.closest("#maximize")) {
     if (document.body.classList.contains("maximized")) setListWidth(storedWidth(LIST_RESTORE));
@@ -2063,10 +2075,7 @@ el("detail").addEventListener("click", (event) => {
   const opened = event.target.closest("[data-open]");
   const folding = !event.target.closest(".info") && event.target.closest("section > h2");
   if (opened) {
-    // A comp on the meta read belongs to the live patch's snapshot, whatever the list shows.
-    if (opened.dataset.snapshot) state.snapshot = Number(el("selection").value = opened.dataset.snapshot);
-    openComp(opened.dataset.open);
-    document.querySelector("#comps li.selected")?.scrollIntoView({ block: "nearest" });
+    openFrom(opened);
     return;
   }
   if (folding) {
