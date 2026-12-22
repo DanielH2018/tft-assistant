@@ -1,98 +1,19 @@
-const SNAPSHOTS = JSON.parse(document.getElementById("snapshots").textContent);
-const state = { snapshot: 0, comp: null, filters: [], filter: "", sort: "avg", column: "c-tier", ascending: false, component: null };
-const el = (id) => document.getElementById(id);
-const esc = (text) =>
-  String(text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const pct = (share) => `${Math.round(share * 100)}%`;
-const snap = () => SNAPSHOTS[state.snapshot];
-const unitOf = (id) => snap().units[id] || { name: id, cost: 0, traits: [] };
-const traitName = (id) => (snap().traits[id] || { name: id }).name;
+// Starts the page: each part of it first, then the open tab.
 
-// The text of a hover card, as a `data-tip` attribute: one line for each part that has something to say.
-const tipOf = (...lines) => `data-tip="${esc(lines.filter(Boolean).join("\n"))}"`;
+import {
+  ADJ_TIP, adjusted, delta, deltaCell, hoursAgo, placementGap, trendCell, trendLine, trendOf, windowText,
+} from "js/figures.js";
+import { showTip, startHover, tintedHtml } from "js/hover.js";
+import { capitalised, el, esc, pct, tipOf } from "js/html.js";
+import {
+  augmentOf, builtBy, compOf, hasTeamCodes, holdersOf, itemHolders, itemName, openedComp, rosterUnits,
+  traitName, unitOf,
+} from "js/lookups.js";
+import { section, startSections } from "js/sections.js";
+import { snap, SNAPSHOTS, state } from "js/state.js";
+import { itemIcon, traitCard, unitTile, unitTip } from "js/tiles.js";
 
-// A row's level-adjusted average as its cell shows it. Every table draws the cell, and the
-// stylesheet shows it under the header's switch.
-const adjusted = (row) => (row.avg_adjusted == null ? "" : row.avg_adjusted.toFixed(2));
-const ADJ_TIP = "The average placement among boards that ended at the same level.";
-// How many points of play rate a comp gained in the selection's last days, or null without a trend.
-function trendOf(comp) {
-  return comp.trend ? (comp.trend.recent_share - comp.trend.earlier_share) * 100 : null;
-}
-// A trend's window in words: days, or hours when it is under a day.
-const windowText = (days) => (days >= 1 ? `${+days.toFixed(1)} day${days === 1 ? "" : "s"}` : `${Math.round(days * 24)} hours`);
-function trendCell(comp) {
-  const points = trendOf(comp);
-  if (points === null) return `<span class="c-trend num"></span>`;
-  const { trend } = comp;
-  const way = trend.direction > 0 ? "up" : trend.direction < 0 ? "down" : "";
-  const avgs = trend.recent_avg && trend.earlier_avg ? `Average placement ${trend.earlier_avg.toFixed(2)} before, ${trend.recent_avg.toFixed(2)} in them.` : "";
-  const tip = tipOf(`On ${(trend.earlier_share * 100).toFixed(1)}% of boards before the last ${windowText(snap().recent_days)}, ${(trend.recent_share * 100).toFixed(1)}% in them.`, avgs, way ? "" : "The change is within noise.");
-  return `<span class="c-trend num ${way}" ${tip}>${way === "up" ? "▲" : way === "down" ? "▼" : ""}${points >= 0 ? "+" : "−"}${Math.abs(points).toFixed(1)}</span>`;
-}
-// A comp's play rate by day, as a line.
-function trendLine(trend) {
-  if (!trend || trend.days.length < 3) return "";
-  const top = Math.max(...trend.days.map(([, share]) => share)) || 1;
-  const points = trend.days.map(([, share], at) => `${((at / (trend.days.length - 1)) * 76 + 2).toFixed(1)},${(18 - (share / top) * 15).toFixed(1)}`);
-  const days = trend.days.map(([day, share]) => `${day.slice(5)}: ${(share * 100).toFixed(1)}%`);
-  return `<svg class="trend-line" viewBox="0 0 80 20" width="80" height="20" ${tipOf("Play rate by day.", ...days)}><polyline points="${points.join(" ")}" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>`;
-}
-
-// A table cell for a placement less the average it is compared with. A difference that rounds to
-// nothing reads 0.00, with no sign.
-function deltaCell(apart) {
-  const none = Math.abs(apart) < 0.005;
-  return `<td class="${none ? "note" : apart < 0 ? "better" : "worse"}">${none ? "0.00" : `${apart > 0 ? "+" : ""}${apart.toFixed(2)}`}</td>`;
-}
-
-// What a trait does, from the game's own text: its opening, then a line for each breakpoint.
-function traitText(trait) {
-  const found = snap().traits[trait] || {};
-  return [found.desc, ...(found.rows || [])].filter(Boolean).join("\n");
-}
-
-// What a trait's picture or chip hands its hover card: the trait, how many units field it here,
-// the units of it to light, and a line about this place on the page.
-const traitCard = (trait, { count = 0, units = [], note = "" } = {}) =>
-  `${tipOf(traitName(trait), note, traitText(trait))} data-trait="${esc(trait)}" data-trait-count="${count}" data-tip-units="${esc(units.join(" "))}" data-tip-note="${esc(note)}"`;
-
-// A unit's hover card names the unit, its cost and its traits. `note` adds what this place on the
-// page says about the unit.
-function unitTip(id, note = "") {
-  const unit = unitOf(id);
-  return tipOf(unit.name, [unit.cost && `${unit.cost} cost`, ...unit.traits.map(traitName)].filter(Boolean).join(" · "), note);
-}
-
-function unitTile(id, size = "l", options = {}) {
-  const unit = unitOf(id);
-  const image = unit.icon ? `<img src="${esc(unit.icon)}" alt="" loading="lazy">` : `<span class="blank"></span>`;
-  const stars = options.threeStar ? `<b class="stars">★★★</b>` : "";
-  return `<span class="unit ${size} cost${unit.cost}" data-unit="${esc(id)}" ${unitTip(id, options.note)}>${image}${stars}<span class="unit-name">${esc(options.label || unit.name)}</span></span>`;
-}
-
-// An item's hover card names the item and the components it is built from, says what it gives,
-// then `note`. The card draws the units that hold the item most.
-function itemIcon(id, { note = "" } = {}) {
-  const item = snap().items[id] || { name: id };
-  const tip = tipOf(item.name, (item.recipe || []).join(" + "), item.desc, note);
-  const drawn = `data-item="${esc(id)}" data-tip-note="${esc(note)}"`;
-  return item.icon ? `<img class="item-icon" src="${esc(item.icon)}" alt="" ${tip} ${drawn} loading="lazy">` : "";
-}
-
-// The units that hold an item on the largest share of their itemised boards, the largest first.
-const TIP_HOLDERS = 6;
 const STAT_HOLDERS = 4;
-function itemHolders(item) {
-  const shares = new Map();
-  for (const group of snap().item_groups || []) {
-    for (const [id, held] of Object.entries(group.held || {})) {
-      if (held.items[item]) shares.set(id, Math.max(shares.get(id) || 0, held.items[item][0]));
-    }
-  }
-  return [...shares].sort((a, b) => b[1] - a[1]).slice(0, TIP_HOLDERS).map(([id]) => id);
-}
-const itemName = (id) => esc((snap().items[id] || { name: id }).name);
 
 // Everything the filter box searches in a comp: its name, style, level, units, items, traits and categories.
 function searchedNames(comp) {
@@ -160,8 +81,6 @@ function subcompRow(comp, sub) {
 // categories by rule, and the reader's edit changes them: a list where `-reroll` takes the comp
 // out of a derived category and any other entry puts it in one.
 const CATEGORY_NAMES = { reroll: "Reroll", "fast-9": "Fast 9", items: "Item Dependent" };
-// A category of the reader's own is stored in lower case and shown with each word capitalised.
-const capitalised = (words) => words.replace(/(^|\s)\S/g, (first) => first.toUpperCase());
 const CATEGORY_TIPS = {
   reroll: "The comp takes units to three stars, so it rolls at a low level.",
   "fast-9": "The comp levels to 9 before it rolls.",
@@ -222,18 +141,13 @@ function categoriesHtml(comp) {
   return `<p class="categories">${chips.join("")}${add}<span class="note edit-state"></span></p>`;
 }
 
-// ── Augments ─────────────────────────────────────────────────────────────────────────────────
 // No match says which augments a board took, so the page derives nothing about them. It lists
 // the set's augments from the static data, and the reader says which ones a comp wants: a comp's
 // edit holds their ids in its `augments` field, in the order they were added.
-const TIER_NAMES = { 1: "Silver", 2: "Gold", 3: "Prismatic" };
+export const TIER_NAMES = { 1: "Silver", 2: "Gold", 3: "Prismatic" };
 // A game offers augments at three picks. The data marks which of them offer an augment.
-const STAGE_NAMES = { 1: "2-1", 2: "3-2", 3: "4-2" };
-Object.assign(state, { augmentFilters: [], augmentFilter: "", augmentTier: null, augmentStage: null, augment: null, picker: null });
-const augmentOf = (id) => (snap().augments || {})[id];
-const compOf = (id) => snap().comps.find((comp) => comp.id === id);
-// The comp the reader has open, or undefined when the filters leave none.
-const openedComp = () => compOf(state.comp);
+export const STAGE_NAMES = { 1: "2-1", 2: "3-2", 3: "4-2" };
+Object.assign(state, { augmentFilters: [], augmentFilter: "", augmentTier: null, augmentStage: null, augment: null });
 let augmentSaves = Promise.resolve();
 const ownAugments = (comp) => ((edits && edits[comp.id] && edits[comp.id].augments) || "").split(",").filter(augmentOf);
 // A comp's augments: the reader's own, or else the ones of the guide the build found for it.
@@ -276,7 +190,6 @@ function augmentButtons(tier, stage) {
   return `<div class="stat-kinds">${row("data-augment-tier", TIER_NAMES, tier, "All tiers")}</div>
     <div class="stat-kinds" ${tipOf("The pick that offers an augment: the first at stage 2-1, the second at 3-2, the third at 4-2.", "Read from marks in the game's data whose names are hidden, so treat it as likely, not certain.")}>${row("data-augment-stage", STAGE_NAMES, stage, "Any stage")}</div>`;
 }
-const tintedHtml = (text) => esc(text).replace(STAT_WORDS, (word) => `<b class="stat-${STAT_TINTS.find(([name]) => name === word)[1]}">${word}</b>`);
 
 function augmentIcon(id) {
   const augment = augmentOf(id);
@@ -321,6 +234,7 @@ function askedOf(target) {
   return { [attribute === "augmentTier" ? "tier" : "stage"]: value === "" ? null : Number(value) };
 }
 
+state.picker = null;
 // The picker: every augment as a picture with its name, over the page. A click puts an augment on
 // the comp or takes it off, and the comp's page behind follows. The search box, the tier buttons
 // and the pick buttons narrow the pictures.
@@ -459,18 +373,9 @@ function startAugmentsTab() {
   });
 }
 
-// ── The explorer ─────────────────────────────────────────────────────────────────────────────
-// The explorer filters every board of the selection and says how units, items and traits do on
-// the boards that pass. The boards are a file beside the page, which the page loads when the tab
-// first opens: a line a board, as `explorer.py` writes them. A filter is one of:
-//   a unit's name          boards that field the unit
-//   an item's name         boards where a unit holds the item
-//   a trait's name         boards where the trait reaches a breakpoint; "4 elderwood" asks for 4
-//   "level 8"              boards at that level
-//   "unit: item"           boards where that unit holds that item
-//   "3 star unit"          boards that field the unit at that star level; "unit 3*" too, and
-//                          "3 star unit: item" for the unit at that level holding the item
 Object.assign(state, { exploreFilters: [], exploreFilter: "", exploreSort: "play", exploreAscending: false, exploreHolder: true, exploreKind: "craftable" });
+// Each board file by its path: its boards, "loading" or "failed". The page loads the file when a tab
+// that reads it first opens: a line a board, as `explorer.py` writes them.
 const explored = new Map();
 // A row needs this many boards and this share of the boards that pass, so one board does not
 // read as a 1.00 average.
@@ -563,6 +468,14 @@ function namedUnit(text) {
 }
 const starsPass = (unit, condition) => unit.id === condition.unit && (!condition.stars || unit.stars === condition.stars);
 const explorableUnits = () => Object.fromEntries(Object.entries(snap().units).filter(([, unit]) => unit.traits.length));
+// A filter, or null when it names nothing. A filter is one of:
+//   a unit's name          boards that field the unit
+//   an item's name         boards where a unit holds the item
+//   a trait's name         boards where the trait reaches a breakpoint; "4 elderwood" asks for 4
+//   "level 8"              boards at that level
+//   "unit: item"           boards where that unit holds that item
+//   "3 star unit"          boards that field the unit at that star level; "unit 3*" too, and
+//                          "3 star unit: item" for the unit at that level holding the item
 function exploreCondition(phrase) {
   const s = snap();
   const text = phrase.toLowerCase().trim();
@@ -743,9 +656,7 @@ function renderFilters() {
   render();
 }
 
-// The page has three views of one snapshot. "comps" is the comp list beside one comp's page.
-// "items" is the slam grid beside the item groups. "planner" is the roster beside a board the
-// reader fills. "meta" is the live patch's meta read. The browser keeps the view across a reload.
+// The browser keeps the open view across a reload.
 const VIEW = "tft-assistant.view";
 state.view = ["items", "planner", "explorer", "augments", "meta"].includes(localStorage.getItem(VIEW)) ? localStorage.getItem(VIEW) : "comps";
 // Shows one comp on the comps view. The list's filters go when they would leave the comp out,
@@ -787,15 +698,6 @@ function startViews() {
 
 // A comp counts toward a slam when its boards place well enough to copy.
 const isStrong = (comp) => comp.tier !== "C";
-
-// Every item a comp's boards build: its item priority, its key units' builds and its emblems.
-function builtBy(comp) {
-  const holders = new Map();
-  for (const key of comp.key_units) for (const note of key.build) holders.set(note.item, key.unit);
-  for (const special of comp.specials) holders.set(special.item, special.holder);
-  for (const pick of comp.items) holders.set(pick.item, pick.holder);
-  return holders;
-}
 
 // The number on a grid item can be hidden; the browser keeps the choice.
 const SLAM_COUNTS = "tft-assistant.hide-slam-counts";
@@ -1175,7 +1077,7 @@ function renderMeta() {
   fitWidth();
 }
 
-function render() {
+export function render() {
   document.body.dataset.view = state.view;
   for (const tab of el("tabs").children) tab.classList.toggle("on", tab.dataset.view === state.view);
   const s = snap();
@@ -1226,26 +1128,6 @@ function renderComps() {
     )
     .join("");
   renderDetail();
-}
-
-function hoursAgo(iso) {
-  const hours = (Date.now() - new Date(iso).getTime()) / 3.6e6;
-  return hours < 48 ? `${Math.max(0, Math.round(hours))}h ago` : `${Math.round(hours / 24)}d ago`;
-}
-
-function delta(value, baseline) {
-  const tone = value < baseline - 0.05 ? "good" : value > baseline + 0.05 ? "bad" : "";
-  return `<span class="${tone}">${value.toFixed(2)}</span>`;
-}
-
-// How much better or worse boards with an item place than boards without it. A lower placement
-// is better, so a negative gap is the good one.
-function placementGap(withIt, withoutIt) {
-  if (withoutIt === null) return `<span data-tip="Every board has it; they average ${withIt.toFixed(2)}">always built</span>`;
-  const gap = withIt - withoutIt;
-  const tone = gap <= -0.05 ? "good" : gap >= 0.05 ? "bad" : "";
-  const sign = gap <= -0.005 ? "−" : gap >= 0.005 ? "+" : "";
-  return `<span data-tip="Average placement ${withIt.toFixed(2)} with it, ${withoutIt.toFixed(2)} without">avg <span class="${tone}">${sign}${Math.abs(gap).toFixed(2)}</span></span>`;
 }
 
 // Where each unit stands on a board nobody has positioned by hand, as "row,column" → unit. A match
@@ -1358,13 +1240,6 @@ function startPositions() {
 
 const SHOWN_IN_A_GROUP = 9;
 const ITEM_ROWS = 6;
-
-// The cheaper units of a unit's item group, cheapest first: what holds its items on the way up.
-function holdersOf(unit) {
-  const group = snap().item_groups.find((g) => g.units.includes(unit));
-  const cost = unitOf(unit).cost;
-  return (group ? group.units : []).filter((id) => unitOf(id).cost < cost).sort((a, b) => unitOf(a).cost - unitOf(b).cost);
-}
 
 // The notes a comp starts with, as [kind, line]: the advice of its guide, then a line for each
 // thing the comp's own numbers can say:
@@ -1931,7 +1806,6 @@ function putEdits(compId, fields) {
 }
 const putEdit = (compId, field, text) => putEdits(compId, { [field]: text });
 
-
 function move(step) {
   const comps = visibleComps();
   const index = comps.findIndex((comp) => comp.id === state.comp);
@@ -2075,254 +1949,6 @@ function startLayout() {
   });
 }
 
-// A click on a section's heading folds the section to its heading, or opens it again. The fold
-// belongs to the section, not to one comp, so it holds as the comp changes and after a reload.
-const FOLDED = "tft-assistant.folded-sections";
-const folded = new Set(JSON.parse(localStorage.getItem(FOLDED) || "[]"));
-// `width` says how a section shares a row with its neighbours. A section takes the width of its
-// content laid on one line. "wraps" and "half" mark a section whose content wraps, so its content
-// has no width of its own: it asks for a fixed width and takes what is left of the row.
-// `info` explains how to read the section. It is the hover card of the "i" beside the heading,
-// which stays on the line of the heading's last word.
-function section(title, body, { width = "", info = "" } = {}) {
-  const fold = folded.has(title) ? "folded" : "";
-  const mark = info ? `<span class="info" tabindex="0" ${tipOf(info)}>i</span>` : "";
-  const words = title.split(" ");
-  const heading = `${words.slice(0, -1).join(" ")} <span class="last">${words.at(-1)}${mark}</span>`;
-  return `<section class="${width} ${fold}" data-section="${title}"><h2>${heading}</h2>${body}</section>`;
-}
-
-function startSections() {
-  el("detail").addEventListener("click", (event) => {
-    const heading = !event.target.closest(".info") && event.target.closest("section > h2");
-    if (!heading) return;
-    const title = heading.parentElement.dataset.section;
-    if (!folded.delete(title)) folded.add(title);
-    localStorage.setItem(FOLDED, JSON.stringify([...folded]));
-    render();
-  });
-}
-
-// One box is the hover card of the whole page. It shows the `data-tip` of the nearest thing under
-// the pointer or the focus that has one. It is fixed to the window, not laid out in the page, so
-// no pane's edge clips it. It goes under its thing, or above when there is no room under.
-const tip = document.body.appendChild(Object.assign(document.createElement("div"), { id: "tip" }));
-// The box put under its thing, or above it when there is no room under.
-function placeTip(marked, parts) {
-  tip.replaceChildren(...parts);
-  tip.style.left = "0px";
-  const at = marked.getBoundingClientRect();
-  const below = at.bottom + 6;
-  tip.style.left = `${Math.max(8, Math.min(at.left, innerWidth - tip.offsetWidth - 8))}px`;
-  tip.style.top = `${below + tip.offsetHeight > innerHeight ? Math.max(8, at.top - 6 - tip.offsetHeight) : below}px`;
-}
-const made = (tag, className, text = "") => Object.assign(document.createElement(tag), { className, textContent: text });
-
-// A stat's name in the game's text takes the stat's colour, so a reader finds what an item or an
-// ability gives without reading the sentence.
-const STAT_TINTS = [
-  ["Attack Damage", "ad"],
-  ["Ability Power", "ap"],
-  ["Attack Speed", "as"],
-  ["Magic Resistance", "mr"],
-  ["Magic Resist", "mr"],
-  ["Armor", "armor"],
-  ["Health", "health"],
-  ["Mana Regen", "mana"],
-  ["Mana", "mana"],
-  ["Crit Chance", "crit"],
-  ["Critical Strike Chance", "crit"],
-  ["Crit Damage", "crit"],
-  ["Durability", "armor"],
-  ["Omnivamp", "health"],
-];
-const STAT_WORDS = new RegExp(`\\b(${STAT_TINTS.map(([name]) => name).join("|")})\\b`, "g");
-// A picture for each stat, drawn in the stat's colour. An item's card gives the stats it adds
-// as a picture and a number each, which reads faster than the stat's name.
-const STAT_ICONS = {
-  ad: "M13.6 1.4l1 1-7.3 8.4 1.4 1.4-1 1-1.6-1.6-2.3 2.3-1.3-1.3 2.3-2.3-1.6-1.6 1-1 1.4 1.4z",
-  ap: "M8 1.3c1.2 2.7 4 4.4 4 7.6a4 4 0 11-8 0c0-1.6.8-2.6 1.6-3.6.3 1 .8 1.6 1.4 1.9C6.8 5.3 7.2 3.2 8 1.3z",
-  as: "M9.6 1L3.4 9.1h3.7L5.9 15l6.7-8.6H8.9z",
-  armor: "M8 1.4l5.6 2v4.3c0 3.2-2.3 5.7-5.6 6.9-3.3-1.2-5.6-3.7-5.6-6.9V3.4z",
-  mr: "M8 1.4l5.6 2v4.3c0 3.2-2.3 5.7-5.6 6.9-3.3-1.2-5.6-3.7-5.6-6.9V3.4zM8 5.1a2.7 2.7 0 100 5.4 2.7 2.7 0 000-5.4z",
-  health: "M8 14.2S2.4 10.5 2.4 6.6C2.4 4.6 3.9 3.1 5.7 3.1c1 0 1.8.5 2.3 1.3.5-.8 1.3-1.3 2.3-1.3 1.8 0 3.3 1.5 3.3 3.5 0 3.9-5.6 7.6-5.6 7.6z",
-  mana: "M8 1.4s4.6 5.1 4.6 8.3a4.6 4.6 0 11-9.2 0C3.4 6.5 8 1.4 8 1.4z",
-  crit: "M8 .9l1.9 4.5 4.7.6-3.6 3.1 1.2 4.8L8 11.3l-4.2 2.6L5 9.1 1.4 6l4.7-.6z",
-};
-// "+10% Attack Damage · +20 Armor" as a picture and a number for each stat. A stat with no
-// picture keeps its name.
-function statLine(text) {
-  return String(text)
-    .split(" · ")
-    .filter(Boolean)
-    .map((part) => {
-      const [, amount, name] = part.match(/^(\S+) (.+)$/) || [null, "", part];
-      const tint = (STAT_TINTS.find(([known]) => known === name) || [])[1];
-      const one = made("span", `stat-amount ${tint ? `stat-${tint}` : ""}`);
-      if (STAT_ICONS[tint]) one.innerHTML = `<svg viewBox="0 0 16 16" aria-label="${esc(name)}"><path fill-rule="evenodd" d="${STAT_ICONS[tint]}"/></svg>`;
-      one.append(document.createTextNode(STAT_ICONS[tint] ? amount : part));
-      one.title = name;
-      return one;
-    });
-}
-function tinted(text) {
-  const pieces = String(text).split(STAT_WORDS);
-  return pieces.map((piece, index) => (index % 2 ? made("b", `stat-${STAT_TINTS.find(([name]) => name === piece)[1]}`, piece) : document.createTextNode(piece)));
-}
-
-// A card of text. One that opens on a name has the name as its title. A section's explanation
-// opens on a sentence, and stays plain. Each block after the first starts with a line that names it.
-function drawTip(marked, blocks) {
-  const [first, ...rest] = blocks[0].split("\n");
-  const titled = first.length <= 40 && !first.endsWith(".");
-  const parts = [];
-  if (titled) parts.push(made("b", "tip-title", first));
-  parts.push(document.createTextNode(titled ? rest.join("\n") : blocks[0]));
-  for (const block of blocks.slice(1)) {
-    const [head, ...body] = block.split("\n");
-    parts.push(made("span", "tip-block", body.length ? "" : block));
-    if (body.length) parts[parts.length - 1].append(made("b", "", head), ...tinted(`\n${body.join("\n")}`));
-  }
-  placeTip(marked, parts);
-}
-
-// An item's card: its picture, name and stats, what it does, the components that make it, the
-// note of the place it is drawn in, and the units that hold it most.
-function drawItem(marked, item) {
-  const picture = (src, className) => Object.assign(made("img", className), { src: src || "", alt: "" });
-  const head = made("div", "tip-head");
-  const words = made("div", "");
-  const stats = made("span", "tip-stats");
-  stats.append(...statLine(item.stats || ""));
-  words.append(made("b", "tip-title", item.name), stats);
-  head.append(picture(item.icon, "item-icon"), words);
-  const parts = [head];
-  if (item.desc) {
-    parts.push(made("div", "tip-block"));
-    parts[parts.length - 1].append(...tinted(item.desc));
-  }
-  const recipe = (snap().recipes || {})[marked.dataset.item] || [];
-  if (recipe.length) {
-    const row = made("div", "tip-recipe");
-    recipe.forEach((part, index) => row.append(...(index ? [made("b", "", "+")] : []), picture((snap().items[part] || {}).icon, "item-icon")));
-    parts.push(row);
-  } else if ((item.recipe || []).length) parts.push(made("div", "tip-recipe", item.recipe.join(" + ")));
-  if (marked.dataset.tipNote) parts.push(made("div", "tip-block", marked.dataset.tipNote));
-  const units = itemHolders(marked.dataset.item);
-  if (units.length) {
-    const holders = made("div", "tip-holders");
-    holders.append(made("b", "", "Recommended holders"), unitRow(units));
-    parts.push(holders);
-  }
-  if (marked.classList.contains("plans")) parts.push(made("div", "tip-block", "Click to open the comp in the planner with this item selected."));
-  placeTip(marked, parts);
-}
-
-// A row of unit pictures, each in its cost's colour. With `lit` units named, the others are dimmed.
-function unitRow(units, lit = []) {
-  const row = made("div", "tip-units");
-  for (const id of units) {
-    const tile = made("span", `cost${unitOf(id).cost} ${lit.length && !lit.includes(id) ? "dim" : ""}`);
-    tile.append(Object.assign(made("img", ""), { src: unitOf(id).icon || "", alt: unitOf(id).name }));
-    row.append(tile);
-  }
-  return row;
-}
-
-// A trait's card: its picture and name, what it does, a line for each breakpoint with the one
-// reached here in full and the others dimmed, and the units that have the trait.
-function drawTrait(marked, trait) {
-  const head = made("div", "tip-head");
-  const words = made("div", "");
-  words.append(made("b", "tip-title", trait.name), made("span", "tip-stats", marked.dataset.tipNote || ""));
-  head.append(Object.assign(made("img", "trait-icon"), { src: trait.icon || "", alt: "" }), words);
-  const parts = [head];
-  if (trait.desc) {
-    parts.push(made("div", "tip-block"));
-    parts[parts.length - 1].append(...tinted(trait.desc));
-  }
-  const reached = (trait.breakpoints || []).filter((needed) => needed <= Number(marked.dataset.traitCount)).length;
-  const rows = made("div", "tip-rows");
-  (trait.rows || []).forEach((line, index) => {
-    const row = made("div", index === reached - 1 ? "on" : "");
-    row.append(...tinted(line));
-    rows.append(row);
-  });
-  if (rows.children.length) parts.push(rows);
-  const units = rosterUnits().filter((id) => unitOf(id).traits.includes(marked.dataset.trait));
-  if (units.length) parts.push(unitRow(units, (marked.dataset.tipUnits || "").split(" ").filter(Boolean)));
-  placeTip(marked, parts);
-}
-
-// A unit's card: its picture, name, cost and traits, the note of the place it is drawn in, and
-// its ability. The ability is the same wherever the unit is drawn, so it is read here and not
-// written into every tile.
-function drawUnit(marked, unit) {
-  const head = made("div", "tip-head");
-  const words = made("div", "");
-  const [, , ...note] = marked.dataset.tip.split("\n");
-  const facts = made("span", "tip-stats tip-traits");
-  if (unit.cost) facts.append(made("span", "", `${unit.cost} cost`));
-  for (const trait of unit.traits) {
-    const named = made("span", "tip-trait");
-    const { icon } = snap().traits[trait] || {};
-    if (icon) named.append(Object.assign(made("img", ""), { src: icon, alt: "" }));
-    named.append(document.createTextNode(traitName(trait)));
-    facts.append(named);
-  }
-  words.append(made("b", "tip-title", unit.name), facts);
-  const face = made("span", `tip-face cost${unit.cost}`);
-  face.append(Object.assign(made("img", ""), { src: unit.icon || "", alt: "" }));
-  head.append(face, words);
-  const parts = [head];
-  if (note.length) parts.push(made("div", "tip-block", note.join("\n")));
-  if (unit.ability) {
-    const [name, ...lines] = unit.ability.split("\n");
-    const block = made("div", "tip-block");
-    block.append(made("b", "", name), ...tinted(`\n${lines.join("\n")}`));
-    parts.push(block);
-  }
-  placeTip(marked, parts);
-}
-
-// An augment's card: its picture, name, tier and traits, then what it does.
-function drawAugment(marked, augment) {
-  const head = made("div", "tip-head");
-  const words = made("div", "");
-  words.append(made("b", "tip-title", augment.name), made("span", "tip-stats", [TIER_NAMES[augment.tier], augment.stages.length ? `at ${augment.stages.map((stage) => STAGE_NAMES[stage]).join(", ")}` : "", ...augment.traits.map(traitName)].filter(Boolean).join(" · ")));
-  const face = made("span", `augment-icon tier${augment.tier || 0}`);
-  face.append(augment.icon ? Object.assign(made("img", ""), { src: augment.icon, alt: "" }) : made("span", "blank", augment.name.slice(0, 1)));
-  head.append(face, words);
-  const parts = [head];
-  if (augment.desc) {
-    parts.push(made("div", "tip-block"));
-    parts[parts.length - 1].append(...tinted(augment.desc));
-  }
-  placeTip(marked, parts);
-}
-
-function showTip(target) {
-  const marked = target && target.closest ? target.closest("[data-tip]") : null;
-  tip.style.display = marked ? "block" : "none";
-  if (!marked) return;
-  const augment = marked.dataset.augment && augmentOf(marked.dataset.augment);
-  if (augment) return drawAugment(marked, augment);
-  const item = marked.dataset.item && snap().items[marked.dataset.item];
-  if (item) return drawItem(marked, item);
-  const trait = marked.dataset.trait && snap().traits[marked.dataset.trait];
-  if (trait) return drawTrait(marked, trait);
-  const unit = marked.dataset.unit && snap().units[marked.dataset.unit];
-  if (unit) return drawUnit(marked, unit);
-  drawTip(marked, [marked.dataset.tip]);
-}
-function startHover() {
-  document.addEventListener("mouseover", (event) => showTip(event.target));
-  document.addEventListener("focusin", (event) => showTip(event.target));
-  document.addEventListener("focusout", () => showTip(null));
-  document.addEventListener("scroll", () => showTip(null), true);
-  document.documentElement.addEventListener("mouseleave", () => showTip(null));
-}
-
 // A category change draws the comp's page again, so a failure shows where the page says "saved".
 function changeCategory(category, member) {
   const comp = openedComp();
@@ -2343,7 +1969,6 @@ function startCategories() {
   });
 }
 
-// ── The planner ──────────────────────────────────────────────────────────────────────────────
 // The reader builds a board from the roster. The board is "row,column" → unit, kept in the
 // browser for each set, so it is there after a reload and needs no server.
 const PLANNER = "tft-assistant.planner";
@@ -2653,15 +2278,6 @@ function emblemItems() {
   for (const [id, item] of Object.entries(snap().items)) if (item.emblem_of && snap().traits[item.emblem_of] && !found.has(item.emblem_of)) found.set(item.emblem_of, id);
   return [...found].sort((a, b) => traitName(a[0]).localeCompare(traitName(b[0])));
 }
-
-// Whether Riot's team planner lists this set, so a board has a team code.
-const hasTeamCodes = () => Object.values(snap().units).some((unit) => unit.planner_code);
-// The units a player can buy, cheapest first: the ones Riot's team planner lists, or every unit
-// with a trait for a set it does not list.
-const rosterUnits = () =>
-  Object.keys(snap().units)
-    .filter((id) => (unitOf(id).planner_code || !hasTeamCodes()) && unitOf(id).traits.length)
-    .sort((a, b) => unitOf(a).cost - unitOf(b).cost || unitOf(a).name.localeCompare(unitOf(b).name));
 
 // Each trait the units field, with its count, how many breakpoints that count reaches and the
 // next breakpoint. A unit counts once however often it is on the board. The traits that reach a
