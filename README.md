@@ -27,6 +27,7 @@ uv run tft comps --patch 18.7          # comps of a patch; --since, --until and 
 uv run tft build --out site            # write site/index.html from the stored matches
 uv run tft refresh --out site          # build, then crawl and build again every hour, until stopped
 uv run tft serve --site site           # serve the page on port 8080, and keep the notes written on it
+uv run playwright install --only-shell chromium     # once: the browser the page's tests drive
 uv run pytest
 ```
 
@@ -42,8 +43,8 @@ uv run tft dev --source http://<serve-host>:8080     # then open http://127.0.0.
 - **What reloads.** Every load renders the page from `src/tft_assistant/web/` as it is on disk,
   around the snapshots of the page the source serves. The page asks the dev server every half
   second whether those files changed. A changed `style.css` is swapped in without a reload, so
-  the page keeps its scroll and selection. A changed `app.js` or `index.html` reloads the page,
-  which keeps its tab and toggles in the browser's storage.
+  the page keeps its scroll and selection. A changed `index.html` or script under `js/` reloads
+  the page, which keeps its tab and toggles in the browser's storage.
 - **What does not.** A change to the analysis, such as `snapshot.py` or `comp_detail.py`,
   changes the snapshots, and those come from the source. Run `tft build` for that.
 - **Where the rest comes from.** The icons and the Explorer's board files come from the source.
@@ -53,6 +54,29 @@ uv run tft dev --source http://<serve-host>:8080     # then open http://127.0.0.
 - **It listens on 127.0.0.1 unless `--host` names another address.** Its API checks nobody's
   identity, so another address belongs behind a login or a firewall. To open a loopback one
   from another machine, forward the port: `ssh -L 8766:127.0.0.1:8766 <host>`.
+
+### The page's script
+
+The script is native modules under `src/tft_assistant/web/js/`, one for each part of the page.
+The first lines of a file say what it owns. The build puts every module inside the page, in an
+import map, so the page stays one file and needs no bundler.
+
+- **To import from another module,** name it by its path under `web/`: `import { el } from
+  "js/html.js"`. A relative path such as `./html.js` does not resolve inside the built page.
+- **To add a part,** add a file under `js/`. If it listens to the page, export a `start…` function
+  that adds the listeners, and call it from `app.js`.
+- **Outside a function, use only `html.js` and `state.js`.** The modules import each other in
+  circles: a tab draws a comp, and a comp opens a tab. Code that runs as a module loads can run
+  before the module it imports from.
+- **`edits`, `naming` and other names a module reassigns** are read-only to the modules that
+  import them. The module that declares one also holds the functions that change it.
+
+### The page's tests
+
+`tests/test_page_*.py` open the built page in headless Chrome, one file for each tab. They need no
+key and no network: `tests/made_up_set.py` invents a set and runs its boards through the build's
+own analysis. To watch a test, add `--headed --slowmo 500`, which needs the whole browser: `uv run
+playwright install chromium`.
 
 ## Scout a tournament lobby
 

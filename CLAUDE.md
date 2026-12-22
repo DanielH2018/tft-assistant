@@ -5,7 +5,11 @@ live API showed, and it overrides any assumption about Riot's payload.
 
 ## Working here
 
-- Run everything through `uv run`: `uv run pytest`, `uv run tft <command>`.
+- Run everything through `uv run`: `uv run pytest`, `uv run tft <command>`. The page's tests drive
+  a browser, which `uv run playwright install --only-shell --no-remove chromium` installs once.
+- The page's script is native modules under `src/tft_assistant/web/js/`. Before you change one,
+  read the README's *The page's script*: it says how a module imports another and what may run as
+  a module loads. A change to what a tab does changes its `tests/test_page_*.py`.
 - A change lands through a pull request from a feature branch; a hook blocks a push to `main`.
   Merge your own pull request with `gh pr merge <n> --squash` once the tests pass. The operator
   ruled on 2026-11-26 that this repository needs no per-PR approval.
