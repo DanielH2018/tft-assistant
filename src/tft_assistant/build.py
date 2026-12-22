@@ -7,23 +7,51 @@ import json
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 WEB_DIR = Path(__file__).parent / "web"
 
 _SNAPSHOTS_OPEN = '<script id="snapshots" type="application/json">'
 
 
+_DATA_URL_KEEPS = " !\"$&'()*+,-./:;=>?@[\\]^_`{|}~"
+"""What a script's `data:` address holds as it is. A `%`, a `#`, a `<` and a line end are encoded."""
+
+
+def _modules() -> dict[str, str]:
+    """The page's scripts, as the name one module imports another by → its source.
+
+    A name is the file's path under `web/`, such as `js/app.js`.
+    """
+    return {file.relative_to(WEB_DIR).as_posix(): file.read_text() for file in sorted((WEB_DIR / "js").glob("*.js"))}
+
+
+def _import_map() -> str:
+    """The import map that carries every module inside the page.
+
+    A page opened from a file may not import a second file, so each name maps to a `data:`
+    address that holds the module. The `sourceURL` line names the file in an error's stack and in
+    the browser's debugger.
+    """
+    imports = {
+        name: "data:text/javascript;charset=utf-8," + quote(f"{source}\n//# sourceURL=web/{name}", safe=_DATA_URL_KEEPS)
+        for name, source in _modules().items()
+    }
+    return json.dumps({"imports": imports})
+
+
 def web_stamp() -> dict[str, str]:
-    """A digest of the page's files as they are now: `style.css` apart, `index.html` and `app.js` together.
+    """A digest of the page's files as they are now: `style.css` apart, `index.html` and the modules together.
 
     A browser swaps in a new style sheet without a reload, so a change to it alone need not
     reload the page.
     """
 
-    def digest(*names: str) -> str:
-        return hashlib.sha256(b"".join((WEB_DIR / name).read_bytes() for name in names)).hexdigest()[:16]
+    def digest(*texts: str) -> str:
+        return hashlib.sha256("\0".join(texts).encode()).hexdigest()[:16]
 
-    return {"page": digest("index.html", "app.js"), "style": digest("style.css")}
+    modules = [text for module in _modules().items() for text in module]
+    return {"page": digest((WEB_DIR / "index.html").read_text(), *modules), "style": digest((WEB_DIR / "style.css").read_text())}
 
 
 def render_page(data: str) -> str:
@@ -31,7 +59,7 @@ def render_page(data: str) -> str:
     page = (WEB_DIR / "index.html").read_text()
     for marker, content in (
         ("/*STYLE*/", (WEB_DIR / "style.css").read_text()),
-        ("/*SCRIPT*/", (WEB_DIR / "app.js").read_text()),
+        ("/*MODULES*/", _import_map()),
         ("/*SNAPSHOTS*/", data),
     ):
         page = page.replace(marker, content)

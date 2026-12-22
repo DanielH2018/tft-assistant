@@ -117,13 +117,13 @@ def _running(made):
 @pytest.fixture
 def web(tmp_path, monkeypatch):
     """A `web/` directory of three small files, which the build reads in place of the real one."""
-    (tmp_path / "web").mkdir()
+    (tmp_path / "web" / "js").mkdir(parents=True)
     (tmp_path / "web" / "index.html").write_text(
         '<style>/*STYLE*/</style><script id="snapshots" type="application/json">/*SNAPSHOTS*/</script>'
-        "<script>/*SCRIPT*/</script>"
+        '<script type="importmap">/*MODULES*/</script>'
     )
     (tmp_path / "web" / "style.css").write_text("body {}")
-    (tmp_path / "web" / "app.js").write_text("draw(1);")
+    (tmp_path / "web" / "js" / "app.js").write_text("draw(1);")
     monkeypatch.setattr(build, "WEB_DIR", tmp_path / "web")
     return tmp_path / "web"
 
@@ -146,7 +146,7 @@ def dev(tmp_path, web):
 def test_the_dev_page_shows_an_edit_to_the_page_files_on_the_next_load(dev, web):
     address, _ = dev
     before = httpx.get(f"{address}/").text
-    (web / "app.js").write_text("draw(2);")
+    (web / "js" / "app.js").write_text("draw(2);")
 
     after = httpx.get(f"{address}/").text
 
@@ -177,7 +177,7 @@ def test_the_dev_page_asks_for_the_stamp_that_says_what_changed(dev, web):
 
     (web / "style.css").write_text("body { color: red }")
     styled = httpx.get(f"{address}/api/dev/stamp").json()
-    (web / "app.js").write_text("draw(2);")
+    (web / "js" / "app.js").write_text("draw(2);")
     scripted = httpx.get(f"{address}/api/dev/stamp").json()
 
     assert "/api/dev/stamp" in page
