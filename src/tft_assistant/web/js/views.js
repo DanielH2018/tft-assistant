@@ -41,14 +41,17 @@ export function startViews() {
     const tab = event.target.closest("[data-view]");
     if (tab) setView(tab.dataset.view);
   });
-  el("detail").addEventListener("click", (event) => {
-    const opened = event.target.closest("[data-open]");
-    if (!opened) return;
-    // A comp on the meta read belongs to the live patch's snapshot, whatever the list shows.
-    if (opened.dataset.snapshot) state.snapshot = Number(el("selection").value = opened.dataset.snapshot);
-    openComp(opened.dataset.open);
-    document.querySelector("#comps li.selected")?.scrollIntoView({ block: "nearest" });
-  });
+  // The Meta tab names comps in the list pane too.
+  for (const pane of ["detail", "meta"]) {
+    el(pane).addEventListener("click", (event) => {
+      const opened = event.target.closest("[data-open]");
+      if (!opened) return;
+      // A comp on the meta read belongs to the live patch's snapshot, whatever the list shows.
+      if (opened.dataset.snapshot) state.snapshot = Number(el("selection").value = opened.dataset.snapshot);
+      openComp(opened.dataset.open);
+      document.querySelector("#comps li.selected")?.scrollIntoView({ block: "nearest" });
+    });
+  }
 }
 
 export function render() {
