@@ -1,9 +1,10 @@
 // The boards a comp's page proposes for the early levels.
 
-import { emblemKey, plannerKey, savedBoards } from "js/app.js";
 import { activeTraits, ROWS, standing } from "js/boards.js";
 import { el, tipOf } from "js/html.js";
 import { compOf, holdersOf, unitOf } from "js/lookups.js";
+import { emblemKey, plannerKey } from "js/planner-board.js";
+import { savedBoards } from "js/saved-boards.js";
 import { snap, state } from "js/state.js";
 import { unitTile } from "js/tiles.js";
 import { setView } from "js/views.js";

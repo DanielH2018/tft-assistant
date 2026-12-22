@@ -1,6 +1,6 @@
 // Every board of the open snapshot, from the file beside the page, and tallies over them.
 
-import { renderPlanner } from "js/app.js";
+import { renderPlanner } from "js/planner.js";
 import { snap, state } from "js/state.js";
 import { render } from "js/views.js";
 

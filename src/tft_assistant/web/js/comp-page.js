@@ -1,6 +1,5 @@
 // One comp's page, in the detail pane.
 
-import { compBoardsHtml, offeredItems, openInPlanner } from "js/app.js";
 import { AUGMENTS_INFO, augmentsHtml } from "js/augments.js";
 import { categoriesHtml } from "js/categories.js";
 import { SORTS } from "js/comp-list.js";
@@ -13,7 +12,10 @@ import { el, esc, pct, tipOf } from "js/html.js";
 import { fitWidth, MAXIMIZE } from "js/layout.js";
 import { hasTeamCodes, holdersOf, itemName, openedComp, traitName, unitOf } from "js/lookups.js";
 import { planHtml } from "js/notes.js";
+import { offeredItems } from "js/planner.js";
+import { openInPlanner } from "js/planner-board.js";
 import { boardHtml } from "js/positions.js";
+import { compBoardsHtml } from "js/saved-boards.js";
 import { section } from "js/sections.js";
 import { snap, state } from "js/state.js";
 import { copyText, pickedFlex, TEAM_PLACES, teamCode, teamUnits, togglePick } from "js/team.js";
