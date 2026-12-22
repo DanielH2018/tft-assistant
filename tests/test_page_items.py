@@ -117,9 +117,9 @@ def test_two_picked_items_list_the_pairs_of_units_that_hold_both(items):
 
 
 def test_a_unit_of_a_group_lists_the_comps_that_field_it(items):
-    groups(items).locator('[data-filter="Kelp"]').click()
+    groups(items).locator('[data-filter="Eddy"]').click()
 
-    expect(items.page.locator("#chips .filter-chip")).to_have_text([re.compile("Kelp")])
+    expect(items.page.locator("#chips .filter-chip")).to_have_text([re.compile("Eddy")])
     expect(items.rows.locator(".c-name")).to_have_text([re.compile("Tide Riptide"), re.compile("Storm Monsoon")])
 
 

@@ -100,16 +100,19 @@ def test_a_category_is_taken_off_and_put_on_and_the_filter_box_finds_it(ember):
     expect(ember.rows).to_contain_text("Ember Cinder")
 
 
-def test_a_unit_dragged_to_another_hex_stays_there_until_the_positions_are_reset(ember):
+def test_a_unit_dragged_to_another_hex_swaps_with_the_unit_there_until_the_positions_are_reset(ember):
     hex_at = lambda place: ember.section("Positioning").locator(f'[data-hex="{place}"]')
 
     hex_at("3,0").drag_to(hex_at("2,6"))
     expect(hex_at("2,6")).to_have_attribute("data-unit", "Cinder")
+    hex_at("2,6").drag_to(hex_at("0,3"))
+    expect(hex_at("0,3")).to_have_attribute("data-unit", "Cinder")
+    expect(hex_at("2,6")).to_have_attribute("data-unit", "Bulwark")
     expect(ember.section("Positioning")).to_contain_text("your positions")
 
     ember.load()
     ember.open_comp("Ember Cinder")
-    expect(hex_at("2,6")).to_have_attribute("data-unit", "Cinder")
+    expect(hex_at("0,3")).to_have_attribute("data-unit", "Cinder")
 
     ember.page.get_by_role("button", name="Derived positions").click()
     expect(hex_at("3,0")).to_have_attribute("data-unit", "Cinder")
