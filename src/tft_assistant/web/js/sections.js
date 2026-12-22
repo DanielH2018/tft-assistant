@@ -1,7 +1,7 @@
 // The sections of a page in the detail pane, which fold to their headings.
 
-import { render } from "js/app.js";
 import { el, tipOf } from "js/html.js";
+import { render } from "js/views.js";
 
 // A click on a section's heading folds the section to its heading, or opens it again. The fold
 // belongs to the section, not to one comp, so it holds as the comp changes and after a reload.

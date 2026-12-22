@@ -1,10 +1,13 @@
 // Starts the page: each part of it first, then the open tab.
 
+import { edits, loadEdits, nameOf, putEdit, putEdits } from "js/edits.js";
 import {
   ADJ_TIP, adjusted, delta, deltaCell, hoursAgo, placementGap, trendCell, trendLine, trendOf, windowText,
 } from "js/figures.js";
+import { renderFilters, startFilterBox } from "js/filter-box.js";
 import { showTip, startHover, tintedHtml } from "js/hover.js";
 import { capitalised, el, esc, pct, tipOf } from "js/html.js";
+import { fitNames, fitWidth, MAXIMIZE, startLayout } from "js/layout.js";
 import {
   augmentOf, builtBy, compOf, hasTeamCodes, holdersOf, itemHolders, itemName, openedComp, rosterUnits,
   traitName, unitOf,
@@ -12,6 +15,7 @@ import {
 import { section, startSections } from "js/sections.js";
 import { snap, SNAPSHOTS, state } from "js/state.js";
 import { itemIcon, traitCard, unitTile, unitTip } from "js/tiles.js";
+import { render, setView, startViews, VIEW } from "js/views.js";
 
 const STAT_HOLDERS = 4;
 
@@ -30,7 +34,7 @@ function searchedNames(comp) {
 // A filter that is part of one name, such as "fae emblem", lists the comps with that name. Any
 // other filter lists the comps that hold every one of its words somewhere. The list shows the
 // comps that pass every kept filter and the one being typed.
-function visibleComps() {
+export function visibleComps() {
   const filters = [...state.filters, state.filter].map((filter) => filter.trim().toLowerCase()).filter(Boolean);
   const comps = snap().comps.map((comp) => [comp, searchedNames(comp)]);
   const passing = (phrase) => {
@@ -151,7 +155,7 @@ Object.assign(state, { augmentFilters: [], augmentFilter: "", augmentTier: null,
 let augmentSaves = Promise.resolve();
 const ownAugments = (comp) => ((edits && edits[comp.id] && edits[comp.id].augments) || "").split(",").filter(augmentOf);
 // A comp's augments: the reader's own, or else the ones of the guide the build found for it.
-const augmentsOf = (comp) => (ownAugments(comp).length ? ownAugments(comp) : ((comp.guide && comp.guide.augments) || []).filter(augmentOf));
+export const augmentsOf = (comp) => (ownAugments(comp).length ? ownAugments(comp) : ((comp.guide && comp.guide.augments) || []).filter(augmentOf));
 // Drops the reader's own augments for a comp, so the guide's show again.
 function useGuideAugments(comp) {
   edits[comp.id] = { ...edits[comp.id], augments: "" };
@@ -294,7 +298,7 @@ const augmentPasses = (id) => augmentMatches(id, { tier: state.augmentTier, stag
 
 // The list of augments beside one augment's page: what it does, the comps it is on, and the
 // comps of the traits the data ties it to.
-function renderAugments() {
+export function renderAugments() {
   showTip(null);
   const all = Object.keys(snap().augments || {});
   const users = new Map();
@@ -476,7 +480,7 @@ const explorableUnits = () => Object.fromEntries(Object.entries(snap().units).fi
 //   "unit: item"           boards where that unit holds that item
 //   "3 star unit"          boards that field the unit at that star level; "unit 3*" too, and
 //                          "3 star unit: item" for the unit at that level holding the item
-function exploreCondition(phrase) {
+export function exploreCondition(phrase) {
   const s = snap();
   const text = phrase.toLowerCase().trim();
   if (!text) return null;
@@ -580,7 +584,7 @@ function exploreTable(title, counts, total, show, ask) {
     <tbody>${rows.join("") || `<tr><td colspan="7" class="note">Nothing is on ${Math.ceil(floor)} of these boards.</td></tr>`}</tbody></table>`;
 }
 
-function renderExplorer() {
+export function renderExplorer() {
   showTip(null);
   loadExplorer();
   const s = snap();
@@ -635,7 +639,6 @@ function renderExplorer() {
 // The filter box belongs to the view: the comps view filters its comps, and the items view
 // filters the units of the item groups. Each keeps its own filters and its own typed text.
 Object.assign(state, { groupFilters: [], groupFilter: "" });
-const filterKeys = () => ({ items: ["groupFilters", "groupFilter"], explorer: ["exploreFilters", "exploreFilter"], augments: ["augmentFilters", "augmentFilter"] })[state.view] || ["filters", "filter"];
 // A unit passes a filter that is part of its name, of one of its traits' names or of its cost:
 // "4", "4 cost" and "cost 4" all list the 4-cost units.
 function unitPasses(id, phrase) {
@@ -645,56 +648,6 @@ function unitPasses(id, phrase) {
   return [unit.name, `${unit.cost} cost`, `cost ${unit.cost}`, ...unit.traits.map(traitName)].some((name) => name.toLowerCase().includes(asked));
 }
 const groupPhrases = () => [...state.groupFilters, state.groupFilter].filter((phrase) => phrase.trim());
-
-function renderFilters() {
-  const [kept] = filterKeys();
-  el("chips").innerHTML = state[kept]
-    .map((filter, index) => `<span class="filter-chip ${state.view === "explorer" && !exploreCondition(filter) ? "unmatched" : ""}">${esc(filter)}<button data-remove="${index}" data-tip="Remove this filter">×</button></span>`)
-    .join("");
-  const asks = { items: "unit, cost or trait", explorer: "unit, item, trait, level 8, 3 star unit, or unit: item", augments: "name, text, trait or tier" }[state.view] || "unit, trait, item, augment or level";
-  el("filter").placeholder = state[kept].length ? "add a filter" : asks;
-  render();
-}
-
-// The browser keeps the open view across a reload.
-const VIEW = "tft-assistant.view";
-state.view = ["items", "planner", "explorer", "augments", "meta"].includes(localStorage.getItem(VIEW)) ? localStorage.getItem(VIEW) : "comps";
-// Shows one comp on the comps view. The list's filters go when they would leave the comp out,
-// because the list opens its first comp in place of one it does not hold.
-function openComp(id) {
-  state.comp = id;
-  if (!visibleComps().some((comp) => comp.id === id)) {
-    state.filters = [];
-    state.filter = "";
-  }
-  setView("comps");
-}
-function setView(view) {
-  state.view = view;
-  localStorage.setItem(VIEW, view);
-  el("filter").value = state[filterKeys()[1]];
-  renderFilters();
-}
-
-function startViews() {
-  el("selection").innerHTML = SNAPSHOTS.map((s, index) => `<option value="${index}">${esc(s.label)}</option>`).join("");
-  el("selection").addEventListener("change", (event) => {
-    state.snapshot = Number(event.target.value);
-    render();
-  });
-  el("tabs").addEventListener("click", (event) => {
-    const tab = event.target.closest("[data-view]");
-    if (tab) setView(tab.dataset.view);
-  });
-  el("detail").addEventListener("click", (event) => {
-    const opened = event.target.closest("[data-open]");
-    if (!opened) return;
-    // A comp on the meta read belongs to the live patch's snapshot, whatever the list shows.
-    if (opened.dataset.snapshot) state.snapshot = Number(el("selection").value = opened.dataset.snapshot);
-    openComp(opened.dataset.open);
-    document.querySelector("#comps li.selected")?.scrollIntoView({ block: "nearest" });
-  });
-}
 
 // A comp counts toward a slam when its boards place well enough to copy.
 const isStrong = (comp) => comp.tier !== "C";
@@ -977,7 +930,7 @@ function searchItems() {
   if (empty) empty.hidden = !rows.length || rows.some((row) => !row.hidden);
 }
 
-function renderItems() {
+export function renderItems() {
   showTip(null);
   el("slams").innerHTML = slamGridHtml() + itemStatsHtml();
   searchItems();
@@ -1024,7 +977,7 @@ function startItems() {
 // The meta read of the live patch: its strongest comps, and the comps whose play rate clearly
 // moved, against the previous patch or, without one, over the patch's last days. The build puts
 // the read on the live patch's snapshot alone, so the tab shows it whatever the list selects.
-function renderMeta() {
+export function renderMeta() {
   showTip(null);
   const index = SNAPSHOTS.findIndex((s) => s.meta);
   if (index < 0) {
@@ -1077,26 +1030,7 @@ function renderMeta() {
   fitWidth();
 }
 
-export function render() {
-  document.body.dataset.view = state.view;
-  for (const tab of el("tabs").children) tab.classList.toggle("on", tab.dataset.view === state.view);
-  const s = snap();
-  const age = s.newest_match ? `newest match ${hoursAgo(s.newest_match)}` : "no matches";
-  // A crawl goes below Master when the top of the ladder is thin, as it is when a set starts.
-  const ranks = (s.below_master || []).map(([platform, tier]) => `${capitalised(tier.split(" ")[0])} ${tier.split(" ")[1] || ""} on ${platform.toUpperCase()}`.replace("  ", " "));
-  const floor = ranks.length ? ` · ranks down to ${ranks.join(", ")}` : "";
-  el("version").textContent = s.version ? `v${s.version}` : "";
-  el("health").textContent = `${s.boards.toLocaleString()} boards · ${pct(s.unclassified)} unclassified · ${age}${floor}`;
-  el("health").title = ranks.length ? "The latest crawl found too few players in Master and above, so it read lower ranks too." : "";
-  // Every view has an open comp, the one the comps tab shows: a click that opens a comp from
-  // another tab changes it and goes there.
-  const comps = visibleComps();
-  if (!comps.some((comp) => comp.id === state.comp)) state.comp = comps.length ? comps[0].id : null;
-  const views = { items: renderItems, planner: renderPlanner, explorer: renderExplorer, augments: renderAugments, meta: renderMeta };
-  (views[state.view] || renderComps)();
-}
-
-function renderComps() {
+export function renderComps() {
   const comps = visibleComps();
   fitNames();
   el("head").innerHTML = COLUMNS.map(([label, sort, column]) => {
@@ -1475,42 +1409,6 @@ const COLUMNS = [
   ["Trend", "trend", "c-trend num"],
 ];
 
-// The Comp column is as wide as the longest name in the snapshot, so a comp renamed to a longer
-// name widens it. The names of every comp count, not only the listed ones, so the column keeps
-// its width while a filter changes the list.
-const NAME_WIDTHS = [90, 360];
-const pen = document.createElement("canvas").getContext("2d");
-let nameWidth = 0;
-function fitNames() {
-  const row = getComputedStyle(el("comps"));
-  pen.font = `${row.fontWeight} ${row.fontSize} ${row.fontFamily}`;
-  const longest = Math.max(0, ...snap().comps.map((comp) => pen.measureText(nameOf(comp)).width));
-  // The 18 pixels are the mark that opens a comp's subcomps.
-  const width = Math.ceil(Math.min(Math.max(longest + 20, NAME_WIDTHS[0]), NAME_WIDTHS[1]));
-  if (width === nameWidth) return;
-  nameWidth = width;
-  document.documentElement.style.setProperty("--name-width", `${width}px`);
-  applyListWidth();
-}
-
-// The detail content keeps one size. It is laid out at the pane's width and wraps to it, and the
-// pane scrolls down when the content is taller. Only a pane too narrow for the widest thing that
-// cannot wrap draws the content smaller, so nothing reaches past the pane's right edge.
-function fitWidth() {
-  const sheet = el("sheet");
-  if (!sheet) return;
-  const pane = el("detail");
-  const padding = getComputedStyle(pane);
-  const width = pane.clientWidth - parseFloat(padding.paddingLeft) - parseFloat(padding.paddingRight);
-  let scale = 1;
-  for (let attempt = 0; attempt < 4; attempt += 1) {
-    sheet.style.zoom = scale;
-    sheet.style.width = `${width / scale}px`;
-    if (sheet.scrollWidth <= sheet.clientWidth) break;
-    scale *= sheet.clientWidth / sheet.scrollWidth;
-  }
-}
-
 let shownComp = null;
 function renderDetail() {
   showTip(null);
@@ -1730,25 +1628,6 @@ function startCompPage() {
   });
 }
 
-// What the reader has written about each comp of this set, as comp id → field → text. It stays
-// null on a page no server keeps edits for, such as one opened from a file, and the page then
-// shows nothing to edit. Every snapshot of a page is of one set, so one request covers them all.
-let edits = null;
-const editsOf = () => `api/edits/${snap().selection.set}`;
-function loadEdits() {
-  fetch(editsOf())
-    .then((reply) => (reply.ok ? reply.json() : null))
-    .then((found) => {
-      if (!found) return;
-      edits = found;
-      render();
-    })
-    .catch(() => {});
-}
-
-// The name a comp goes by: the one the reader gave it, or else the one the analysis derived.
-const nameOf = (comp) => (edits && edits[comp.id] && edits[comp.id].name) || comp.name;
-
 // On a page a server keeps edits for, a click on the name in the comp's heading turns it into a
 // box. Enter or leaving the box keeps the name, Escape drops the change, and an empty box goes
 // back to the derived name.
@@ -1795,16 +1674,6 @@ function startCompName() {
     } else if (box.id === "comp-name" && event.key === "Enter") box.click();
   });
 }
-
-// Saves fields of a comp's edit in one request, and keeps the page's copy in step.
-function putEdits(compId, fields) {
-  const sent = { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(fields) };
-  return fetch(`${editsOf()}/${compId}`, sent).then((reply) => {
-    if (!reply.ok) throw new Error(`the server answered ${reply.status}`);
-    edits[compId] = { ...edits[compId], ...fields };
-  });
-}
-const putEdit = (compId, field, text) => putEdits(compId, { [field]: text });
 
 function move(step) {
   const comps = visibleComps();
@@ -1854,98 +1723,6 @@ function startCompList() {
       event.preventDefault();
       move(event.key === "ArrowDown" ? 1 : -1);
     }
-  });
-}
-
-// The list's width is a number of pixels, or "" for the width the stylesheet gives it. At 0 the
-// comp page is maximized: it has the whole window. The browser keeps the width, and the width to
-// go back to from maximized. The body's `maximized` class follows the width however it was set,
-// so the button in the comp page's corner reads the same after a click and after a drag.
-const LIST_WIDTH = "tft-assistant.list-width";
-const LIST_RESTORE = "tft-assistant.list-restore";
-const NARROWEST_LIST = 260;
-// The list is never wider than the width that shows all of its columns: the Comp column's width
-// and what the stylesheet states for the rest. A wider list would only add empty space and take
-// it from the comp page.
-// The switch for the adjusted column changes this width, so it is read when it is used.
-const otherColumns = () => parseFloat(getComputedStyle(document.body).getPropertyValue("--other-columns"));
-// The comp page's least width leaves the list its full width in a window 1,024 pixels wide.
-const NARROWEST_DETAIL = 300;
-const storedWidth = (key) => (localStorage.getItem(key) ? Number(localStorage.getItem(key)) : "");
-// The browser keeps the width that was asked for, so a list dragged to its full width has it
-// again after a longer name widens the Comp column.
-function applyListWidth() {
-  const asked = storedWidth(LIST_WIDTH);
-  if (asked === "") document.body.style.removeProperty("--list-width");
-  else document.body.style.setProperty("--list-width", `${Math.min(asked, otherColumns() + nameWidth)}px`);
-  document.body.classList.toggle("maximized", asked === 0);
-  fitWidth();
-}
-function setListWidth(asked) {
-  localStorage.setItem(LIST_WIDTH, asked);
-  applyListWidth();
-}
-function maximize(from) {
-  if (from !== 0) localStorage.setItem(LIST_RESTORE, from);
-  setListWidth(0);
-}
-const MAXIMIZE = `<button id="maximize">
-  <span class="grow" data-tip="Give the comp page the whole window"><svg viewBox="0 0 16 16"><path d="M9.5 2H14v4.5M14 2 9 7M6.5 14H2V9.5M2 14l5-5"/></svg></span>
-  <span class="shrink" data-tip="Bring the list back"><svg viewBox="0 0 16 16"><path d="M13.5 7H9V2.5M9 7l5-5M2.5 9H7v4.5M7 9l-5 5"/></svg></span>
-</button>`;
-
-// A drag that passes the middle of the narrowest list maximizes the comp page, and a drag back
-// past it brings the list back. `draggedFrom` is the width to restore after such a drag.
-let draggedFrom = "";
-const ADJUSTED = "tft-assistant.adjusted";
-// The switch shows a column of adjusted averages beside the measured ones, in every table.
-// A table sorted by that column goes back to the measured average when the column goes.
-const showAdjusted = (shown) => {
-  el("adjusted").checked = state.adjusted = shown;
-  document.body.classList.toggle("adjusted", shown);
-  if (!shown && state.sort === "adj") Object.assign(state, { sort: "avg", column: "c-avg num" });
-  if (!shown && state.statSort === "adj") state.statSort = "avg";
-  if (!shown && state.exploreSort === "adj") state.exploreSort = "avg";
-};
-const HIDE_NAMES = "tft-assistant.hide-names";
-const showNames = (shown) => {
-  el("names").checked = shown;
-  document.body.classList.toggle("hide-names", !shown);
-};
-function startLayout() {
-  applyListWidth();
-  addEventListener("resize", fitWidth);
-  el("divider").addEventListener("pointerdown", (event) => {
-    event.target.setPointerCapture(event.pointerId);
-    draggedFrom = storedWidth(LIST_WIDTH);
-    document.body.classList.add("resizing");
-  });
-  el("divider").addEventListener("pointermove", (event) => {
-    if (!document.body.classList.contains("resizing")) return;
-    if (event.clientX < NARROWEST_LIST / 2) maximize(draggedFrom);
-    else setListWidth(Math.round(Math.min(Math.max(event.clientX, NARROWEST_LIST), innerWidth - NARROWEST_DETAIL)));
-  });
-  el("divider").addEventListener("pointerup", () => document.body.classList.remove("resizing"));
-  el("divider").addEventListener("dblclick", () => setListWidth(""));
-  el("detail").addEventListener("click", (event) => {
-    if (!event.target.closest("#maximize")) return;
-    if (document.body.classList.contains("maximized")) setListWidth(storedWidth(LIST_RESTORE));
-    else maximize(storedWidth(LIST_WIDTH));
-  });
-  showAdjusted(Boolean(localStorage.getItem(ADJUSTED)));
-  el("adjusted").addEventListener("change", (event) => {
-    showAdjusted(event.target.checked);
-    if (state.adjusted) localStorage.setItem(ADJUSTED, "1");
-    else localStorage.removeItem(ADJUSTED);
-    applyListWidth();
-    render();
-  });
-  showNames(!localStorage.getItem(HIDE_NAMES));
-  el("names").addEventListener("change", (event) => {
-    showNames(event.target.checked);
-    if (event.target.checked) localStorage.removeItem(HIDE_NAMES);
-    else localStorage.setItem(HIDE_NAMES, "1");
-    fitWidth();
   });
 }
 
@@ -2722,7 +2499,7 @@ function plannerHtml(board) {
     </div></div>`;
 }
 
-function renderPlanner() {
+export function renderPlanner() {
   showTip(null);
   loadExplorer();
   const board = plannerBoard();
@@ -2852,133 +2629,6 @@ function startDragging() {
     heldHex = null;
   });
   el("detail").addEventListener("dragend", () => (heldHex = null));
-}
-
-// The names the filter box can complete in the open view, each as { kind, name, icon }: a name
-// is offered only where the view's filter can match it.
-const COMPLETIONS = 8;
-const SUGGEST_KINDS = ["unit", "trait", "item", "augment"];
-function completable() {
-  const s = snap();
-  const of = {
-    unit: (id) => s.units[id] && { kind: "unit", name: s.units[id].name, icon: s.units[id].icon },
-    trait: (id) => s.traits[id] && { kind: "trait", name: s.traits[id].name, icon: s.traits[id].icon },
-    item: (id) => s.items[id] && { kind: "item", name: s.items[id].name, icon: s.items[id].icon },
-    augment: (id) => s.augments[id] && { kind: "augment", name: s.augments[id].name, icon: s.augments[id].icon, tier: s.augments[id].tier },
-  };
-  const grouped = s.item_groups.flatMap((group) => group.units);
-  // The comps the kept filters leave, so a name taken from the list never empties it.
-  const left = () => {
-    const typed = state.filter;
-    state.filter = "";
-    const comps = visibleComps();
-    state.filter = typed;
-    return comps;
-  };
-  const ids = {
-    comps: (comps = left()) => ({
-      unit: comps.flatMap((comp) => [...comp.core, ...comp.flex.flat().flatMap((p) => p.units)]),
-      trait: comps.flatMap((comp) => comp.traits.map((trait) => trait.trait)),
-      item: comps.flatMap((comp) => [...comp.items.map((pick) => pick.item), ...comp.key_units.flatMap((key) => key.build.map((note) => note.item)), ...comp.specials.map((special) => special.item)]),
-      augment: comps.flatMap(augmentsOf),
-    }),
-    items: () => ({ unit: grouped, trait: grouped.flatMap((id) => unitOf(id).traits) }),
-    augments: () => ({ augment: Object.keys(s.augments), trait: Object.values(s.augments).flatMap((augment) => augment.traits) }),
-    explorer: () => ({ unit: Object.keys(s.units), trait: Object.keys(s.traits), item: (s.item_stats || []).map((stat) => stat.item) }),
-  }[state.view];
-  if (!ids) return [];
-  const found = new Map();
-  for (const [kind, list] of Object.entries(ids())) {
-    for (const id of new Set(list)) {
-      const entry = of[kind](id);
-      if (entry && !found.has(`${kind} ${entry.name}`)) found.set(`${kind} ${entry.name}`, entry);
-    }
-  }
-  return [...found.values()];
-}
-// The names that complete what is typed: the ones that start with it, then the ones with a word
-// that starts with it, then the ones that hold it.
-function completions(typed) {
-  const text = typed.trim().toLowerCase();
-  if (!text) return [];
-  const rank = (name) => (name.startsWith(text) ? 0 : name.split(/\s+/).some((word) => word.startsWith(text)) ? 1 : name.includes(text) ? 2 : 3);
-  return completable()
-    .map((entry) => [rank(entry.name.toLowerCase()), entry])
-    .filter(([ranked]) => ranked < 3)
-    .sort((a, b) => a[0] - b[0] || SUGGEST_KINDS.indexOf(a[1].kind) - SUGGEST_KINDS.indexOf(b[1].kind) || a[1].name.localeCompare(b[1].name))
-    .slice(0, COMPLETIONS)
-    .map(([, entry]) => entry);
-}
-Object.assign(state, { suggested: [], suggestAt: -1 });
-function drawSuggestions(open = document.activeElement === el("filter")) {
-  state.suggested = open ? completions(el("filter").value) : [];
-  state.suggestAt = Math.min(state.suggestAt, state.suggested.length - 1);
-  const list = el("suggestions");
-  list.hidden = !state.suggested.length;
-  list.innerHTML = state.suggested
-    .map((entry, at) => {
-      const picture = entry.icon ? `<img src="${esc(entry.icon)}" alt="">` : `<span class="blank">${esc(entry.name.slice(0, 1))}</span>`;
-      return `<li data-suggest="${at}" class="${at === state.suggestAt ? "on" : ""}"><span class="suggest-icon suggest-${entry.kind}">${picture}</span><span class="suggest-name">${esc(entry.name)}</span><span class="note">${entry.kind}</span></li>`;
-    })
-    .join("");
-}
-// Keeps a suggestion as a filter, in place of what is typed.
-function takeSuggestion(at) {
-  const [kept, typed] = filterKeys();
-  state[kept].push(state.suggested[at].name);
-  el("filter").value = state[typed] = "";
-  state.suggestAt = -1;
-  renderFilters();
-  drawSuggestions();
-}
-function startFilterBox() {
-  el("suggestions").addEventListener("mousedown", (event) => {
-    const picked = event.target.closest("[data-suggest]");
-    // The box keeps its focus, so a second filter can follow.
-    event.preventDefault();
-    if (picked) takeSuggestion(Number(picked.dataset.suggest));
-  });
-  el("filter").addEventListener("focus", () => drawSuggestions(true));
-  el("filter").addEventListener("blur", () => drawSuggestions(false));
-  el("filter").addEventListener("input", (event) => {
-    state[filterKeys()[1]] = event.target.value;
-    state.suggestAt = -1;
-    render();
-    drawSuggestions();
-  });
-  // Enter keeps the typed filter and starts another. Backspace in an empty box removes the last kept one.
-  // The arrow keys move through the suggestions, Enter or Tab takes the marked one, and Escape closes them.
-  el("filter").addEventListener("keydown", (event) => {
-    const box = event.target;
-    const [kept, typed] = filterKeys();
-    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-    if (step && state.suggested.length) {
-      event.preventDefault();
-      state.suggestAt = (state.suggestAt + step + state.suggested.length + (state.suggestAt < 0 && step < 0 ? 1 : 0)) % state.suggested.length;
-      drawSuggestions();
-    } else if ((event.key === "Enter" || event.key === "Tab") && state.suggestAt >= 0) {
-      event.preventDefault();
-      takeSuggestion(state.suggestAt);
-    } else if (event.key === "Escape" && state.suggested.length) {
-      drawSuggestions(false);
-    } else if (event.key === "Enter" && box.value.trim()) {
-      state[kept].push(box.value.trim());
-      box.value = state[typed] = "";
-      renderFilters();
-      drawSuggestions();
-    } else if (event.key === "Backspace" && !box.value && state[kept].length) {
-      state[kept].pop();
-      renderFilters();
-    }
-  });
-  el("filters").addEventListener("click", (event) => {
-    const remove = event.target.closest("[data-remove]");
-    if (remove) {
-      state[filterKeys()[0]].splice(Number(remove.dataset.remove), 1);
-      renderFilters();
-    }
-    el("filter").focus();
-  });
 }
 
 startLayout();
