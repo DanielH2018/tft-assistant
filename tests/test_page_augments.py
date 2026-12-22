@@ -1,0 +1,82 @@
+"""The Augments tab, and the augments on a comp's page."""
+
+import re
+
+import pytest
+from playwright.sync_api import expect
+
+
+@pytest.fixture
+def augments(app):
+    app.tab("Augments")
+    expect(app.page.locator("#augments li").first).to_be_visible()
+    return app
+
+
+def listed(app):
+    return app.page.locator("#augments li .augment-name")
+
+
+def on_comp(app):
+    return app.section("Augments").locator(".augment-chip .augment-name")
+
+
+def test_the_buttons_and_the_filter_box_narrow_the_list(augments):
+    press = lambda name: augments.page.locator("#augments").get_by_role("button", name=name).click()
+    expect(listed(augments)).to_have_text(["High Water", "Kelp Reef", "Kindling", "Odd Relic", "Second Dawn"])
+
+    press("Gold")
+    expect(listed(augments)).to_have_text(["High Water", "Kelp Reef"])
+
+    press("4-2")
+    expect(listed(augments)).to_have_text(["Kelp Reef"])
+
+    press("All tiers")
+    expect(listed(augments)).to_have_text(["Kelp Reef", "Second Dawn"])
+
+    press("Any stage")
+    augments.page.locator("#filter").press_sequentially("ember")
+    expect(listed(augments)).to_have_text(["Kindling"])
+
+
+def test_an_augment_lists_the_comps_it_is_on_and_offers_the_comps_of_its_trait(augments):
+    augments.page.locator("#augments li", has_text="Kindling").click()
+    expect(augments.section("What it does")).to_contain_text("Ember units start with more Attack Damage.")
+    expect(augments.section("Comps").locator(".plays")).to_have_text([re.compile("Ember Cinder")])
+
+    augments.page.locator("#augments li", has_text="High Water").click()
+    expect(augments.section("Comps").locator(".plays")).to_have_count(0)
+    # The page shows the change before the server has it.
+    with augments.page.expect_response("**/api/edits/99/*"):
+        augments.section("Trait comps").locator(".augment-chip", has_text="Tide Riptide").get_by_role("button").click()
+
+    expect(augments.section("Comps").locator(".plays")).to_have_text([re.compile("Tide Riptide")])
+    augments.load()
+    expect(augments.page.locator("#augments li", has_text="High Water")).to_contain_text("1 comp")
+
+
+def test_a_comp_shows_its_guides_augments_until_the_reader_picks_their_own(app):
+    app.open_comp("Ember Cinder")
+    expect(on_comp(app)).to_have_text(["Kindling", "Kelp Reef"])
+
+    app.section("Augments").get_by_role("button", name="Edit").click()
+    picker = app.page.locator("#picker")
+    picker.locator("#picker-search").press_sequentially("dawn")
+    picker.locator("#picker-grid .picker-tile").click()
+    picker.locator("#picker-chosen .picker-tile", has_text="Kindling").click()
+    expect(picker.locator("#picker-chosen .picker-tile")).to_have_text([re.compile("Kelp Reef"), re.compile("Second Dawn")])
+    app.page.keyboard.press("Escape")
+
+    expect(picker).to_have_count(0)
+    expect(on_comp(app)).to_have_text(["Kelp Reef", "Second Dawn"])
+    app.section("Augments").get_by_role("button", name="Use the guide's").click()
+    expect(on_comp(app)).to_have_text(["Kindling", "Kelp Reef"])
+
+
+def test_an_augment_on_a_comps_page_opens_on_the_augments_tab(app):
+    app.open_comp("Ember Cinder")
+
+    on_comp(app).filter(has_text="Kelp Reef").click()
+
+    expect(app.detail.locator("h1")).to_contain_text("Kelp Reef")
+    expect(app.page.locator("#augments li.selected")).to_contain_text("Kelp Reef")

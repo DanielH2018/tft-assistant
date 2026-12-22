@@ -1,16 +1,26 @@
-"""Boards with two planted comps, for the tests that run the real clustering."""
+"""Boards with two planted comps for the tests that run the real clustering, and the page in a browser."""
 
 import random
+import threading
+from dataclasses import dataclass
+from http.server import SimpleHTTPRequestHandler
 
 import pytest
+from made_up_set import NOW, Site, write_site
+from playwright.sync_api import Locator, Page, expect
 
 from tft_assistant.boards import Board, BoardUnit, RiotTrait
+from tft_assistant.edits import Edits
+from tft_assistant.serve import server
 from tft_assistant.static_data import Augment, Breakpoint, Item, StaticData, Trait, Unit
 
 A_CORE = [f"A{n}" for n in range(1, 7)]
 B_CORE = [f"B{n}" for n in range(1, 9)]
 B_CARRIES = ["B1", "B3"]
 FILLERS = [f"F{n}" for n in range(60)]
+
+# A busy machine can take more than the default 5 seconds to draw the page. A test that passes never waits for it.
+expect.set_options(timeout=10_000)
 
 
 @pytest.fixture(scope="session")
@@ -80,3 +90,93 @@ def planted_boards():
         + [_board(rng.sample(FILLERS, 9), 8, carry=None, items=[]) for _ in range(20)]
         + [_board(A_CORE[:5], 8, carry=None, items=[]) for _ in range(10)]
     )
+
+
+@pytest.fixture(scope="session")
+def site(tmp_path_factory) -> Site:
+    """The invented set's built page."""
+    return write_site(tmp_path_factory.mktemp("site"), tmp_path_factory.mktemp("scratch"))
+
+
+@pytest.fixture(scope="session")
+def browser_context_args(browser_context_args):
+    return {**browser_context_args, "viewport": {"width": 1920, "height": 1080}}
+
+
+@pytest.fixture
+def running():
+    """Runs servers in the background until the test ends, and gives each one's address."""
+    made = []
+
+    def run(one):
+        threading.Thread(target=one.serve_forever, daemon=True).start()
+        made.append(one)
+        return f"http://127.0.0.1:{one.server_address[1]}"
+
+    yield run
+    for one in made:
+        one.shutdown()
+        one.server_close()
+
+
+@dataclass(frozen=True)
+class App:
+    """The page of the invented set, open in a browser on a server that keeps its edits."""
+
+    page: Page
+    site: Site
+    address: str
+
+    @property
+    def live(self) -> dict:
+        return self.site.snapshots[0]
+
+    @property
+    def detail(self) -> Locator:
+        return self.page.locator("#detail")
+
+    @property
+    def rows(self) -> Locator:
+        """The comp list's rows, subcomps left out."""
+        return self.page.locator("#comps li:not(.sub)")
+
+    def comp(self, name: str) -> dict:
+        return next(comp for comp in self.live["comps"] if comp["name"] == name)
+
+    def section(self, title: str) -> Locator:
+        return self.detail.locator(f'section[data-section="{title}"]')
+
+    def fold(self, title: str) -> None:
+        """Clicks a section's heading at its first letter: the middle of a short one is its "i"."""
+        self.section(title).locator("h2").click(position={"x": 5, "y": 5})
+
+    def tab(self, name: str) -> None:
+        self.page.locator("#tabs").get_by_text(name, exact=True).click()
+
+    def load(self) -> None:
+        """Loads the page, or loads it again, and waits until it has read the edits."""
+        with self.page.expect_response("**/api/edits/*"):
+            self.page.goto(self.address)
+
+    def open_comp(self, name: str) -> None:
+        self.rows.filter(has_text=name).click()
+        expect(self.detail.locator("h1")).to_contain_text(name)
+
+
+@pytest.fixture
+def app(site, page, running, tmp_path, monkeypatch):
+    """The page at its Comps tab, on a comp whose name can be edited.
+
+    The test fails when the script throws, or when the page asks for anything outside its server.
+    """
+    monkeypatch.setattr(SimpleHTTPRequestHandler, "log_message", lambda *_: None)
+    address = running(server(site.path, Edits(tmp_path / "edits.db"), 0))
+    faults = []
+    page.on("pageerror", lambda error: faults.append(f"the script threw: {error}"))
+    page.on("request", lambda sent: sent.url.startswith((address, "data:")) or faults.append(f"the page asked for {sent.url}"))
+    page.clock.set_fixed_time(NOW)
+    opened = App(page, site, address)
+    opened.load()
+    expect(page.locator("#comp-name")).to_be_visible()
+    yield opened
+    assert faults == []

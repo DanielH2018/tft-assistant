@@ -1,0 +1,66 @@
+// What a filter of the Explorer tab asks of a board.
+
+import { itemName, traitName, unitOf } from "js/lookups.js";
+import { snap } from "js/state.js";
+
+// The thing a name names: the one whose name is the text, or starts with it, or holds it, the
+// shortest name first.
+function named(table, text, nameOf_) {
+  const found = Object.keys(table)
+    .map((id) => [id, nameOf_(id).toLowerCase()])
+    .filter(([, name]) => name.includes(text))
+    .sort((a, b) => Number(b[1] === text) - Number(a[1] === text) || Number(b[1].startsWith(text)) - Number(a[1].startsWith(text)) || a[1].length - b[1].length);
+  return found.length ? found[0][0] : null;
+}
+// A unit as a filter names it: its name, with a star level before or after it or none.
+const STARRED = /^(?:(\d)\s*(?:\*|★|-?\s*stars?)\s+(.+)|(.+?)\s+(\d)\s*(?:\*|★|-?\s*stars?))$/;
+function namedUnit(text) {
+  const starred = text.match(STARRED);
+  const unit = named(explorableUnits(), (starred ? starred[2] || starred[3] : text).trim(), (id) => unitOf(id).name);
+  return unit ? { unit, stars: starred ? Number(starred[1] || starred[4]) : null } : null;
+}
+const starsPass = (unit, condition) => unit.id === condition.unit && (!condition.stars || unit.stars === condition.stars);
+const explorableUnits = () => Object.fromEntries(Object.entries(snap().units).filter(([, unit]) => unit.traits.length));
+// A filter, or null when it names nothing. A filter is one of:
+//   a unit's name          boards that field the unit
+//   an item's name         boards where a unit holds the item
+//   a trait's name         boards where the trait reaches a breakpoint; "4 elderwood" asks for 4
+//   "level 8"              boards at that level
+//   "unit: item"           boards where that unit holds that item
+//   "3 star unit"          boards that field the unit at that star level; "unit 3*" too, and
+//                          "3 star unit: item" for the unit at that level holding the item
+export function exploreCondition(phrase) {
+  const s = snap();
+  const text = phrase.toLowerCase().trim();
+  if (!text) return null;
+  const level = text.match(/^(?:level|lvl)\s*(\d+)$/);
+  if (level) return { kind: "level", level: Number(level[1]) };
+  if (text.includes(":")) {
+    const [unitText, itemText] = text.split(":").map((part) => part.trim());
+    const unit = namedUnit(unitText);
+    const item = itemText && named(s.items, itemText, itemName);
+    return unit && item ? { kind: "holds", ...unit, item } : null;
+  }
+  if (STARRED.test(text)) {
+    const unit = namedUnit(text);
+    return unit ? { kind: "unit", ...unit } : null;
+  }
+  const counted = text.match(/^(\d+)\s+(.+)$/);
+  if (counted) {
+    const trait = named(s.traits, counted[2], traitName);
+    return trait ? { kind: "trait", trait, at: Number(counted[1]) } : null;
+  }
+  const unit = namedUnit(text);
+  if (unit) return { kind: "unit", ...unit };
+  const item = named(s.items, text, itemName);
+  if (item) return { kind: "item", item };
+  const trait = named(s.traits, text, traitName);
+  return trait ? { kind: "trait", trait, at: 1 } : null;
+}
+export function boardPasses(board, condition) {
+  if (condition.kind === "level") return board.level === condition.level;
+  if (condition.kind === "unit") return board.units.some((unit) => starsPass(unit, condition));
+  if (condition.kind === "item") return board.units.some((unit) => unit.items.includes(condition.item));
+  if (condition.kind === "holds") return board.units.some((unit) => starsPass(unit, condition) && unit.items.includes(condition.item));
+  return (board.traits.get(condition.trait) || 0) >= condition.at;
+}
