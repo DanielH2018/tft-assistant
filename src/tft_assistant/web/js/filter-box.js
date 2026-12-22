@@ -1,6 +1,7 @@
 // The filter box: the filters each tab keeps, and the names the box suggests.
 
-import { augmentsOf, exploreCondition, visibleComps } from "js/app.js";
+import { augmentsOf, exploreCondition } from "js/app.js";
+import { visibleComps } from "js/comp-list.js";
 import { el, esc } from "js/html.js";
 import { unitOf } from "js/lookups.js";
 import { snap, state } from "js/state.js";

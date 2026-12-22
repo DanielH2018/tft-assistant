@@ -1,149 +1,30 @@
 // Starts the page: each part of it first, then the open tab.
 
+import { activeTraits, CORNER_IN, freeHexFor, HEXES, miniBoardHtml } from "js/boards.js";
+import { startCategories } from "js/categories.js";
+import { SORTS, startCompList } from "js/comp-list.js";
+import { startCompName } from "js/comp-name.js";
+import { startCompPage } from "js/comp-page.js";
+import { EARLY_STAGES, ownEarly, startEarlyBoards } from "js/early-boards.js";
 import { edits, loadEdits, nameOf, putEdit, putEdits } from "js/edits.js";
-import {
-  ADJ_TIP, adjusted, delta, deltaCell, hoursAgo, placementGap, trendCell, trendLine, trendOf, windowText,
-} from "js/figures.js";
+import { ADJ_TIP, adjusted, deltaCell, hoursAgo, windowText } from "js/figures.js";
 import { renderFilters, startFilterBox } from "js/filter-box.js";
 import { showTip, startHover, tintedHtml } from "js/hover.js";
-import { capitalised, el, esc, pct, tipOf } from "js/html.js";
-import { fitNames, fitWidth, MAXIMIZE, startLayout } from "js/layout.js";
+import { el, esc, pct, tipOf } from "js/html.js";
+import { fitWidth, MAXIMIZE, startLayout } from "js/layout.js";
 import {
   augmentOf, builtBy, compOf, hasTeamCodes, holdersOf, itemHolders, itemName, openedComp, rosterUnits,
   traitName, unitOf,
 } from "js/lookups.js";
+import { startNotes } from "js/notes.js";
+import { moveUnit, placesOf, startPositions } from "js/positions.js";
 import { section, startSections } from "js/sections.js";
 import { snap, SNAPSHOTS, state } from "js/state.js";
+import { copyText, TEAM_PLACES, teamCodeOf } from "js/team.js";
 import { itemIcon, traitCard, unitTile, unitTip } from "js/tiles.js";
 import { render, setView, startViews, VIEW } from "js/views.js";
 
 const STAT_HOLDERS = 4;
-
-// Everything the filter box searches in a comp: its name, style, level, units, items, traits and categories.
-function searchedNames(comp) {
-  const units = [...comp.core, ...comp.flex.flat().flatMap((p) => p.units)].map((id) => unitOf(id).name);
-  const built = [
-    ...comp.items.map((pick) => pick.item),
-    ...comp.key_units.flatMap((key) => key.build.map((note) => note.item)),
-    ...comp.specials.map((special) => special.item),
-  ].map((id) => (snap().items[id] || { name: id }).name);
-  const names = [nameOf(comp), comp.name, comp.style, `level ${comp.roll_level}`, ...units, ...built, ...comp.traits.map((t) => traitName(t.trait)), ...categoriesOf(comp).map(categoryName), ...augmentsOf(comp).map((id) => augmentOf(id).name)];
-  return names.map((name) => name.toLowerCase());
-}
-
-// A filter that is part of one name, such as "fae emblem", lists the comps with that name. Any
-// other filter lists the comps that hold every one of its words somewhere. The list shows the
-// comps that pass every kept filter and the one being typed.
-export function visibleComps() {
-  const filters = [...state.filters, state.filter].map((filter) => filter.trim().toLowerCase()).filter(Boolean);
-  const comps = snap().comps.map((comp) => [comp, searchedNames(comp)]);
-  const passing = (phrase) => {
-    const words = phrase.split(/\s+/);
-    const named = comps.filter(([, names]) => names.some((name) => name.includes(phrase)));
-    return new Set(named.length ? named : comps.filter(([, names]) => words.every((word) => names.some((name) => name.includes(word)))));
-  };
-  const passes = filters.map(passing);
-  return comps
-    .filter((entry) => passes.every((passed) => passed.has(entry)))
-    .map(([comp]) => comp)
-    .sort((a, b) => (state.ascending ? -1 : 1) * SORTS[state.sort](a, b));
-}
-
-// The list leaves out the comps few boards play, until its first switch asks for them. A comp of
-// 0.3% of boards can read as the best on the list from sixty boards.
-const LOW_PLAY = 0.01;
-const SHOW_LOW_PLAY = "tft-assistant.low-play";
-const EXPAND_ALL = "tft-assistant.expand-all";
-state.lowPlay = localStorage.getItem(SHOW_LOW_PLAY) === "1";
-state.expandAll = localStorage.getItem(EXPAND_ALL) === "1";
-// The comps whose rows differ from what the second switch says: opened while it is off, or
-// closed while it is on.
-state.flipped = new Set();
-const isListed = (comp) => state.lowPlay || comp.share >= LOW_PLAY;
-
-// A subcomp is a whole board of the comp: its core and the units that fill the places the core
-// leaves at the comp's level. The snapshot lists the commonest, most played first. Two subcomps
-// of a comp can share boards, since a board can field more units than the level.
-const subcompsOf = (comp) => comp.subcomps || [];
-const isExpanded = (comp) => state.expandAll !== state.flipped.has(comp.id);
-function subcompRow(comp, sub) {
-  const names = sub.units.map((id) => unitOf(id).name).join(", ");
-  return `<li data-id="${comp.id}" class="comp-row sub" ${tipOf(`${nameOf(comp)} with ${names}: ${pct(sub.share)} of its boards`)}>
-    <span class="c-tier"></span>
-    <span class="c-name">+ ${esc(names)}</span>
-    <span class="c-level"></span>
-    <span class="c-core">${sub.units.map((id) => unitTile(id, "s")).join("")}</span>
-    <span class="c-avg num">${sub.avg_placement.toFixed(2)}</span>
-    <span class="c-adj num"></span>
-    <span class="c-top4 num">${pct(sub.top4)}</span>
-    <span class="c-win num">${pct(sub.win_rate)}</span>
-    <span class="c-play num">${(comp.share * sub.share * 100).toFixed(1)}%</span>
-  </li>`;
-}
-
-// A category groups comps that want the same thing from a game. The snapshot derives each comp's
-// categories by rule, and the reader's edit changes them: a list where `-reroll` takes the comp
-// out of a derived category and any other entry puts it in one.
-const CATEGORY_NAMES = { reroll: "Reroll", "fast-9": "Fast 9", items: "Item Dependent" };
-const CATEGORY_TIPS = {
-  reroll: "The comp takes units to three stars, so it rolls at a low level.",
-  "fast-9": "The comp levels to 9 before it rolls.",
-  items: "The comp's carry has an item its boards place clearly worse without.",
-};
-const TRAIT_CATEGORY = "trait:";
-const categoryName = (category) =>
-  category.startsWith(TRAIT_CATEGORY) ? traitName(category.slice(TRAIT_CATEGORY.length)) : CATEGORY_NAMES[category] || capitalised(category);
-const categoryTip = (category) =>
-  category.startsWith(TRAIT_CATEGORY)
-    ? `The comp fields ${categoryName(category)} as a vertical.`
-    : CATEGORY_TIPS[category] || "A category you added.";
-const ownCategories = (comp) =>
-  ((edits && edits[comp.id] && edits[comp.id].categories) || "").split(",").map((entry) => entry.trim()).filter(Boolean);
-function categoriesOf(comp) {
-  const own = ownCategories(comp);
-  const kept = comp.categories.filter((category) => !own.includes(`-${category}`));
-  return [...new Set([...kept, ...own.filter((entry) => !entry.startsWith("-"))])];
-}
-
-// The categories of the selection's comps with the count of comps in each, the fixed ones first
-// and then the traits by name.
-function categoryCounts() {
-  const counts = new Map();
-  for (const comp of snap().comps) for (const category of categoriesOf(comp)) counts.set(category, (counts.get(category) || 0) + 1);
-  const rank = (category) => (category.startsWith(TRAIT_CATEGORY) ? 1 : 0);
-  return [...counts].sort(([a], [b]) => rank(a) - rank(b) || categoryName(a).localeCompare(categoryName(b)));
-}
-
-// The category the reader named, as its stored form: a known category by its shown name, or else
-// the text as a category of their own.
-function categoryNamed(text) {
-  const wanted = text.trim().toLowerCase().replace(/,/g, " ").replace(/^-+/, "");
-  const traits = Object.keys(snap().traits).map((id) => `${TRAIT_CATEGORY}${id}`);
-  return [...Object.keys(CATEGORY_NAMES), ...traits].find((category) => categoryName(category).toLowerCase() === wanted) || wanted;
-}
-
-// Puts the comp in the category or takes it out, as the smallest change to the reader's list.
-function setCategory(comp, category, member) {
-  const derived = comp.categories.includes(category);
-  const own = ownCategories(comp).filter((entry) => entry !== category && entry !== `-${category}`);
-  if (member !== derived) own.push(member ? category : `-${category}`);
-  return putEdit(comp.id, "categories", own.join(",")).then(render);
-}
-
-function categoriesHtml(comp) {
-  const mine = categoriesOf(comp);
-  if (!edits && !mine.length) return "";
-  const chips = mine.map((category) => {
-    const remove = edits ? `<button data-uncategory="${esc(category)}" data-tip="Take this comp out of the category">×</button>` : "";
-    return `<span class="filter-chip" ${tipOf(categoryTip(category))}>${esc(categoryName(category))}${remove}</span>`;
-  });
-  const known = categoryCounts().filter(([category]) => !mine.includes(category));
-  const add = edits
-    ? `<input id="add-category" list="known-categories" maxlength="40" placeholder="add a category" ${tipOf("Enter puts this comp in the category. A name no category has starts one.")}>
-       <datalist id="known-categories">${known.map(([category]) => `<option value="${esc(categoryName(category))}">`).join("")}</datalist>`
-    : "";
-  return `<p class="categories">${chips.join("")}${add}<span class="note edit-state"></span></p>`;
-}
 
 // No match says which augments a board took, so the page derives nothing about them. It lists
 // the set's augments from the static data, and the reader says which ones a comp wants: a comp's
@@ -203,7 +84,7 @@ function augmentIcon(id) {
 
 // A comp's augments, each with a button that takes it off, and a box that adds one by name. On a
 // page that cannot save, the list alone; nothing where it is empty.
-function augmentsHtml(comp) {
+export function augmentsHtml(comp) {
   const mine = augmentsOf(comp);
   if (!edits && !mine.length) return "";
   const chips = mine.map(
@@ -218,7 +99,7 @@ function augmentsHtml(comp) {
       : "";
   return `<div class="augment-row">${chips.join("")}${add}${back}</div>`;
 }
-const AUGMENTS_INFO = "The augments for this comp. No match records augments, so they come from TFT Academy's guide for the comp, where it has one, until you choose your own.\nThe guide's advice is in the comp's notes.\nThe button opens every augment with its picture: click one to put it on the comp, and again to take it off. An augment's × takes it off too.";
+export const AUGMENTS_INFO = "The augments for this comp. No match records augments, so they come from TFT Academy's guide for the comp, where it has one, until you choose your own.\nThe guide's advice is in the comp's notes.\nThe button opens every augment with its picture: click one to put it on the comp, and again to take it off. An augment's × takes it off too.";
 
 function startAugments() {
   el("detail").addEventListener("click", (event) => {
@@ -1030,726 +911,10 @@ export function renderMeta() {
   fitWidth();
 }
 
-export function renderComps() {
-  const comps = visibleComps();
-  fitNames();
-  el("head").innerHTML = COLUMNS.map(([label, sort, column]) => {
-    const cell = `class="${column} ${column === state.column ? "sorted" : ""}"`;
-    const arrow = column === state.column ? `<span class="arrow">${state.ascending ? "▲" : "▼"}</span>` : "";
-    const shown = label;
-    const tip = column.startsWith("c-adj") ? tipOf(ADJ_TIP) : column.startsWith("c-trend") ? tipOf(`The points of play rate a comp gained in the last ${windowText(snap().recent_days)} of these matches, against the time before. An arrow marks a change beyond noise.`) : "";
-    return sort ? `<button data-sort="${sort}" data-column="${column}" ${cell} ${tip}>${shown}${arrow}</button>` : `<span ${cell}>${shown}</span>`;
-  }).join("");
-  el("low-play").checked = state.lowPlay;
-  el("expand-all").checked = state.expandAll;
-  const low = comps.filter((comp) => comp.share < LOW_PLAY).length;
-  el("low-play-label").textContent = `Show low play rate comps${low ? ` (${low})` : ""}`;
-  el("comps").innerHTML = comps
-    .filter(isListed)
-    .map(
-      (comp) => `<li data-id="${comp.id}" class="comp-row ${comp.id === state.comp ? "selected" : ""}">
-        <span class="c-tier"><span class="tier t${comp.tier}">${comp.tier}</span></span>
-        <span class="c-name">${subcompsOf(comp).length ? `<button class="expand" data-expand="${comp.id}" title="${isExpanded(comp) ? "Hide" : "List"} its subcomps">${isExpanded(comp) ? "▾" : "▸"}</button>` : `<span class="no-subs"></span>`}${esc(nameOf(comp))}</span>
-        <span class="c-level">${comp.roll_level}</span>
-        <span class="c-core">${comp.core.map((id) => unitTile(id, "s")).join("")}</span>
-        <span class="c-avg num">${comp.avg_placement.toFixed(2)}</span>
-        <span class="c-adj num">${adjusted(comp)}</span>
-        <span class="c-top4 num">${pct(comp.top4)}</span>
-        <span class="c-win num">${pct(comp.win_rate)}</span>
-        <span class="c-play num">${(comp.share * 100).toFixed(1)}%</span>
-        ${trendCell(comp)}
-      </li>${isExpanded(comp) ? subcompsOf(comp).map((sub) => subcompRow(comp, sub)).join("") : ""}`,
-    )
-    .join("");
-  renderDetail();
-}
-
-// Where each unit stands on a board nobody has positioned by hand, as "row,column" → unit. A match
-// records no positions, so each unit takes its usual row: row 0 is the front. A row lines up its
-// carries first and then its costliest units. The back row fills from a corner, so a carry stands
-// in it, and the other rows fill from the centre, so a tank stands there. A row with more units
-// than columns passes the extras to the next row inward.
-const ROWS = 4;
-const CENTRE_OUT = [3, 2, 4, 1, 5, 0, 6];
-const CORNER_IN = [0, 1, 2, 3, 4, 5, 6];
-function standing(units, carries) {
-  const rows = Array.from({ length: ROWS }, () => []);
-  for (const id of units) rows[unitOf(id).row ?? ROWS - 1].push(id);
-  const rank = (id) => [carries.includes(id) ? 0 : 1, -unitOf(id).cost];
-  const placed = {};
-  for (const row of [0, ROWS - 1, 1, ROWS - 2]) {
-    const line = rows[row].sort((a, b) => rank(a)[0] - rank(b)[0] || rank(a)[1] - rank(b)[1] || (a < b ? -1 : 1));
-    rows[row < ROWS / 2 ? row + 1 : row - 1].push(...line.slice(CORNER_IN.length));
-    const columns = row === ROWS - 1 ? CORNER_IN : CENTRE_OUT;
-    line.slice(0, columns.length).forEach((id, place) => (placed[`${row},${columns[place]}`] = id));
-  }
-  return placed;
-}
-
-const HEXES = Array.from({ length: ROWS }, (_, row) => CORNER_IN.map((column) => `${row},${column}`)).flat();
-
-// The places the reader gave a comp's units, as unit → "row,column". It is the `board` field of the
-// comp's edit, and it keeps a place for a flex unit that is not picked just now.
-function ownPlaces(comp) {
-  try {
-    const kept = JSON.parse((edits && edits[comp.id] && edits[comp.id].board) || "{}");
-    return kept && typeof kept === "object" ? kept : {};
-  } catch {
-    return {};
-  }
-}
-
-// Where the comp's units stand, as "row,column" → unit: each unit the reader placed stands there,
-// and every other unit takes its derived place, or the nearest free hex when that one is taken.
-function placesOf(comp) {
-  const units = teamUnits(comp);
-  const own = ownPlaces(comp);
-  const placed = {};
-  for (const id of units) if (HEXES.includes(own[id]) && !placed[own[id]]) placed[own[id]] = id;
-  const kept = new Set(Object.values(placed));
-  const far = (hex, from) => {
-    const [row, column] = hex.split(",").map(Number);
-    const [fromRow, fromColumn] = from.split(",").map(Number);
-    return Math.abs(row - fromRow) * CORNER_IN.length + Math.abs(column - fromColumn);
-  };
-  for (const [hex, id] of Object.entries(standing(units, comp.carries))) {
-    if (kept.has(id)) continue;
-    const free = HEXES.filter((candidate) => !placed[candidate]).sort((a, b) => far(a, hex) - far(b, hex))[0];
-    if (free) placed[free] = id;
-  }
-  return placed;
-}
-
-// A page that can save edits lets the reader drag a unit to another hex. Dropping it on a unit
-// swaps the two.
-function boardHtml(comp) {
-  const at = placesOf(comp);
-  const lines = [0, 1, 2, 3].map((row) => {
-    const hexes = CORNER_IN.map((column) => {
-      const id = at[`${row},${column}`];
-      const unit = id && unitOf(id);
-      const image = unit && unit.icon ? `<img src="${esc(unit.icon)}" alt="" draggable="false">` : "";
-      return `<span class="hex" data-hex="${row},${column}" ${id && edits ? `draggable="true"` : ""} ${id ? `data-unit="${esc(id)}" ${unitTip(id)}` : ""}>${image}</span>`;
-    });
-    return `<div class="line">${hexes.join("")}</div>`;
-  });
-  const mine = Object.keys(ownPlaces(comp)).length > 0;
-  const how = edits ? "Drag a unit to another hex to place it; the page keeps your places for this comp." : "";
-  const about = mine
-    ? "Your own places for these units. A unit you have not placed stands in the row of its attack range."
-    : "The core and the picked flex units, each in the row of its attack range.";
-  const reset = mine ? `<button id="reset-board" ${tipOf("Forget your places for this comp and show the derived ones.")}>Derived positions</button>` : "";
-  return `<div class="board-box"><div class="board" ${tipOf(about, "The front row is at the top.", how)}>${lines.join("")}</div>
-    <p class="note">${mine ? "your positions" : "derived positions"} ${reset}<span class="edit-state"></span></p></div>`;
-}
-
-// Moves the unit on one hex to another, swaps with a unit already there, and saves every unit's
-// place, so the board stays as the reader left it when the derived places change with the data.
-function moveUnit(comp, from, to) {
-  const at = placesOf(comp);
-  if (from === to || !at[from]) return;
-  [at[from], at[to]] = [at[to], at[from]];
-  const own = ownPlaces(comp);
-  for (const [hex, id] of Object.entries(at)) if (id) own[id] = hex;
-  saveBoard(comp, JSON.stringify(own));
-}
-
-function saveBoard(comp, text) {
-  putEdit(comp.id, "board", text)
-    .then(() => {
-      const box = el("detail").querySelector(".board-box");
-      if (box && state.comp === comp.id) box.outerHTML = boardHtml(comp);
-    })
-    .catch((error) => {
-      const shown = el("detail").querySelector(".board-box .edit-state");
-      if (shown) shown.textContent = `not saved: ${error.message}`;
-    });
-}
-
-function startPositions() {
-  el("detail").addEventListener("click", (event) => {
-    if (openedComp() && event.target.closest("#reset-board")) saveBoard(openedComp(), "");
-  });
-}
-
-const SHOWN_IN_A_GROUP = 9;
-const ITEM_ROWS = 6;
-
-// The notes a comp starts with, as [kind, line]: the advice of its guide, then a line for each
-// thing the comp's own numbers can say:
-// the components to take, who holds the carry's items until the carry arrives, when to roll, and
-// where boards end. The kind names a line across builds, while its words change with the data.
-function proposedPlan(comp) {
-  const names = (ids) => ids.map((id) => unitOf(id).name).join(", ");
-  const carry = comp.carries[0];
-  const holders = carry ? holdersOf(carry).slice(0, 3) : [];
-  const ends = comp.levels.filter(([, share]) => share >= 0.15).sort((a, b) => b[1] - a[1]);
-  const guide = comp.guide || { priority: [], stages: [] };
-  return [
-    ["guide-tips", guide.tip],
-    ...(guide.stages || []).map(([stage, advice]) => [`guide-${stage.toLowerCase().replace(/\W+/g, "-")}`, `${stage}: ${advice}`]),
-    ["guide-augments", guide.priority.length && `Take ${guide.priority.join(", then ")} augments.`],
-    ["take", comp.take.length && `Take ${comp.take.map((id) => (snap().items[id] || { name: id }).name).join(", ")} first.`],
-    ["holders", holders.length && `Until ${unitOf(carry).name} arrives, ${names(holders)} can hold its items.`],
-    [
-      "roll",
-      comp.three_stars.length
-        ? `Roll at level ${comp.roll_level} for 3-star ${names(comp.three_stars)}.`
-        : `Level to ${comp.roll_level} before rolling.`,
-    ],
-    ["ends", ends.length && `Boards end at ${ends.map(([level, share]) => `level ${level} (${pct(share)})`).join(" or ")}.`],
-  ].filter(([, line]) => line);
-}
-
-// What the reader changed in a comp's notes: lines of their own, the derived lines they removed,
-// and the derived lines they reworded. The `plan` field of the comp's edit holds it as JSON.
-// Two older forms are read as lines of the reader's own: a `plan` of plain text, and the free
-// text of the `notes` field, which the next save moves into `plan`.
-const textLines = (text) => (text || "").split("\n").map((line) => line.trim()).filter(Boolean);
-function ownPlan(comp) {
-  const edit = (edits && edits[comp.id]) || {};
-  const before = textLines(edit.notes);
-  const none = { own: [], hidden: [], changed: {} };
-  try {
-    const kept = JSON.parse(edit.plan || "{}");
-    if (kept && typeof kept === "object" && !Array.isArray(kept)) {
-      const mine = { ...none, ...kept };
-      return { ...mine, own: [...mine.own, ...before] };
-    }
-  } catch {
-    // Plain text from before the notes had lines.
-  }
-  return { ...none, own: [...textLines(edit.plan), ...before] };
-}
-
-// The plan's lines in order: the reader's own, then each derived line they left in, in their
-// words where they reworded it. A line's key says which it is: `own:2` or a derived line's kind.
-function planLines(comp) {
-  const mine = ownPlan(comp);
-  const own = mine.own.map((text, at) => ({ key: `own:${at}`, text }));
-  const derived = proposedPlan(comp)
-    .filter(([kind]) => !mine.hidden.includes(kind))
-    .map(([kind, text]) => ({ key: kind, text: mine.changed[kind] || text }));
-  return [...own, ...derived];
-}
-
-// Sets the line with this key to `text`, or removes it when `text` is empty. A derived line that
-// goes back to its own words is no longer a change.
-function withPlanLine(comp, key, text) {
-  const mine = ownPlan(comp);
-  const own = [...mine.own];
-  const hidden = mine.hidden.filter((kind) => kind !== key);
-  const changed = { ...mine.changed };
-  if (key.startsWith("own:")) {
-    const at = Number(key.slice(4));
-    if (text) own[at] = text;
-    else own.splice(at, 1);
-  } else {
-    delete changed[key];
-    const derived = new Map(proposedPlan(comp)).get(key);
-    if (!text) hidden.push(key);
-    else if (text !== derived) changed[key] = text;
-  }
-  return { own, hidden, changed };
-}
-
-const PENCIL = `<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10.6 2.4 13.6 5.4 5.4 13.6 2 14 2.4 10.6Z"/><path d="M9 4 12 7"/></svg>`;
-let planEditing = null;
-const PLAN_LINE = 600;
-
-// Every line is in one list. On a page a server keeps edits for, a box above the list adds a
-// line on Enter, and each line has a button to reword it and one to remove it.
-function planHtml(comp) {
-  const mine = ownPlan(comp);
-  const line = ({ key, text }) => {
-    if (!edits) return `<li>${esc(text)}</li>`;
-    if (planEditing === `${comp.id}:${key}`) {
-      return `<li><input class="plan-edit" data-plan-key="${key}" value="${esc(text)}" maxlength="${PLAN_LINE}" ${tipOf("Enter keeps the change. Escape leaves the line as it was.")}></li>`;
-    }
-    return `<li><span>${esc(text)}</span><button data-plan-edit="${key}" data-tip="Reword this line" aria-label="Reword this line">${PENCIL}</button><button data-plan-remove="${key}" data-tip="Remove this line">×</button></li>`;
-  };
-  const entry = edits
-    ? `<input id="plan-entry" maxlength="${PLAN_LINE}" placeholder="Add a note" ${tipOf("Enter adds the note to the top of the list.")}>`
-    : "";
-  const restore =
-    edits && (mine.hidden.length || Object.keys(mine.changed).length)
-      ? `<button id="plan-restore" ${tipOf("Bring back the derived lines you removed or reworded. Your own lines stay.")}>Restore the derived lines</button>`
-      : "";
-  return `<div class="notes plan-box">${entry}<ul class="plan">${planLines(comp).map(line).join("")}</ul>
-    <p class="note">${restore}<span class="edit-state"></span></p></div>`;
-}
-
-// Saves the reader's changes to the plan and draws the plan again. A plan with no change left
-// is saved as nothing, so the comp's edit holds no `plan` at all.
-function savePlan(comp, mine, focus = "") {
-  const unchanged = !mine.own.length && !mine.hidden.length && !Object.keys(mine.changed).length;
-  const moved = edits[comp.id] && edits[comp.id].notes ? { notes: "" } : {};
-  putEdits(comp.id, { plan: unchanged ? "" : JSON.stringify(mine), ...moved })
-    .then(() => {
-      planEditing = null;
-      drawPlan(comp, focus);
-    })
-    .catch((error) => {
-      const shown = el("detail").querySelector(".plan-box .edit-state");
-      if (shown) shown.textContent = `not saved: ${error.message}`;
-    });
-}
-
-function drawPlan(comp, focus = "") {
-  const box = el("detail").querySelector(".plan-box");
-  if (!box || state.comp !== comp.id) return;
-  box.outerHTML = planHtml(comp);
-  const next = focus && el("detail").querySelector(focus);
-  if (next) {
-    next.focus();
-    if (next.select && focus === ".plan-edit") next.select();
-  }
-}
-
-function startNotes() {
-  el("detail").addEventListener("click", (event) => {
-    const comp = openedComp();
-    const planEdit = event.target.closest("[data-plan-edit]");
-    const planRemove = event.target.closest("[data-plan-remove]");
-    if (!comp) return;
-    if (planEdit) {
-      planEditing = `${comp.id}:${planEdit.dataset.planEdit}`;
-      drawPlan(comp, ".plan-edit");
-    } else if (planRemove) savePlan(comp, withPlanLine(comp, planRemove.dataset.planRemove, ""));
-    else if (event.target.closest("#plan-restore")) savePlan(comp, { ...ownPlan(comp), hidden: [], changed: {} });
-  });
-  el("detail").addEventListener("keydown", (event) => {
-    const comp = openedComp();
-    const box = event.target;
-    if (!comp) return;
-    if (box.id === "plan-entry" && event.key === "Enter" && box.value.trim()) {
-      const mine = ownPlan(comp);
-      savePlan(comp, { ...mine, own: [box.value.trim(), ...mine.own] }, "#plan-entry");
-    } else if (box.classList.contains("plan-edit") && event.key === "Enter") {
-      savePlan(comp, withPlanLine(comp, box.dataset.planKey, box.value.trim()));
-    } else if (box.classList.contains("plan-edit") && event.key === "Escape") {
-      planEditing = null;
-      drawPlan(comp);
-    }
-  });
-}
-
-function keyUnitsHtml(comp) {
-  const tiles = (ids) => ids.slice(0, SHOWN_IN_A_GROUP).map((id) => unitTile(id, "s")).join("");
-  const buildItem = (note) => {
-    const needs = note.needs
-      .map(
-        (pair) =>
-          `<span class="needs" data-tip="${pair.avg_together.toFixed(2)} together, ${pair.avg_apart.toFixed(2)} apart">needs ${itemIcon(pair.item)}</span>`,
-      )
-      .join("");
-    const without = note.avg_without === null ? "every build has it" : `${note.avg_without.toFixed(2)} without`;
-    const placed = `In ${pct(note.share)} of its builds. Average placement ${note.avg_with.toFixed(2)} with it, ${without}.`;
-    return `<span class="build-item ${note.critical ? "critical" : ""}" ${tipOf(placed)}>
-      ${itemIcon(note.item, { note: placed })}<span class="figures">${pct(note.share)}${note.critical ? `<br><b>critical</b>` : ""}</span>${needs}</span>`;
-  };
-  return comp.key_units
-    .map(({ unit, role, build }) => {
-      const group = snap().item_groups.find((g) => g.units.includes(unit));
-      const holders = holdersOf(unit);
-      const pivots = role === "tank" ? [] : pivotsFrom(comp, unit, group);
-      return `<div class="key-unit"><div class="role">${esc(role)}</div>${unitTile(unit, "m")}
-        <div class="uses">
-          <div class="row"><span class="note">builds</span>${build.map(buildItem).join("") || "varies"}</div>
-          ${holders.length ? `<div class="row"><span class="note" data-tip="Cheaper units that can hold its items, cheapest first">holders</span>${tiles(holders)}</div>` : ""}
-          ${pivots.length ? `<div class="row"><span class="note" data-tip="Carries of other comps that build the same items. Click one to open its comp.">pivots</span>${pivots.join("")}</div>` : ""}
-        </div>
-      </div>`;
-    })
-    .join("");
-}
-
-// The main carries of other comps that share `unit`'s item group: where its items go if the comp is dropped.
-// Each opens the most played comp it carries.
-function pivotsFrom(comp, unit, group) {
-  const carried = new Map();
-  for (const other of [...snap().comps].sort(SORTS.play)) {
-    const carry = other.carries[0];
-    if (other.id !== comp.id && carry && !carried.has(carry)) carried.set(carry, other);
-  }
-  return (group ? group.units : [])
-    .filter((id) => id !== unit && !comp.core.includes(id) && carried.has(id))
-    .sort((a, b) => carried.get(a).avg_placement - carried.get(b).avg_placement)
-    .slice(0, SHOWN_IN_A_GROUP)
-    .map((id) => {
-      const target = carried.get(id);
-      const note = `Carries ${nameOf(target)}: average placement ${target.avg_placement.toFixed(2)}, played ${pct(target.share)}`;
-      return `<span class="pivot" data-open="${target.id}">${unitTile(id, "s", { note })}</span>`;
-    });
-}
-
-// Each column's own order is the one the page calls descending: the best or the most first.
-// A second click on the sorted column turns it round.
-const SORTS = {
-  play: (a, b) => b.share - a.share,
-  avg: (a, b) => a.avg_placement - b.avg_placement,
-  adj: (a, b) => a.avg_adjusted - b.avg_adjusted,
-  trend: (a, b) => (trendOf(b) ?? -Infinity) - (trendOf(a) ?? -Infinity),
-  top4: (a, b) => b.top4 - a.top4,
-  win: (a, b) => b.win_rate - a.win_rate,
-  name: (a, b) => nameOf(a).localeCompare(nameOf(b)),
-  level: (a, b) => a.roll_level - b.roll_level || a.avg_placement - b.avg_placement,
-};
-// The stylesheet gives each column a fixed width and hides columns from the right as the list narrows.
-const COLUMNS = [
-  ["Tier", "avg", "c-tier"],
-  ["Comp", "name", "c-name"],
-  ["Level", "level", "c-level"],
-  ["Core", null, "c-core"],
-  ["Avg", "avg", "c-avg num"],
-  ["Adj", "adj", "c-adj num"],
-  ["Top 4", "top4", "c-top4 num"],
-  ["Win", "win", "c-win num"],
-  ["Play", "play", "c-play num"],
-  ["Trend", "trend", "c-trend num"],
-];
-
-let shownComp = null;
-function renderDetail() {
-  showTip(null);
-  const comp = openedComp();
-  if (!comp) {
-    el("detail").innerHTML = `<p class="empty">${MAXIMIZE} No comp matches.</p>`;
-    return;
-  }
-  el("detail").innerHTML = detailHtml(comp);
-  // Only an item the planner offers can be selected there, and unselected again.
-  const offered = new Set(offeredItems());
-  for (const icon of el("detail").querySelectorAll(".item-icon[data-item]")) {
-    if (offered.has(icon.dataset.item)) icon.classList.add("plans");
-  }
-  fitWidth();
-  const shown = `${state.snapshot}:${comp.id}`;
-  if (shown !== shownComp) el("detail").scrollTop = 0;
-  shownComp = shown;
-}
-
-// The flex packages picked for each comp, as "slot.option" keys. A comp nobody has touched starts
-// with the packages it is usually fielded with.
-const pickedByComp = new Map();
-function pickedFlex(comp) {
-  const key = `${state.snapshot}:${comp.id}`;
-  if (!pickedByComp.has(key)) {
-    const placed = new Set(comp.fielded);
-    const picked = new Set();
-    comp.flex.forEach((options, slot) =>
-      options.forEach((p, option) => p.units.every((id) => placed.has(id)) && picked.add(`${slot}.${option}`)),
-    );
-    pickedByComp.set(key, picked);
-  }
-  return pickedByComp.get(key);
-}
-
-// One slot holds one option, so picking an option drops the others of its slot.
-function togglePick(comp, key) {
-  const picked = pickedFlex(comp);
-  if (picked.delete(key)) return;
-  const slot = key.split(".")[0];
-  for (const other of [...picked]) if (other.split(".")[0] === slot) picked.delete(other);
-  picked.add(key);
-}
-
-function teamUnits(comp) {
-  const picked = pickedFlex(comp);
-  const flex = comp.flex.flatMap((options, slot) => options.filter((_, option) => picked.has(`${slot}.${option}`)).flatMap((p) => p.units));
-  return [...new Set([...comp.core, ...flex])];
-}
-
-// Riot's team code: "02", ten units as three hex digits each with 000 for an empty place, then the set's name.
-const TEAM_PLACES = 10;
-const teamCode = (comp) => teamCodeOf(teamUnits(comp));
-
-async function copyText(text) {
-  try {
-    await navigator.clipboard.writeText(text);
-  } catch {
-    const area = document.createElement("textarea");
-    area.value = text;
-    document.body.append(area);
-    area.select();
-    document.execCommand("copy");
-    area.remove();
-  }
-}
-
-function detailHtml(comp) {
-  const threeStar = (id) => comp.three_stars.includes(id);
-  const picked = pickedFlex(comp);
-  const packageHtml = (p, key) => `<div class="package ${picked.has(key) ? "picked" : ""}" data-flex="${key}">${p.units.map((id) => unitTile(id, "m", { threeStar: threeStar(id) })).join("")}
-        <div class="figures" ${tipOf(`On ${pct(p.share)} of boards. Those boards place ${p.avg_placement.toFixed(2)} on average.`)}><b>${pct(p.share)}</b><br>${delta(p.avg_placement, comp.avg_placement)}</div></div>`;
-  const cost = (p) => Math.max(...p.units.map((id) => unitOf(id).cost));
-  const slotHtml = (options, slot) =>
-    options
-      .map((p, option) => {
-        if (!option) return packageHtml(p, `${slot}.${option}`);
-        const upgrade = cost(p) > cost(options[option - 1]);
-        const joint = upgrade
-          ? `<span class="joint" data-tip="Played until the costlier one is found">→</span>`
-          : `<span class="joint" data-tip="One is played in the other's place">or</span>`;
-        return joint + packageHtml(p, `${slot}.${option}`);
-      })
-      .join("");
-  const packages = comp.flex.map((options, slot) => `<div class="slot ${options.length > 1 ? "shared" : ""}">${slotHtml(options, slot)}</div>`).join("");
-  const team = teamUnits(comp);
-  const teamNote = team.length > TEAM_PLACES ? `the first ${TEAM_PLACES} of ${team.length} units` : `${team.length} units`;
-  const sharedSlots = comp.flex.some((options) => options.length > 1);
-  const shift = (s) => unitTile(s.unit, "m", { note: `On ${pct(s.share)} of boards at this level, ${pct(s.share_below)} a level below.` });
-  const levelUps = comp.level_ups
-    .map(
-      (up) => `<div class="level-up">
-        <b data-tip="${pct(up.share)} of boards, avg ${up.avg_placement.toFixed(2)}">Level ${up.level}</b>
-        ${up.adds.length ? `<div class="row">${up.adds.map(shift).join("")}</div>` : ""}
-        ${up.drops.length ? `<div class="out"><span class="note">goes out</span><div class="row">${up.drops.map(shift).join("")}</div></div>` : ""}
-        ${up.adds.length || up.drops.length ? "" : `<span class="note">same units</span>`}
-      </div>`,
-    )
-    .join("");
-  const tiered = comp.traits.filter((t) => t.tiers > 1);
-  const top = Math.max(...tiered.map((t) => t.tier / t.tiers), 0);
-  const traits = comp.traits
-    .map((t) => {
-      const { icon } = snap().traits[t.trait] || {};
-      const full = t.tiers > 1 && t.tier / t.tiers === top;
-      const tip = traitCard(t.trait, {
-        count: t.units,
-        units: comp.core.filter((id) => unitOf(id).traits.includes(t.trait)),
-        note: `${t.units} on a usual board${t.tiers > 1 ? `, tier ${t.tier} of ${t.tiers}` : ""}`,
-      });
-      return `<span class="trait ${full ? "top" : ""}" ${tip}>${icon ? `<img src="${esc(icon)}" alt="">` : ""}${t.units} ${esc(traitName(t.trait))}</span>`;
-    })
-    .join("");
-  const items = comp.items
-    .slice(0, ITEM_ROWS)
-    .map(
-      (pick, index) => `<tr><td class="rank">${index + 1}</td><td>${itemIcon(pick.item)}</td>
-        <td class="holder"><span class="joint">→</span>${unitTile(pick.holder, "s")}</td><td>${pct(pick.share)}</td>
-        <td class="note">${placementGap(pick.avg_with, pick.avg_without)}</td></tr>`,
-    )
-    .join("");
-  const spare = comp.spare
-    .map(
-      (found) => `<div class="row">${itemIcon(found.component)}<span class="joint">→</span>${found.uses.map((item) => `<span class="use">${itemIcon(item)} ${itemName(item)}</span>`).join("")}</div>`,
-    )
-    .join("");
-  const smallTiles = (swaps) => swaps.map((swap) => unitTile(swap.unit, "s", { note: `On ${pct(swap.share_with)} of boards with it, ${pct(swap.share_without)} without.` })).join("");
-  const onBoards = (special) => `On ${pct(special.share)} of the comp's boards.`;
-  // The snapshot gives the placement of the boards that hold an emblem or artifact. The comp's own
-  // average is the mean of those boards and the rest, weighted by the share, so the rest follows.
-  const placementWithout = (special, comp) =>
-    special.share < 1 ? (comp.avg_placement - special.share * special.avg_placement) / (1 - special.share) : null;
-  // A line for each item, in columns that line up down the section under labels written once:
-  // the item and how its boards place, the unit that holds it, the items that unit also holds,
-  // and the units its boards play more and less often.
-  const specialRows = comp.specials
-    .map(
-      (special) => `<span class="part special-item" ${tipOf(onBoards(special))}>${itemIcon(special.item, { note: onBoards(special) })}<span class="row-name">${itemName(special.item)}</span>
-          <span class="figures">${placementGap(special.avg_placement, placementWithout(special, comp))}</span></span>
-        <span class="part">${unitTile(special.holder, "s")}<span class="row-name">${esc(unitOf(special.holder).name)}</span><span class="note">${pct(special.holder_share)}</span></span>
-        <span class="part">${special.beside.map((item) => itemIcon(item)).join("")}</span>
-        <span class="part">${smallTiles(special.adds)}</span>
-        <span class="part">${smallTiles(special.drops)}</span>`,
-    )
-    .join("");
-  const specials = specialRows ? `<div class="specials">${["Item", "On", "With", "In", "Out"].map((label) => `<span class="special-label">${label}</span>`).join("")}${specialRows}</div>` : "";
-  return `<div id="sheet">
-    <header><div class="title">${MAXIMIZE}<h1><span class="tier t${comp.tier}">${comp.tier}</span>${nameHtml(comp)}</h1>
-      ${hasTeamCodes() ? `<button id="copy-team" ${tipOf(teamCode(comp), `${teamNote}: the core and the picked flex units`)}>Copy team code</button>` : ""}
-      <button id="open-planner" ${tipOf("Put this board on the planner: the core and the picked flex units, where they stand here.", "It replaces the planner's working board.")}>Open in planner</button></div>
-      <p class="stats"><b>${esc(comp.style)}</b> · avg <b>${comp.avg_placement.toFixed(2)}</b>${comp.avg_adjusted == null ? "" : ` <span ${tipOf("Its average placement among boards that ended at the same levels.")}>(level-adjusted <b>${comp.avg_adjusted.toFixed(2)}</b>)</span>`} · top 4 <b>${pct(comp.top4)}</b> · win <b>${pct(comp.win_rate)}</b> · play <b>${(comp.share * 100).toFixed(1)}%</b> · ${comp.boards.toLocaleString()} boards${comp.trend ? ` · <span>last ${windowText(snap().recent_days)} ${trendCell(comp)} ${trendLine(comp.trend)}</span>` : ""}</p>${categoriesHtml(comp)}</header>
-    <div class="flow">
-      ${section("Core", `<div class="row">${comp.core.map((id) => unitTile(id, "l", { threeStar: threeStar(id) })).join("")}</div>`)}
-      ${section("Traits", `<div class="row">${traits}</div>`, { width: "wraps" })}
-      ${section("Flex", `<div class="row">${packages || `<span class="note">no regular flex units</span>`}</div>`, {
-        info: `Units the comp's boards add to its core, with the share of boards that hold each and how those boards place. Click one to put it in the team code, or to take it out.${
-          sharedSlots ? "\nUnits in one outline take one slot: a board rarely holds both. An arrow points to the costlier unit, which the cheaper one is played until." : ""
-        }`,
-      })}
-      ${section("Level up", `<div class="levels">${levelUps || `<span class="note">no level above the usual one has enough boards</span>`}</div>`, {
-        info: "The units that come in at each level above the comp's usual one. A unit comes in when its share of boards rises 15 points from the level below, and goes out when it falls 15.\nHover a level or a unit for its figures. A higher level places better partly because only a winning player reaches it.",
-      })}
-    </div>
-    <div class="flow">
-      ${section("Key units", `<div>${keyUnitsHtml(comp) || `<span class="note">no unit holds items regularly</span>`}</div>`, {
-        width: "half",
-        info: "The carry, the 2nd carry and the tank, each with its commonest items and the share of its builds that hold each.\nCritical: in 70% of the unit's builds, or in 40% and builds without it place 0.4 worse.\nNeeds: the item places 0.5 better beside that one than apart.\nHolders: cheaper units that can hold its items, cheapest first.\nCorrelations, from builds of one size.",
-      })}
-      ${section(
-        "Items",
-        `<div><div class="row take"><span class="note">Priority</span>${comp.take.map((item) => itemIcon(item)).join("")}</div>
-        <table class="items">${items}</table>
-        ${spare ? `<div class="spare"><div class="note">the components it uses least go into</div>${spare}</div>` : ""}</div>`,
-        {
-          width: "narrow",
-          info: "Priority: the components to take first.\nThe table lists the items the comp's boards hold most, the unit that holds each, and the share of boards.\navg: how boards with the item place against boards without it. Negative is better. A correlation, not an effect.\nThe last rows list the two components the comp uses least and the items built with them.",
-        },
-      )}
-      ${
-        specials
-          ? section("Emblems, artifacts", `<div>${specials}</div>`, {
-              width: "rest",
-              info: "An emblem or artifact on 3% of the comp's boards or more.\navg: how boards with it place against the comp's other boards. Negative is better. A correlation, not an effect.\nItem: the emblem or artifact, and how its boards place.\nOn: the unit that holds it most, and the share of those boards where it does.\nWith: items that unit also holds.\nIn, Out: units those boards play more or less often, by 15 points.\nHover a figure or a unit for its shares.",
-            })
-          : ""
-      }
-    </div>
-    ${augmentsHtml(comp) ? section("Augments", augmentsHtml(comp), { info: AUGMENTS_INFO }) : ""}
-    ${section("Positioning", `<div>${boardHtml(comp)}</div>`)}
-    ${section("Early boards", `<div class="early-boards">${earlyBoardsHtml(comp)}</div>`, { info: EARLY_INFO })}
-    ${compBoardsHtml(comp) ? section("Saved boards", `<div class="saved-cards">${compBoardsHtml(comp)}</div>`, { info: "Boards saved from the planner for this comp.\nClick one to open it in the planner." }) : ""}
-    ${section("Notes", planHtml(comp), { info: "The first lines are the advice of TFT Academy's guide for the comp, where it has one: its tips, a line for each stage, and the kinds of augment to take first.\nThe lines after them are derived from the comp's boards: its item priority, its carry's item group, what it three-stars and the levels its boards end at.\nWhen the page can save, type a line and press Enter to add it, and use a line's buttons to reword or remove it. A derived line you leave alone keeps following the data." })}
-    </div>`;
-}
-
-function startCompPage() {
-  el("detail").addEventListener("click", (event) => {
-    const comp = openedComp();
-    const flex = event.target.closest("[data-flex]");
-    const plans = state.view === "comps" && event.target.closest(".item-icon.plans");
-    if (!comp) return;
-    if (flex) {
-      togglePick(comp, flex.dataset.flex);
-      renderDetail();
-    } else if (plans) {
-      openInPlanner(comp, [plans.dataset.item]);
-    } else if (event.target.closest("#open-planner")) {
-      openInPlanner(comp);
-    } else if (event.target.closest("#copy-team")) {
-      copyText(teamCode(comp)).then(() => {
-        const button = el("copy-team");
-        button.textContent = "Copied";
-        setTimeout(() => (button.textContent = "Copy team code"), 1500);
-      });
-    }
-  });
-}
-
-// On a page a server keeps edits for, a click on the name in the comp's heading turns it into a
-// box. Enter or leaving the box keeps the name, Escape drops the change, and an empty box goes
-// back to the derived name.
-let naming = null;
-function nameHtml(comp) {
-  if (!edits) return esc(nameOf(comp));
-  if (naming !== comp.id) {
-    return `<span id="comp-name" tabindex="0" ${tipOf("Click to rename this comp.")}>${esc(nameOf(comp))}</span>`;
-  }
-  const own = (edits[comp.id] || {}).name || "";
-  return `<input id="name-edit" maxlength="60" value="${esc(own || comp.name)}" placeholder="${esc(comp.name)}" ${tipOf("Enter keeps the name. Escape leaves it as it was. Empty goes back to the derived name.")}>`;
-}
-
-function keepName(comp, box) {
-  if (naming !== comp.id) return;
-  naming = null;
-  const typed = box.value.trim();
-  const name = typed === comp.name ? "" : typed;
-  if (name === ((edits[comp.id] || {}).name || "")) return renderDetail();
-  putEdit(comp.id, "name", name)
-    .then(render)
-    .catch(() => renderDetail());
-}
-
-function startCompName() {
-  el("detail").addEventListener("click", (event) => {
-    if (!openedComp() || !event.target.closest("#comp-name")) return;
-    naming = state.comp;
-    renderDetail();
-    const box = el("name-edit");
-    box.focus();
-    box.select();
-  });
-  el("detail").addEventListener("focusout", (event) => {
-    if (openedComp() && event.target.id === "name-edit") keepName(openedComp(), event.target);
-  });
-  el("detail").addEventListener("keydown", (event) => {
-    const box = event.target;
-    if (!openedComp()) return;
-    if (box.id === "name-edit" && event.key === "Enter") keepName(openedComp(), box);
-    else if (box.id === "name-edit" && event.key === "Escape") {
-      naming = null;
-      renderDetail();
-    } else if (box.id === "comp-name" && event.key === "Enter") box.click();
-  });
-}
-
-function move(step) {
-  const comps = visibleComps();
-  const index = comps.findIndex((comp) => comp.id === state.comp);
-  const next = comps[Math.min(comps.length - 1, Math.max(0, index + step))];
-  if (next) {
-    state.comp = next.id;
-    render();
-    document.querySelector("#comps li.selected")?.scrollIntoView({ block: "nearest" });
-  }
-}
-
-function startCompList() {
-  el("head").addEventListener("click", (event) => {
-    const column = event.target.closest("button");
-    if (column) {
-      state.ascending = column.dataset.column === state.column && !state.ascending;
-      state.column = column.dataset.column;
-      state.sort = column.dataset.sort;
-      render();
-    }
-  });
-  el("switches").addEventListener("change", () => {
-    state.lowPlay = el("low-play").checked;
-    if (state.expandAll !== el("expand-all").checked) state.flipped.clear();
-    state.expandAll = el("expand-all").checked;
-    localStorage.setItem(SHOW_LOW_PLAY, state.lowPlay ? "1" : "0");
-    localStorage.setItem(EXPAND_ALL, state.expandAll ? "1" : "0");
-    render();
-  });
-  el("comps").addEventListener("click", (event) => {
-    const mark = event.target.closest("[data-expand]");
-    if (mark) {
-      if (!state.flipped.delete(mark.dataset.expand)) state.flipped.add(mark.dataset.expand);
-      render();
-      return;
-    }
-    const row = event.target.closest("li");
-    if (row) {
-      state.comp = row.dataset.id;
-      render();
-    }
-  });
-  document.addEventListener("keydown", (event) => {
-    if (event.target.closest("#detail") && event.target.matches("input, textarea")) return;
-    if (state.view === "comps" && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
-      event.preventDefault();
-      move(event.key === "ArrowDown" ? 1 : -1);
-    }
-  });
-}
-
-// A category change draws the comp's page again, so a failure shows where the page says "saved".
-function changeCategory(category, member) {
-  const comp = openedComp();
-  setCategory(comp, category, member).catch((error) => {
-    const shown = el("detail").querySelector(".categories .edit-state");
-    if (shown) shown.textContent = `not saved: ${error.message}`;
-  });
-}
-
-function startCategories() {
-  el("detail").addEventListener("click", (event) => {
-    const uncategory = event.target.closest("[data-uncategory]");
-    if (uncategory) changeCategory(uncategory.dataset.uncategory, false);
-  });
-  el("detail").addEventListener("keydown", (event) => {
-    const named = event.target.id === "add-category" && event.key === "Enter" && categoryNamed(event.target.value);
-    if (named) changeCategory(named, true);
-  });
-}
-
 // The reader builds a board from the roster. The board is "row,column" → unit, kept in the
 // browser for each set, so it is there after a reload and needs no server.
 const PLANNER = "tft-assistant.planner";
-const plannerKey = () => `${PLANNER}.${snap().selection.set}`;
+export const plannerKey = () => `${PLANNER}.${snap().selection.set}`;
 function plannerBoard() {
   try {
     const kept = JSON.parse(localStorage.getItem(plannerKey()) || "{}");
@@ -1767,7 +932,7 @@ function keepPlanner(board) {
 // The emblems the board holds, as trait → 1. An emblem gives its trait to a unit that lacks it,
 // so the page keeps the traits and not which unit holds which. The value is a count because a
 // saved board stores it as one.
-const emblemKey = () => `${plannerKey()}.emblems`;
+export const emblemKey = () => `${plannerKey()}.emblems`;
 // The comp the board was built from: the one whose units a click put on it. The planner offers
 // its page while the board still holds `COMP_PART` of its core, and forgets it once it does not.
 const compKey = () => `${plannerKey()}.comp`;
@@ -1791,7 +956,7 @@ function planComp(comp, extra = []) {
 // Replaces the planner's board with the comp's board as its page draws it, the reader's own
 // places included. Given `items`, they replace the planner's selected items; without, the
 // selection stays.
-function openInPlanner(comp, items) {
+export function openInPlanner(comp, items) {
   localStorage.setItem(plannerKey(), JSON.stringify(placesOf(comp)));
   localStorage.removeItem(emblemKey());
   localStorage.setItem(compKey(), comp.id);
@@ -1821,7 +986,7 @@ function keepEmblems(emblems) {
 const NO_COMP = "0000000000";
 const STAGES = ["", "Stage 2", "Stage 3", "Stage 4", "Late"];
 Object.assign(state, { saveName: "", saveStage: "", saveComp: null });
-function savedBoards(compId) {
+export function savedBoards(compId) {
   try {
     const kept = JSON.parse((edits && edits[compId] && edits[compId].boards) || "[]");
     return Array.isArray(kept) ? kept.filter((board) => board && board.units) : [];
@@ -1878,20 +1043,8 @@ function startSavedBoards() {
     if (event.target.id === "save-comp") state.saveComp = event.target.value || null;
   });
 }
-
-function miniBoardHtml(units) {
-  const lines = [0, 1, 2, 3].map((row) => {
-    const hexes = CORNER_IN.map((column) => {
-      const id = units[`${row},${column}`];
-      const unit = snap().units[id];
-      return `<span class="hex" ${unit ? `data-unit="${esc(id)}"` : ""}>${unit && unit.icon ? `<img src="${esc(unit.icon)}" alt="">` : ""}</span>`;
-    });
-    return `<div class="line">${hexes.join("")}</div>`;
-  });
-  return `<div class="board mini">${lines.join("")}</div>`;
-}
 // The saved boards of one comp, on its page. A click opens one in the planner.
-function compBoardsHtml(comp) {
+export function compBoardsHtml(comp) {
   const early = EARLY_STAGES.flatMap(([stage, levels]) => levels.map((level) => ownEarly(comp, stage, level)));
   return savedBoards(comp.id)
     .map((board, place) =>
@@ -1902,187 +1055,12 @@ function compBoardsHtml(comp) {
     )
     .join("");
 }
-const EARLY_INFO =
-  "Ways through the early levels, derived: no match records a board before the one a player ends on.\nA row is one way, and each level is the level before it with units added. The front row's units come first.\nA ringed unit holds items: one holds the carry's items and one the tank's, each a cheaper unit of the same item group, until the level buys the carry or the tank.\nA line takes the unit that shares the most traits with the units of its own row, and each row keeps at least 30% of a level's units.\nThe derivation does not measure how strong a board is.\nClick a level to open it in the planner. Save it there under its stage and it shows here as yours. Delete the saved board and it goes.";
-
-// The early boards a comp's page proposes: the levels of each stage, and the dearest unit a board
-// of that level fields without luck.
-const EARLY_STAGES = [
-  ["Stage 2", [4, 5]],
-  ["Stage 3", [6, 7]],
-];
-const EARLY_COST = { 4: 2, 5: 3, 6: 3, 7: 4 };
-const EARLY_LEVELS = Object.keys(EARLY_COST).map(Number);
-const EARLY_OPTIONS = 3;
-const HOLDER_CHOICES = 2;
-// The least share of an early board's units that stand in the front row, and in the back.
-const ROW_SHARE = 0.3;
-const isFront = (id) => (unitOf(id).row ?? ROWS - 1) === 0;
-const sharedTraits = (id, others) => unitOf(id).traits.reduce((sum, trait) => sum + others.filter((other) => unitOf(other).traits.includes(trait)).length, 0);
-
-// The units that can hold a key unit's items from the first early level: the unit itself when
-// that level buys it, or else the cheaper units of its item group, the final board's first.
-function earlyHolders(comp, unit) {
-  if (!unit) return [];
-  const [first, second] = [...new Set(Object.values(EARLY_COST))].sort((a, b) => a - b);
-  if (unitOf(unit).cost <= first) return [unit];
-  const rank = (id) => Number(comp.core.includes(id));
-  const under = (cap) => holdersOf(unit).filter((id) => unitOf(id).cost <= cap).sort((a, b) => rank(b) - rank(a) || unitOf(a).cost - unitOf(b).cost);
-  return under(first).length ? under(first) : under(second);
-}
-// One way through the early levels, as { levels, holds }: `levels` is level → units, each level the
-// one before it with units added, and `holds` is holder → the key unit whose items it holds.
-// A line starts from the holder of the damage items and the holder of the tank items. It then
-// takes the unit that shares the most traits with the units of its own row, from either row
-// while each row keeps `ROW_SHARE` of the level's units. `core` is how much a unit of the final board counts for, and the line
-// takes no unit of `avoid`.
-function earlyLine(comp, damage, tank, core, avoid = new Set()) {
-  const keys = [comp.carries[0], tankOf(comp)].filter(Boolean);
-  const holds = {};
-  if (damage && damage !== keys[0]) holds[damage] = comp.carries[0];
-  if (tank && tank !== tankOf(comp)) holds[tank] = tankOf(comp);
-  const holders = [...new Set([damage, tank].filter(Boolean))];
-  const units = [];
-  const wanted = new Set(activeTraits(comp.core).filter((trait) => trait.reached).map((trait) => trait.trait));
-  const score = (id) => {
-    const row = units.filter((other) => isFront(other) === isFront(id));
-    const across = units.filter((other) => isFront(other) !== isFront(id));
-    const final = unitOf(id).traits.some((trait) => wanted.has(trait)) ? 0.5 : 0;
-    return 2 * sharedTraits(id, row) + 0.5 * sharedTraits(id, across) + (comp.core.includes(id) ? core : 0) + (keys.includes(id) ? 4 : 0) + final;
-  };
-  const levels = {};
-  for (const level of EARLY_LEVELS) {
-    const buyable = Object.keys(snap().units).filter((id) => unitOf(id).cost <= EARLY_COST[level] && unitOf(id).traits.length);
-    // A holder joins at the first level that buys it.
-    units.push(...holders.filter((id) => buyable.includes(id) && !units.includes(id)));
-    while (units.length < level) {
-      const front = units.filter(isFront).length;
-      const free = buyable.filter((id) => !units.includes(id) && !avoid.has(id));
-      // A row that needs every place left to reach its share takes the next unit.
-      const least = Math.ceil(ROW_SHARE * level);
-      const left = level - units.length;
-      const owed = [least - front >= left, least - (units.length - front) >= left];
-      const side = free.filter((id) => (owed[0] ? isFront(id) : owed[1] ? !isFront(id) : true));
-      const [next] = (side.length ? side : free).sort((a, b) => score(b) - score(a) || unitOf(a).cost - unitOf(b).cost || (a < b ? -1 : 1));
-      if (!next) break;
-      units.push(next);
-    }
-    levels[level] = [...units];
-  }
-  return { levels, holds };
-}
-function tankOf(comp) {
-  const key = comp.key_units.find((unit) => unit.role === "tank");
-  return key && key.unit;
-}
-// The early lines of a comp, the likeliest first: one for each pairing of a damage holder and a
-// tank holder, built around the final board's units and then around traits. Two lines that start
-// with the same units are one line. A comp with one such line gets more, each built without the
-// units the lines before it start with.
-function earlyLines(comp) {
-  const damages = earlyHolders(comp, comp.carries[0]).slice(0, HOLDER_CHOICES);
-  const tanks = earlyHolders(comp, tankOf(comp)).slice(0, HOLDER_CHOICES);
-  const lines = [];
-  const seen = new Set();
-  const add = (line) => {
-    const key = [...line.levels[EARLY_LEVELS[1]]].sort().join();
-    if (!seen.has(key)) lines.push(line);
-    seen.add(key);
-  };
-  for (const core of [3, 1])
-    for (const damage of damages.length ? damages : [undefined])
-      for (const tank of tanks.length ? tanks : [undefined]) add(earlyLine(comp, damage, tank, core));
-  const avoid = new Set();
-  for (let more = 0; lines.length < EARLY_OPTIONS && more < EARLY_OPTIONS; more += 1) {
-    const kept = new Set([damages[0], tanks[0], comp.carries[0], tankOf(comp)]);
-    for (const id of lines[lines.length - 1].levels[EARLY_LEVELS[0]]) if (!kept.has(id)) avoid.add(id);
-    add(earlyLine(comp, damages[0], tanks[0], 3, avoid));
-  }
-  return lines.slice(0, EARLY_OPTIONS);
-}
-// The saved board that stands in for a comp's derived board of one stage and level, as its place
-// in the comp's list, or -1.
-function ownEarly(comp, stage, level) {
-  return savedBoards(comp.id).findIndex((board) => board.stage === stage && (board.name === `Level ${level}` || Object.keys(board.units).length === level));
-}
-function earlyBoardsHtml(comp) {
-  // The front row's units, then the back row's.
-  const tiles = (units, holds = {}) => {
-    const tile = (id) => `<span class="${holds[id] ? "early-holder" : ""}">${unitTile(id, "s", { note: holds[id] ? `Holds ${unitOf(holds[id]).name}'s items.` : "" })}</span>`;
-    const known = units.filter((id) => snap().units[id]);
-    return `<span class="early-row">${known.filter(isFront).map(tile).join("")}</span><span class="early-row">${known.filter((id) => !isFront(id)).map(tile).join("")}</span>`;
-  };
-  const lines = earlyLines(comp);
-  // A grid for each stage, so a pane too narrow for four levels puts the second stage under the first.
-  return EARLY_STAGES.map(([stage, levels]) => {
-    const head = levels.map((level) => `<span class="note"><b>Level ${level}</b> · ${stage}</span>`).join("");
-    const options = lines.map(
-      (line, option) =>
-        `<span class="note">${option + 1}</span>` +
-        levels.map((level) => `<div class="early-cell" data-early="${comp.id}:${level}:${option}" ${tipOf("Click to open it in the planner, where you can change it and save it for this comp.")}>${tiles(line.levels[level], line.holds)}</div>`).join(""),
-    );
-    const own = levels.map((level) => ownEarly(comp, stage, level));
-    const yours = own.some((place) => place >= 0)
-      ? `<span class="note">yours</span>` +
-        own.map((place) => (place < 0 ? `<span></span>` : `<div class="early-cell" data-load="${comp.id}:${place}" ${tipOf("Your board. Click to open it in the planner.")}>${tiles(Object.values(savedBoards(comp.id)[place].units))}</div>`)).join("")
-      : "";
-    return `<div class="early-stage"><span></span>${head}${yours}${options.join("")}</div>`;
-  }).join("");
-}
-// Opens one level of a comp's early line in the planner, named so that saving it stands in for that level.
-function loadEarly(compId, level, option) {
-  const comp = compOf(compId);
-  const [stage] = EARLY_STAGES.find(([, levels]) => levels.includes(level));
-  const line = earlyLines(comp)[option];
-  localStorage.setItem(emblemKey(), "{}");
-  localStorage.setItem(plannerKey(), JSON.stringify(standing(line.levels[level], [...comp.carries, ...Object.keys(line.holds)])));
-  Object.assign(state, { saveName: `Level ${level}`, saveStage: stage, saveComp: compId });
-  setView("planner");
-}
-
-function startEarlyBoards() {
-  el("detail").addEventListener("click", (event) => {
-    const early = event.target.closest("[data-early]");
-    if (!early) return;
-    const [compId, level, option] = early.dataset.early.split(":");
-    loadEarly(compId, Number(level), Number(option));
-  });
-}
 
 // One emblem for each trait that has one, by the trait's name.
 function emblemItems() {
   const found = new Map();
   for (const [id, item] of Object.entries(snap().items)) if (item.emblem_of && snap().traits[item.emblem_of] && !found.has(item.emblem_of)) found.set(item.emblem_of, id);
   return [...found].sort((a, b) => traitName(a[0]).localeCompare(traitName(b[0])));
-}
-
-// Each trait the units field, with its count, how many breakpoints that count reaches and the
-// next breakpoint. A unit counts once however often it is on the board. The traits that reach a
-// breakpoint come first, then the ones nearest their first.
-function activeTraits(units, emblems = {}) {
-  const counts = new Map();
-  const fielded = [...new Set(units)];
-  for (const id of fielded) for (const trait of unitOf(id).traits) counts.set(trait, (counts.get(trait) || 0) + 1);
-  // An emblem counts only on a unit that lacks its trait.
-  for (const [trait, held] of Object.entries(emblems)) {
-    const takers = fielded.filter((id) => !unitOf(id).traits.includes(trait)).length;
-    if (Math.min(held, takers)) counts.set(trait, (counts.get(trait) || 0) + Math.min(held, takers));
-  }
-  return [...counts]
-    .map(([trait, count]) => {
-      const breakpoints = (snap().traits[trait] || {}).breakpoints || [];
-      const reached = breakpoints.filter((at) => at <= count).length;
-      return { trait, count, breakpoints, reached, next: breakpoints[reached] };
-    })
-    .sort((a, b) => Math.sign(b.reached) - Math.sign(a.reached) || b.count - a.count || traitName(a.trait).localeCompare(traitName(b.trait)));
-}
-
-// The hex a unit added from the roster takes: the free hex of its usual row nearest the centre,
-// or else the nearest free hex of any row.
-function freeHexFor(id, board) {
-  const row = unitOf(id).row ?? ROWS - 1;
-  const order = [...CENTRE_OUT.map((column) => `${row},${column}`), ...HEXES];
-  return order.find((hex) => !board[hex]);
 }
 
 function togglePlanned(id) {
@@ -2094,12 +1072,6 @@ function togglePlanned(id) {
     if (hex) board[hex] = id;
   }
   keepPlanner(board);
-}
-
-function teamCodeOf(units) {
-  const numbers = units.map((id) => unitOf(id).planner_code).filter(Boolean);
-  const places = Array.from({ length: TEAM_PLACES }, (_, place) => (numbers[place] || 0).toString(16).padStart(3, "0"));
-  return `02${places.join("")}${snap().team_code_set}`;
 }
 
 // The comps whose core the board shares most of, as [comp, shared units, missing units].
@@ -2142,7 +1114,7 @@ function keepItems(items) {
   renderPlanner();
 }
 // The items the planner offers: the craftable ones the item stats list, most held first.
-const offeredItems = () => (snap().item_stats || []).filter((stat) => stat.kind === "craftable").map((stat) => stat.item);
+export const offeredItems = () => (snap().item_stats || []).filter((stat) => stat.kind === "craftable").map((stat) => stat.item);
 
 // The units worth adding next, each with why, the strongest reason first. A unit is suggested
 // because a comp the board is close to has it in its core or plays it often, or because it takes
