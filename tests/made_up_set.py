@@ -235,7 +235,7 @@ def static_data() -> StaticData:
         augments={
             "Kindling": Augment("Kindling", "Kindling", "Ember units start with more Attack Damage.", icon("augment", "Kindling"), 1, ("Ember",), (1,)),
             "High Water": Augment("High Water", "High Water", "Tide units heal.", icon("augment", "High Water"), 2, ("Tide",), (1, 2)),
-            "Windfall": Augment("Windfall", "Windfall", "Gain 20 gold.", icon("augment", "Windfall"), 2, (), (2, 3)),
+            "Kelp Reef": Augment("Kelp Reef", "Kelp Reef", "Gain 20 gold.", icon("augment", "Kelp Reef"), 2, (), (2, 3)),
             "Second Dawn": Augment("Second Dawn", "Second Dawn", "Revive once.", None, 3, (), (3,)),
             "Odd Relic": Augment("Odd Relic", "Odd Relic", "", None, None),
         },
@@ -248,7 +248,7 @@ GUIDE = Guide(
     "S",
     "Cinder",
     frozenset(("Cinder", "Nix (Ember)", "Flint", "Coal", "Pip", "Moss")),
-    ("Kindling", "Windfall"),
+    ("Kindling", "Kelp Reef"),
     ("ECON", "COMBAT"),
     "Hold Pip early.",
     (("Stage 2", "Lose on purpose."), ("Stage 3", "Roll at the second carousel.")),

@@ -78,10 +78,11 @@ def test_a_column_sorts_the_list_and_a_second_click_turns_it_round(app, heading,
         ("sunken idol", ["Ember Cinder"]),
         ("reroll", ["Grove Brindle"]),
         ("level 9", ["Storm Monsoon"]),
-        ("windfall", ["Ember Cinder"]),
+        # An augment of Ember's guide. Tide fields both a Kelp and a Reef.
+        ("kelp reef", ["Ember Cinder"]),
         ("eddy wisp", ["Tide Riptide"]),
     ],
-    ids=["unit", "item", "category", "level", "augment", "words of two names"],
+    ids=["unit", "item", "category", "level", "one name before words of two", "words of two names"],
 )
 def test_the_filter_box_lists_the_comps_that_hold_what_is_typed(app, typed, left):
     type_filter(app, typed)
