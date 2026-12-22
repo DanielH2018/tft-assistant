@@ -10,7 +10,11 @@ const PHONE = matchMedia("(max-width: 700px), (max-width: 960px) and (max-height
 export const onPhone = () => PHONE.matches;
 
 const place = () => ({ view: state.view, comp: state.comp, augment: state.augment, reading: document.body.classList.contains("reading"), top: scrollY });
-export const showList = () => document.body.classList.remove("reading");
+// The whole page scrolls on a phone, so a view would otherwise open as far down as the last one was.
+export function showList() {
+  document.body.classList.remove("reading");
+  if (onPhone()) scrollTo(0, 0);
+}
 function showPage(top) {
   document.body.classList.add("reading");
   scrollTo(0, top);

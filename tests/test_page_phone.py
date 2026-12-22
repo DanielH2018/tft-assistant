@@ -4,6 +4,7 @@ import pytest
 from playwright.sync_api import expect
 
 UPRIGHT = pytest.mark.browser_context_args(viewport={"width": 360, "height": 740}, is_mobile=True, has_touch=True)
+WIDEST = pytest.mark.browser_context_args(viewport={"width": 430, "height": 932}, is_mobile=True, has_touch=True)
 SIDEWAYS = pytest.mark.browser_context_args(viewport={"width": 844, "height": 390}, is_mobile=True, has_touch=True)
 TABS = ["Meta", "Comps", "Items", "Planner", "Augments", "Explorer"]
 
@@ -19,7 +20,7 @@ def assert_fits(app):
     assert app.page.evaluate(PAST_THE_EDGE) == [0, []]
 
 
-@pytest.mark.parametrize("held", [pytest.param("upright", marks=UPRIGHT), pytest.param("sideways", marks=SIDEWAYS)])
+@pytest.mark.parametrize("held", [pytest.param("upright", marks=UPRIGHT), pytest.param("widest", marks=WIDEST), pytest.param("sideways", marks=SIDEWAYS)])
 def test_every_tab_and_a_comp_fit_the_screen_at_full_size(app, held):
     for tab in TABS:
         app.page.locator("#tabs").get_by_text(tab, exact=True).tap()
@@ -52,10 +53,22 @@ def test_the_phones_back_gesture_returns_to_the_tab_a_comp_was_opened_from(app):
     app.page.locator("#meta [data-open]").first.tap()
     expect(app.page.locator("#tabs .on")).to_have_text("Comps")
     expect(app.detail.locator("h1")).to_be_visible()
+    expect(app.page.locator("#tip")).to_be_hidden()
 
     app.page.go_back()
 
     expect(app.page.locator("#tabs .on")).to_have_text("Meta")
+
+
+@UPRIGHT
+def test_a_tapped_tab_opens_at_its_top(app):
+    app.tab("Planner")
+    app.page.evaluate("scrollTo(0, 300)")
+    assert app.page.evaluate("scrollY") == 300
+
+    app.tab("Items")
+
+    assert app.page.evaluate("scrollY") == 0
 
 
 @UPRIGHT
