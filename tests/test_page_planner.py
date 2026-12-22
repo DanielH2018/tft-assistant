@@ -6,12 +6,24 @@ import pytest
 from playwright.sync_api import expect
 
 
+def read_boards(app):
+    """Has the page read the boards of real games, which the planner is otherwise drawn again for once they arrive."""
+    app.tab("Explorer")
+    expect(app.page.locator("#explore .big")).to_be_visible()
+
+
+@pytest.fixture
+def comps(app):
+    read_boards(app)
+    app.tab("Comps")
+    return app
+
+
 @pytest.fixture
 def planner(app):
+    read_boards(app)
     app.tab("Planner")
     expect(app.detail.locator("h1")).to_have_text("Planner")
-    # The boards of real games are read after the tab opens, and what they suggest is drawn then.
-    app.page.wait_for_load_state("networkidle")
     return app
 
 
@@ -108,10 +120,12 @@ def test_the_traits_count_the_units_and_an_emblem_adds_one(planner):
     expect(traits.filter(has_text="Ember")).to_have_text("1/2 Ember")
 
 
-def test_a_comps_board_opens_in_the_planner_as_its_page_draws_it_and_leads_back(app):
+def test_a_comps_board_opens_in_the_planner_as_its_page_draws_it_and_leads_back(comps):
+    app = comps
     app.open_comp("Ember Cinder")
     app.section("Flex").locator(".package", has_text="Phoenix").click()
     drawn = places(app, ".board")
+    assert "Phoenix" in drawn.values()
 
     app.page.get_by_role("button", name="Open in planner").click()
 
@@ -121,21 +135,26 @@ def test_a_comps_board_opens_in_the_planner_as_its_page_draws_it_and_leads_back(
     expect(app.detail.locator("h1")).to_contain_text("Ember Cinder")
 
 
-def test_an_item_on_a_comps_page_opens_the_planner_with_the_item_selected(app):
-    app.open_comp("Ember Cinder")
+def test_an_item_on_a_comps_page_opens_the_planner_with_the_item_selected(comps):
+    comps.open_comp("Ember Cinder")
 
-    app.section("Items").locator('table [data-item="Longshot"]').first.click()
+    comps.section("Items").locator('table [data-item="Longshot"]').first.click()
 
-    expect(app.section("Items").locator(".emblem.on")).to_have_attribute("data-select-item", "Longshot")
-    expect(on_board(app)).to_have_count(8)
+    expect(comps.section("Items").locator(".emblem.on")).to_have_attribute("data-select-item", "Longshot")
+    expect_board(comps, comps.comp("Ember Cinder")["fielded"])
 
 
-def test_a_selected_item_suggests_the_units_that_hold_it(planner):
-    planner.section("Items").locator('[data-select-item="Night Blade"]').click()
-
+def test_a_selected_item_suggests_the_units_that_hold_it_before_the_rest(planner):
+    held = planner.live["item_groups"][1]["held"]
+    holders = [unit for unit in held if "Star Staff" in held[unit]["items"]]
     expect(planner.section("Items").locator(".item-kind .note")).to_have_text(["Carry", "Tank"])
+
+    planner.section("Items").locator('[data-select-item="Star Staff"]').click()
+
     offers = planner.section("Suggested units").locator(".offer")
-    expect(offers.filter(has=planner.page.locator('.offer-items [data-item="Night Blade"]'))).not_to_have_count(0)
+    expect(offers.filter(has=planner.page.locator('.offer-items [data-item="Star Staff"]'))).to_have_count(len(holders))
+    offered = offers.evaluate_all("(all) => all.map((offer) => offer.dataset.pick)")
+    assert sorted(offered[: len(holders)]) == sorted(holders)
 
 
 def test_the_units_real_boards_add_are_suggested_with_their_share_and_a_click_adds_one(planner):
@@ -175,9 +194,13 @@ def test_a_unit_on_the_board_lists_its_usual_items_and_comps(planner):
     add(planner, "Pip")
     fielded = planner.section("On the board").locator(".fielded")
 
-    expect(fielded.locator(".fielded-items img")).to_have_count(4)
-    # Pip costs less than both carries and builds as they do.
-    expect(fielded.locator(".plays")).to_contain_text(["Ember Cinder", "Grove Brindle"])
+    held = planner.live["item_groups"][0]["held"]["Pip"]["items"]
+    most_held = sorted(held, key=lambda item: -held[item][0])[:4]
+    icons = fielded.locator(".fielded-items img")
+    expect(icons).to_have_count(len(most_held))
+    assert icons.evaluate_all("(all) => all.map((item) => item.dataset.item)") == most_held
+    # Pip costs less than these comps' carries and builds as they do. The most played comes first.
+    expect(fielded.locator(".plays")).to_have_text([re.compile("Ember Cinder"), re.compile("Grove Brindle"), re.compile("Storm Monsoon")])
 
 
 def save_as(app, name, stage="", comp=""):
@@ -196,6 +219,8 @@ def test_a_saved_board_is_listed_loads_again_and_is_deleted(planner):
 
     planner.detail.get_by_role("button", name="Clear").click()
     planner.load()
+    read_boards(planner)
+    planner.tab("Planner")
     expect_board(planner, [])
     saved.click()
     expect_board(planner, ["Moss", "Cinder"])
@@ -216,6 +241,9 @@ def test_a_board_saved_under_the_name_and_stage_of_another_replaces_it(planner):
     expect(saved).to_contain_text("2 units")
     expect(saved).to_have_count(1)
 
+    save_as(planner, "Opener", stage="Stage 3")
+    expect(saved).to_have_count(2)
+
 
 def test_a_board_saved_for_a_comp_shows_on_its_page_and_opens_from_there(planner):
     add(planner, "Moss", "Cinder")
@@ -231,11 +259,14 @@ def test_a_board_saved_for_a_comp_shows_on_its_page_and_opens_from_there(planner
     expect(planner.page.locator("#save-name")).to_have_value("Late game")
 
 
-def test_an_early_board_opens_in_the_planner_and_shows_as_yours_once_saved(app):
+def test_an_early_board_opens_in_the_planner_and_shows_as_yours_once_saved(comps):
+    app = comps
     app.open_comp("Ember Cinder")
     level_five = app.section("Early boards").locator('.early-cell[data-early$=":5:0"]')
-    units = level_five.locator("[data-unit]").evaluate_all("(all) => all.map((unit) => unit.dataset.unit)")
-    assert len(units) == 5
+    named = "(all) => all.map((unit) => unit.dataset.unit)"
+    units = level_five.locator("[data-unit]").evaluate_all(named)
+    # A player at level 5 buys units of up to 3 cost.
+    assert len(units) == 5 and all(app.live["units"][unit]["cost"] <= 3 for unit in units)
     level_five.click()
 
     expect_board(app, units)
@@ -247,4 +278,5 @@ def test_an_early_board_opens_in_the_planner_and_shows_as_yours_once_saved(app):
     app.tab("Comps")
     yours = app.section("Early boards").locator(".early-cell[data-load]")
     expect(yours.locator("[data-unit]")).to_have_count(5)
+    assert sorted(yours.locator("[data-unit]").evaluate_all(named)) == sorted(units)
     expect(app.section("Saved boards")).to_have_count(0)

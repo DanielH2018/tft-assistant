@@ -42,12 +42,17 @@ def test_the_grid_puts_an_item_where_its_components_cross_with_the_comps_that_bu
 
 
 def test_a_component_lights_its_row_and_column(items):
-    items.page.locator('#slams [data-component="BFSword"]').first.click()
-    expect(recipe(items, "Keen Edge")).to_have_class(re.compile("lit"))
+    vest = items.page.locator('#slams [data-component="ChainVest"]').first
+    in_its_row, in_its_column = recipe(items, "Stone Plate"), recipe(items, "Night Blade")
+
+    vest.click()
+    expect(in_its_row).to_have_class(re.compile("lit"))
+    expect(in_its_column).to_have_class(re.compile("lit"))
     expect(recipe(items, "Longshot")).not_to_have_class(re.compile("lit"))
 
-    items.page.locator('#slams [data-component="BFSword"]').first.click()
-    expect(recipe(items, "Keen Edge")).not_to_have_class(re.compile("lit"))
+    vest.click()
+    expect(in_its_row).not_to_have_class(re.compile("lit"))
+    expect(in_its_column).not_to_have_class(re.compile("lit"))
 
 
 def test_the_numbers_on_the_grid_go_with_their_switch_and_stay_gone_after_a_reload(items):
@@ -58,6 +63,7 @@ def test_the_numbers_on_the_grid_go_with_their_switch_and_stay_gone_after_a_relo
     expect(number).to_be_hidden()
 
     items.load()
+    expect(recipe(items, "Keen Edge")).to_be_visible()
     expect(number).to_be_hidden()
 
 
@@ -123,10 +129,16 @@ def test_a_unit_of_a_group_lists_the_comps_that_field_it(items):
     expect(items.rows.locator(".c-name")).to_have_text([re.compile("Tide Riptide"), re.compile("Storm Monsoon")])
 
 
-@pytest.mark.parametrize(("typed", "left"), [("4 cost", {4}), ("cost 5", {5}), ("mystic", {1, 2, 3, 4, 5})])
-def test_the_filter_box_narrows_the_groups_by_cost_or_trait(items, typed, left):
+@pytest.mark.parametrize(
+    ("typed", "fits"),
+    [
+        ("4", lambda unit: unit["cost"] == 4),
+        ("4 cost", lambda unit: unit["cost"] == 4),
+        ("mystic", lambda unit: "Mystic" in unit["traits"]),
+    ],
+)
+def test_the_filter_box_narrows_the_groups_by_cost_or_trait(items, typed, fits):
     table = items.live["units"]
-    fits = {"4 cost": lambda unit: unit["cost"] == 4, "cost 5": lambda unit: unit["cost"] == 5, "mystic": lambda unit: "Mystic" in unit["traits"]}[typed]
     grouped = sorted(unit for group in items.live["item_groups"] for unit in group["units"] if fits(table[unit]))
 
     items.page.locator("#filter").press_sequentially(typed)
@@ -134,7 +146,6 @@ def test_the_filter_box_narrows_the_groups_by_cost_or_trait(items, typed, left):
     shown = groups(items).locator(".group-units .unit-name")
     expect(shown).to_have_count(len(grouped))
     assert sorted(shown.all_inner_texts()) == grouped
-    assert {table[unit]["cost"] for unit in grouped} == left
 
 
 def test_the_stats_list_one_kind_of_item_best_placement_first(items):
@@ -159,7 +170,9 @@ def test_a_stat_row_gives_the_items_figures_and_its_holders(items):
     expect(row.locator("td.num:visible")).to_have_text(
         [f"{stat['avg_placement']:.2f}", f"{stat['top4']:.0%}", f"{stat['win_rate']:.0%}", f"{stat['share']:.1%}"]
     )
-    expect(row.locator(".stat-holders .unit")).to_have_count(4)
+    held = items.live["item_groups"][1]["held"]
+    by_share = sorted((unit for unit in held if "Star Staff" in held[unit]["items"]), key=lambda unit: -held[unit]["items"]["Star Staff"][0])
+    expect(row.locator(".stat-holders .unit-name")).to_have_text(by_share[:4])
 
 
 def test_a_stat_column_sorts_both_ways(items):

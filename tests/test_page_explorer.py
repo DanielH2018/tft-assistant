@@ -109,6 +109,7 @@ def test_a_column_sorts_the_tables_both_ways(explorer):
     def shown():
         return [float(text) for text in averages.all_inner_texts()]
 
+    assert len(shown()) > 5
     column.click()
     expect(column).to_contain_text("▼")
     assert shown() == sorted(shown())

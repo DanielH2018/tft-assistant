@@ -54,7 +54,7 @@ def test_a_comp_few_boards_play_is_listed_once_its_switch_is_on_and_after_a_relo
     [
         ("Comp", lambda comp: comp["name"]),
         ("Level", lambda comp: (comp["roll_level"], comp["avg_placement"])),
-        ("Top 4", lambda comp: -comp["top4"]),
+        ("Win", lambda comp: -comp["win_rate"]),
         ("Play", lambda comp: -comp["share"]),
         ("Trend", lambda comp: comp["trend"]["earlier_share"] - comp["trend"]["recent_share"]),
     ],
@@ -78,11 +78,11 @@ def test_a_column_sorts_the_list_and_a_second_click_turns_it_round(app, heading,
         ("sunken idol", ["Ember Cinder"]),
         ("reroll", ["Grove Brindle"]),
         ("level 9", ["Storm Monsoon"]),
-        # An augment of Ember's guide. Tide fields both a Kelp and a Reef.
-        ("kelp reef", ["Ember Cinder"]),
+        # Part of the name of an augment in Ember's guide. Tide fields both a Kelp and a Reef.
+        ("kelp ree", ["Ember Cinder"]),
         ("eddy wisp", ["Tide Riptide"]),
     ],
-    ids=["unit", "item", "category", "level", "one name before words of two", "words of two names"],
+    ids=["unit", "item", "style", "level", "one name before words of two", "words of two names"],
 )
 def test_the_filter_box_lists_the_comps_that_hold_what_is_typed(app, typed, left):
     type_filter(app, typed)
@@ -152,7 +152,9 @@ def test_a_comps_page_gives_its_core_traits_key_units_items_and_level_ups(app):
     expect(app.section("Core").locator(".unit-name")).to_have_text(comp["core"])
     expect(app.section("Traits").locator(".trait")).to_have_text([f"{trait['units']} {trait['trait']}" for trait in comp["traits"]])
     expect(app.section("Key units").locator(".role")).to_have_text(["carry", "2nd carry", "tank"])
-    expect(app.section("Items").locator("table.items tr")).to_have_count(min(6, len(comp["items"])))
+    listed = app.section("Items").locator("table.items tr td:nth-child(2) img")
+    expect(listed).to_have_count(min(6, len(comp["items"])))
+    assert listed.evaluate_all("(all) => all.map((item) => item.dataset.item)") == [pick["item"] for pick in comp["items"][:6]]
     expect(app.section("Level up").locator(".level-up > b")).to_have_text([f"Level {up['level']}" for up in comp["level_ups"]])
     expect(app.section("Emblems, artifacts").locator(".special-item .row-name")).to_have_text(["Ember Emblem", "Sunken Idol"])
     expect(app.section("Notes").locator("li").first).to_contain_text("Hold Pip early.")
