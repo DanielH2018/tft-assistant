@@ -2,6 +2,7 @@
 
 import { nameOf } from "js/edits.js";
 import { el } from "js/html.js";
+import { onPhone } from "js/phone.js";
 import { snap, state } from "js/state.js";
 import { render } from "js/views.js";
 
@@ -25,10 +26,12 @@ export function fitNames() {
 
 // The detail content keeps one size. It is laid out at the pane's width and wraps to it, and the
 // pane scrolls down when the content is taller. Only a pane too narrow for the widest thing that
-// cannot wrap draws the content smaller, so nothing reaches past the pane's right edge.
+// cannot wrap draws the content smaller, so nothing reaches past the pane's right edge. A phone
+// never does: text drawn smaller there is too small to read, so its style makes every part wrap.
 export function fitWidth() {
   const sheet = el("sheet");
   if (!sheet) return;
+  if (onPhone()) return sheet.removeAttribute("style");
   const pane = el("detail");
   const padding = getComputedStyle(pane);
   const width = pane.clientWidth - parseFloat(padding.paddingLeft) - parseFloat(padding.paddingRight);

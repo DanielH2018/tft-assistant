@@ -18,6 +18,7 @@ import { startItemGroups } from "js/item-groups.js";
 import { startItems } from "js/items.js";
 import { startLayout } from "js/layout.js";
 import { startNotes } from "js/notes.js";
+import { startPhone } from "js/phone.js";
 import { startPlanner } from "js/planner.js";
 import { startPositions } from "js/positions.js";
 import { startRoster } from "js/roster.js";
@@ -27,6 +28,7 @@ import { SNAPSHOTS } from "js/state.js";
 import { render, startViews } from "js/views.js";
 
 startLayout();
+startPhone();
 startHover();
 startViews();
 startSections();

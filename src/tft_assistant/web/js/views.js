@@ -8,6 +8,7 @@ import { filterKeys, renderFilters } from "js/filter-box.js";
 import { capitalised, el, esc, pct } from "js/html.js";
 import { renderItems } from "js/items.js";
 import { renderMeta } from "js/meta.js";
+import { openPage, showList } from "js/phone.js";
 import { renderPlanner } from "js/planner.js";
 import { snap, SNAPSHOTS, state } from "js/state.js";
 
@@ -27,6 +28,7 @@ function openComp(id) {
 export function setView(view) {
   state.view = view;
   localStorage.setItem(VIEW, view);
+  showList();
   el("filter").value = state[filterKeys()[1]];
   renderFilters();
 }
@@ -46,9 +48,11 @@ export function startViews() {
     el(pane).addEventListener("click", (event) => {
       const opened = event.target.closest("[data-open]");
       if (!opened) return;
-      // A comp on the meta read belongs to the live patch's snapshot, whatever the list shows.
-      if (opened.dataset.snapshot) state.snapshot = Number(el("selection").value = opened.dataset.snapshot);
-      openComp(opened.dataset.open);
+      openPage(() => {
+        // A comp on the meta read belongs to the live patch's snapshot, whatever the list shows.
+        if (opened.dataset.snapshot) state.snapshot = Number(el("selection").value = opened.dataset.snapshot);
+        openComp(opened.dataset.open);
+      });
       document.querySelector("#comps li.selected")?.scrollIntoView({ block: "nearest" });
     });
   }

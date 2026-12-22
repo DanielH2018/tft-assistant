@@ -9,6 +9,7 @@ import { showTip, tintedHtml } from "js/hover.js";
 import { el, esc, tipOf } from "js/html.js";
 import { fitWidth, MAXIMIZE } from "js/layout.js";
 import { augmentOf, traitName } from "js/lookups.js";
+import { openPage } from "js/phone.js";
 import { section } from "js/sections.js";
 import { snap, state } from "js/state.js";
 import { setView } from "js/views.js";
@@ -80,7 +81,11 @@ export function startAugmentsTab() {
     const asked = askedOf(event.target);
     const pick = event.target.closest("[data-augment-pick]");
     if (asked) Object.assign(state, "tier" in asked ? { augmentTier: asked.tier } : { augmentStage: asked.stage });
-    else if (pick) state.augment = pick.dataset.augmentPick;
+    else if (pick)
+      return openPage(() => {
+        state.augment = pick.dataset.augmentPick;
+        renderAugments();
+      });
     else return;
     renderAugments();
   });
@@ -88,8 +93,10 @@ export function startAugmentsTab() {
   el("detail").addEventListener("click", (event) => {
     const open = event.target.closest("[data-augment-open]");
     if (!open) return;
-    Object.assign(state, { augment: open.dataset.augmentOpen, augmentFilters: [], augmentFilter: "", augmentTier: null, augmentStage: null });
-    setView("augments");
+    openPage(() => {
+      Object.assign(state, { augment: open.dataset.augmentOpen, augmentFilters: [], augmentFilter: "", augmentTier: null, augmentStage: null });
+      setView("augments");
+    });
   });
   el("detail").addEventListener("keydown", (event) => {
     const box = event.target;
