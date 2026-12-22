@@ -36,12 +36,16 @@ def test_the_risers_the_fallers_and_the_new_comps_are_listed_with_their_change(m
     expect(meta.page.get_by_role("link", name="Riot's patch notes")).to_have_attribute("href", "https://notes.invalid/")
 
 
-def test_a_comp_that_moved_opens_on_the_live_patch_whatever_patch_is_selected(app):
+@pytest.mark.parametrize(
+    ("pane", "comp"), [("#detail", "Storm Monsoon"), ("#meta", "Tide Riptide")], ids=["a comp that moved", "a strongest comp"]
+)
+def test_a_comp_opens_on_the_live_patch_whatever_patch_is_selected(app, pane, comp):
     app.page.locator("#selection").select_option(label="Patch 99.1")
     app.tab("Meta")
 
-    app.section("New comps").locator(".plays", has_text="Storm Monsoon").click()
+    app.page.locator(f"{pane} .plays", has_text=comp).click()
 
-    expect(app.detail.locator("h1")).to_contain_text("Storm Monsoon")
+    expect(app.page.locator("#tabs .on")).to_have_text("Comps")
+    expect(app.detail.locator("h1")).to_contain_text(comp)
     expect(app.page.locator("#selection option:checked")).to_have_text("Patch 99.2")
-    expect(app.page.locator("#comps li.selected")).to_contain_text("Storm Monsoon")
+    expect(app.page.locator("#comps li.selected")).to_contain_text(comp)
