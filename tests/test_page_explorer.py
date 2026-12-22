@@ -1,0 +1,147 @@
+"""The Explorer tab: its filters, checked against the boards the page was built from, and its tables."""
+
+import re
+
+import pytest
+from playwright.sync_api import expect
+
+
+@pytest.fixture
+def explorer(app):
+    app.tab("Explorer")
+    expect(app.page.locator("#explore .big")).to_be_visible()
+    return app
+
+
+def keep_filter(app, text):
+    app.page.locator("#filter").press_sequentially(text)
+    app.page.keyboard.press("Enter")
+
+
+def table(app, title):
+    return app.page.locator("table.explore-table", has=app.page.locator("caption", has_text=re.compile(f"^{re.escape(title)}")))
+
+
+def row(app, title, name):
+    return table(app, title).locator(f'tbody tr[data-explore="{name}"]')
+
+
+def expect_boards(app, boards):
+    """The figures beside the tables are those of these boards."""
+    places = [board.placement for board in boards]
+    expect(app.page.locator("#explore .big")).to_have_text(f"{len(places):,} boards")
+    expect(app.page.locator("#explore dd")).to_have_text(
+        [
+            f"{sum(places) / len(places):.2f}",
+            f"{sum(place <= 4 for place in places) / len(places):.0%}",
+            f"{places.count(1) / len(places):.0%}",
+        ]
+    )
+
+
+def holds(unit, item):
+    """A radiant item counts as its base."""
+    return any(held.removeprefix("Radiant ") == item for held in unit.items)
+
+
+@pytest.mark.parametrize(
+    ("typed", "passes"),
+    [
+        ("level 9", lambda board: board.level == 9),
+        ("cinder", lambda board: any(unit.character_id == "Cinder" for unit in board.units)),
+        ("star staff", lambda board: any(holds(unit, "Star Staff") for unit in board.units)),
+        ("cinder: longshot", lambda board: any(unit.character_id == "Cinder" and holds(unit, "Longshot") for unit in board.units)),
+        ("3 star brindle", lambda board: any(unit.character_id == "Brindle" and unit.stars == 3 for unit in board.units)),
+        ("brindle 2*", lambda board: any(unit.character_id == "Brindle" and unit.stars == 2 for unit in board.units)),
+        ("4 storm", lambda board: board.riot_traits.get("Storm") and board.riot_traits["Storm"].units >= 4),
+    ],
+)
+def test_a_filter_keeps_the_boards_it_names(explorer, typed, passes):
+    expect_boards(explorer, explorer.site.boards[0])
+
+    keep_filter(explorer, typed)
+
+    expect_boards(explorer, [board for board in explorer.site.boards[0] if passes(board)])
+
+
+def test_every_filter_has_to_pass_and_one_that_names_nothing_is_marked_and_ignored(explorer):
+    both = [
+        board
+        for board in explorer.site.boards[0]
+        if board.level == 9 and any(unit.character_id == "Reef" for unit in board.units)
+    ]
+    for text in ("reef", "level 9", "nonsense"):
+        keep_filter(explorer, text)
+
+    expect_boards(explorer, both)
+    expect(explorer.page.locator("#chips .unmatched")).to_have_text([re.compile("nonsense")])
+
+
+def test_a_filter_no_board_passes_says_so(explorer):
+    keep_filter(explorer, "level 5")
+
+    expect(explorer.page.locator("#explore .big")).to_have_text("No board")
+    expect(explorer.detail).to_contain_text("Remove a filter to see boards.")
+
+
+def test_a_tables_row_agrees_with_the_item_stats_of_the_build(explorer):
+    stat = next(stat for stat in explorer.live["item_stats"] if stat["item"] == "Longshot")
+    figures = row(explorer, "Items", "Longshot").locator("td:visible")
+
+    expect(figures.nth(1)).to_have_text(f"{stat['share']:.0%}")
+    expect(figures.nth(2)).to_have_text(f"{stat['avg_placement']:.2f}")
+    expect(figures.nth(4)).to_have_text(f"{stat['top4']:.0%}")
+    expect(figures.nth(5)).to_have_text(f"{stat['win_rate']:.0%}")
+
+
+def test_a_click_on_a_row_adds_it_to_the_filters(explorer):
+    row(explorer, "Units", "Leviathan").click()
+    row(explorer, "Traits", "4 Storm").click()
+
+    expect(explorer.page.locator("#chips .filter-chip")).to_have_text([re.compile("Leviathan"), re.compile("4 Storm")])
+    expect(row(explorer, "Units", "Leviathan")).to_have_count(0)
+
+
+def test_a_column_sorts_the_tables_both_ways(explorer):
+    averages = table(explorer, "Units").locator("tbody td:nth-child(3)")
+    column = table(explorer, "Units").locator('[data-explore-sort="avg"]')
+
+    def shown():
+        return [float(text) for text in averages.all_inner_texts()]
+
+    column.click()
+    expect(column).to_contain_text("▼")
+    assert shown() == sorted(shown())
+
+    column.click()
+    expect(column).to_contain_text("▲")
+    assert shown() == sorted(shown(), reverse=True)
+
+
+def test_the_kind_buttons_choose_the_items_of_the_table(explorer):
+    names = table(explorer, "Items").locator("tbody .row-name")
+    expect(names.filter(has_text="Sunken Idol")).to_have_count(0)
+
+    table(explorer, "Items").get_by_role("button", name="Artifact").click()
+
+    expect(names).to_have_text(["Sunken Idol"])
+
+
+def test_one_unit_in_the_filters_lists_its_stars_and_the_items_it_holds(explorer):
+    keep_filter(explorer, "brindle")
+
+    expect(table(explorer, "Brindle by stars").locator("tbody tr")).to_have_count(3)
+    expect(table(explorer, "Items on Brindle").locator("tbody .row-name")).to_have_text(
+        [re.compile(name) for name in ("Longshot", "Keen Edge", "Hunter's Fang", "Night Blade")]
+    )
+
+    explorer.page.get_by_text("Items on Brindle only").click()
+    expect(row(explorer, "Items", "Stone Plate")).to_be_visible()
+
+
+def test_the_page_says_when_the_boards_do_not_load(app):
+    app.page.route("**/explorer/*.json", lambda route: route.fulfill(status=404))
+
+    app.tab("Explorer")
+
+    expect(app.detail).to_contain_text("The boards did not load.")

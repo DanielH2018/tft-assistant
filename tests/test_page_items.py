@@ -1,0 +1,186 @@
+"""The Items tab: the recipe grid, the item stats and the item groups."""
+
+import re
+
+import pytest
+from playwright.sync_api import expect
+
+
+@pytest.fixture
+def items(app):
+    app.tab("Items")
+    expect(app.detail.locator("h1")).to_contain_text("Item groups")
+    return app
+
+
+def groups(app):
+    return app.detail.locator(".group")
+
+
+def recipe(app, item):
+    return app.page.locator(f'#slams .slam[data-slam="{item}"]')
+
+
+def stat_names(app):
+    return app.page.locator("#slams table.stats tbody tr:visible .stat-item")
+
+
+def test_the_grid_puts_an_item_where_its_components_cross_with_the_comps_that_build_it(items):
+    components = [items.live["items"][part]["name"] for part in items.live["components"]]
+    heads = items.page.locator("#slams table.slams tr").first.locator("th img")
+    expect(heads).to_have_count(len(components))
+    cell = recipe(items, "Keen Edge")
+
+    assert cell.evaluate("(cell) => [cell.parentElement.rowIndex - 1, cell.cellIndex - 1]") == [
+        components.index("Blade"),
+        components.index("Gloves"),
+    ]
+    # Ember and Grove build it. Storm does too, and a comp of tier C does not count.
+    expect(cell).to_have_text("2")
+    expect(cell).to_have_class(re.compile("safe"))
+    expect(recipe(items, "Frost Rod")).to_have_class(re.compile("unused"))
+
+
+def test_a_component_lights_its_row_and_column(items):
+    items.page.locator('#slams [data-component="BFSword"]').first.click()
+    expect(recipe(items, "Keen Edge")).to_have_class(re.compile("lit"))
+    expect(recipe(items, "Longshot")).not_to_have_class(re.compile("lit"))
+
+    items.page.locator('#slams [data-component="BFSword"]').first.click()
+    expect(recipe(items, "Keen Edge")).not_to_have_class(re.compile("lit"))
+
+
+def test_the_numbers_on_the_grid_go_with_their_switch_and_stay_gone_after_a_reload(items):
+    number = recipe(items, "Keen Edge").locator("b")
+    expect(number).to_be_visible()
+
+    items.page.get_by_text("Numbers on the items").click()
+    expect(number).to_be_hidden()
+
+    items.load()
+    expect(number).to_be_hidden()
+
+
+def test_the_groups_list_the_units_that_build_alike(items):
+    built = items.live["item_groups"]
+
+    expect(groups(items)).to_have_count(len(built))
+    for at, group in enumerate(built):
+        held = group["held"]
+        best_first = sorted(group["units"], key=lambda unit: held[unit]["avg"])
+        expect(groups(items).nth(at).locator(".group-units .unit-name")).to_have_text(best_first)
+        expect(groups(items).nth(at).locator(".group-items img")).to_have_count(len(group["items"]))
+
+
+def test_a_picked_item_leaves_its_holders_the_one_that_holds_it_most_first(items):
+    group = items.live["item_groups"][0]
+    held = group["held"]
+    holders = sorted((unit for unit in group["units"] if "Night Blade" in held[unit]["items"]), key=lambda unit: -held[unit]["items"]["Night Blade"][0])
+
+    recipe(items, "Night Blade").click()
+
+    expect(groups(items)).to_have_count(1)
+    expect(groups(items).locator(".unit-card .unit-name")).to_have_text(holders)
+    share, avg = held[holders[0]]["items"]["Night Blade"]
+    expect(groups(items).locator(".held-line").first).to_contain_text(f"{avg:.2f} on {share:.0%}")
+
+    items.detail.get_by_role("button", name="Clear").click()
+    expect(groups(items)).to_have_count(len(items.live["item_groups"]))
+
+
+def test_two_picked_items_list_the_pairs_of_units_that_hold_both(items):
+    both = [
+        board
+        for board in items.site.boards[0]
+        if all(any(item in unit.items for unit in board.units) for item in ("Night Blade", "Heartwood"))
+    ]
+    on_cinder_and_coal = [
+        board
+        for board in both
+        if any(unit.character_id == "Cinder" and "Night Blade" in unit.items for unit in board.units)
+        and any(unit.character_id == "Coal" and "Heartwood" in unit.items for unit in board.units)
+    ]
+    recipe(items, "Night Blade").click()
+    recipe(items, "Heartwood").click()
+
+    expect(items.detail.locator("#sheet > .note")).to_contain_text(f"{len(both)} boards hold both")
+    row = items.detail.locator(".pair-table tbody tr", has=items.page.locator('[data-unit="Cinder"]')).filter(
+        has=items.page.locator('[data-unit="Coal"]')
+    )
+    expect(row.locator("td").last).to_have_text(str(len(on_cinder_and_coal)))
+
+    boards = items.detail.locator(".pair-table tbody td:last-child")
+    counts = [int(text) for text in boards.all_inner_texts()]
+    assert counts == sorted(counts, reverse=True)
+    items.detail.locator('[data-pair-sort="play"]').click()
+    expect(boards.first).to_have_text(str(counts[-1]))
+
+
+def test_a_unit_of_a_group_lists_the_comps_that_field_it(items):
+    groups(items).locator('[data-filter="Kelp"]').click()
+
+    expect(items.page.locator("#chips .filter-chip")).to_have_text([re.compile("Kelp")])
+    expect(items.rows.locator(".c-name")).to_have_text([re.compile("Tide Riptide"), re.compile("Storm Monsoon")])
+
+
+@pytest.mark.parametrize(("typed", "left"), [("4 cost", {4}), ("cost 5", {5}), ("mystic", {1, 2, 3, 4, 5})])
+def test_the_filter_box_narrows_the_groups_by_cost_or_trait(items, typed, left):
+    table = items.live["units"]
+    fits = {"4 cost": lambda unit: unit["cost"] == 4, "cost 5": lambda unit: unit["cost"] == 5, "mystic": lambda unit: "Mystic" in unit["traits"]}[typed]
+    grouped = sorted(unit for group in items.live["item_groups"] for unit in group["units"] if fits(table[unit]))
+
+    items.page.locator("#filter").press_sequentially(typed)
+
+    shown = groups(items).locator(".group-units .unit-name")
+    expect(shown).to_have_count(len(grouped))
+    assert sorted(shown.all_inner_texts()) == grouped
+    assert {table[unit]["cost"] for unit in grouped} == left
+
+
+def test_the_stats_list_one_kind_of_item_best_placement_first(items):
+    def listed(kind):
+        stats = [stat for stat in items.live["item_stats"] if stat["kind"] == kind]
+        return [stat["item"] for stat in sorted(stats, key=lambda stat: stat["avg_placement"])]
+
+    expect(stat_names(items)).to_have_text(listed("craftable"))
+
+    for button, kind in (("Artifact", "artifact"), ("Radiant", "radiant"), ("Other", "other"), ("Emblem", "emblem")):
+        items.page.locator("#slams .stat-kinds").get_by_role("button", name=button, exact=True).click()
+        expect(stat_names(items)).to_have_text(listed(kind))
+
+    items.page.locator("#slams").get_by_role("button", name="Uncraftable").click()
+    expect(stat_names(items)).to_have_text(["Tide Emblem"])
+
+
+def test_a_stat_row_gives_the_items_figures_and_its_holders(items):
+    stat = next(stat for stat in items.live["item_stats"] if stat["item"] == "Star Staff")
+    row = items.page.locator('#slams table.stats [data-slam="Star Staff"]')
+
+    expect(row.locator("td.num:visible")).to_have_text(
+        [f"{stat['avg_placement']:.2f}", f"{stat['top4']:.0%}", f"{stat['win_rate']:.0%}", f"{stat['share']:.1%}"]
+    )
+    expect(row.locator(".stat-holders .unit")).to_have_count(4)
+
+
+def test_a_stat_column_sorts_both_ways(items):
+    craftable = [stat for stat in items.live["item_stats"] if stat["kind"] == "craftable"]
+    most_held = [stat["item"] for stat in sorted(craftable, key=lambda stat: -stat["share"])]
+    column = items.page.locator('#slams [data-stat-sort="play"]')
+
+    column.click()
+    expect(stat_names(items)).to_have_text(most_held)
+
+    column.click()
+    expect(stat_names(items)).to_have_text(most_held[::-1])
+
+
+def test_the_item_search_narrows_the_rows_and_says_when_none_matches(items):
+    search = items.page.locator("#item-search")
+
+    search.press_sequentially("st")
+    expect(stat_names(items)).to_have_text([re.compile("Stone Plate"), re.compile("Star Staff")])
+
+    search.press_sequentially("zz")
+    expect(stat_names(items)).to_have_count(0)
+    expect(items.page.get_by_text("No item of this kind matches the search.")).to_be_visible()
+    expect(search).to_be_focused()

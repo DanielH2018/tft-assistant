@@ -3,6 +3,7 @@ __pycache__/
 .pytest_cache/
 *.egg-info/
 dist/
+test-results/
 
 # Crawled matches, built pages and the API key never enter the repository.
 *.db

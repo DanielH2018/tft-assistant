@@ -1,0 +1,250 @@
+"""The Planner tab: the roster, the board, what it suggests, and the boards the server saves."""
+
+import re
+
+import pytest
+from playwright.sync_api import expect
+
+
+@pytest.fixture
+def planner(app):
+    app.tab("Planner")
+    expect(app.detail.locator("h1")).to_have_text("Planner")
+    # The boards of real games are read after the tab opens, and what they suggest is drawn then.
+    app.page.wait_for_load_state("networkidle")
+    return app
+
+
+def add(app, *units):
+    for unit in units:
+        app.page.locator(f'#roster [data-pick="{unit}"]').first.click()
+
+
+def on_board(app):
+    return app.detail.locator(".planner-board .hex[data-unit]")
+
+
+def places(app, board):
+    """The units of a drawn board, as hex → unit."""
+    hexes = app.detail.locator(board).locator(".hex[data-unit]")
+    return dict(hexes.evaluate_all("(all) => all.map((hex) => [hex.dataset.hex, hex.dataset.unit])"))
+
+
+def expect_board(app, units):
+    expect(on_board(app)).to_have_count(len(units))
+    assert sorted(places(app, ".planner-board").values()) == sorted(units)
+
+
+def test_the_roster_groups_its_units_by_cost_origin_or_trait(planner):
+    table = planner.live["units"]
+    traits = planner.live["traits"]
+    group = lambda label: planner.page.locator("#roster .roster-cost", has=planner.page.locator("> .note", has_text=re.compile(f"^{label}$")))
+    labels = planner.page.locator("#roster .roster-cost > .note")
+    by = lambda name: planner.page.locator("#roster .roster-by").get_by_role("button", name=name).click()
+
+    expect(labels).to_have_text(["1 cost", "2 cost", "3 cost", "4 cost", "5 cost"])
+    expect(group("5 cost").locator(".unit-name")).to_have_text(sorted(unit for unit in table if table[unit]["cost"] == 5))
+
+    by("Origin")
+    expect(labels).to_have_text(sorted(name for name in traits if traits[name]["origin"]))
+    # Within a group the units run by cost, and a variant is labelled with its origin alone.
+    expect(group("Tide").locator(".unit-name")).to_have_text(["Dew", "Eddy", "Kelp", "Tide", "Reef", "Riptide", "Leviathan"])
+
+    by("Trait")
+    expect(labels).to_have_text(sorted(name for name in traits if not traits[name]["origin"]))
+
+    planner.load()
+    expect(labels).to_have_text(sorted(name for name in traits if not traits[name]["origin"]))
+
+
+def test_a_roster_unit_goes_on_the_board_in_its_row_and_comes_off(planner):
+    add(planner, "Moss", "Cinder", "Coal")
+
+    assert places(planner, ".planner-board") == {"0,3": "Moss", "3,3": "Cinder", "0,2": "Coal"}
+    expect(planner.detail.locator("header .stats")).to_contain_text("3 units on the board")
+
+    add(planner, "Moss")
+    expect_board(planner, ["Cinder", "Coal"])
+
+    planner.detail.locator('.planner-board [data-unit="Coal"]').click()
+    expect_board(planner, ["Cinder"])
+
+    planner.detail.get_by_role("button", name="Clear").click()
+    expect_board(planner, [])
+
+
+def test_the_board_is_kept_across_a_reload(planner):
+    add(planner, "Moss", "Cinder")
+
+    planner.load()
+
+    expect_board(planner, ["Moss", "Cinder"])
+
+
+def test_a_unit_drags_to_another_hex_and_swaps_with_the_unit_there(planner):
+    add(planner, "Moss", "Cinder")
+    hex_at = lambda place: planner.detail.locator(f'.planner-board [data-hex="{place}"]')
+
+    hex_at("0,3").drag_to(hex_at("1,1"))
+    expect(hex_at("1,1")).to_have_attribute("data-unit", "Moss")
+
+    hex_at("1,1").drag_to(hex_at("3,3"))
+    expect(hex_at("3,3")).to_have_attribute("data-unit", "Moss")
+    expect(hex_at("1,1")).to_have_attribute("data-unit", "Cinder")
+
+
+def test_the_traits_count_the_units_and_an_emblem_adds_one(planner):
+    traits = planner.section("Traits").locator(".trait")
+    add(planner, "Coal", "Moss", "Reef")
+    expect(traits.first).to_have_text("3/4 Warden")
+    expect(traits.first).to_have_class(re.compile("top"))
+    expect(traits.filter(has_text="Ember")).to_have_text("1/2 Ember")
+
+    emblem = planner.section("Emblems").locator('[data-emblem="Ember"]')
+    emblem.click()
+    expect(traits.filter(has_text="Ember")).to_have_text("2/4 Ember")
+
+    emblem.click()
+    expect(traits.filter(has_text="Ember")).to_have_text("1/2 Ember")
+
+
+def test_a_comps_board_opens_in_the_planner_as_its_page_draws_it_and_leads_back(app):
+    app.open_comp("Ember Cinder")
+    app.section("Flex").locator(".package", has_text="Phoenix").click()
+    drawn = places(app, ".board")
+
+    app.page.get_by_role("button", name="Open in planner").click()
+
+    expect(app.detail.locator("h1")).to_have_text("Planner")
+    assert places(app, ".planner-board") == drawn
+    app.page.get_by_role("button", name="Open Ember Cinder").click()
+    expect(app.detail.locator("h1")).to_contain_text("Ember Cinder")
+
+
+def test_an_item_on_a_comps_page_opens_the_planner_with_the_item_selected(app):
+    app.open_comp("Ember Cinder")
+
+    app.section("Items").locator('table [data-item="Longshot"]').first.click()
+
+    expect(app.section("Items").locator(".emblem.on")).to_have_attribute("data-select-item", "Longshot")
+    expect(on_board(app)).to_have_count(8)
+
+
+def test_a_selected_item_suggests_the_units_that_hold_it(planner):
+    planner.section("Items").locator('[data-select-item="Night Blade"]').click()
+
+    expect(planner.section("Items").locator(".item-kind .note")).to_have_text(["Carry", "Tank"])
+    offers = planner.section("Suggested units").locator(".offer")
+    expect(offers.filter(has=planner.page.locator('.offer-items [data-item="Night Blade"]'))).not_to_have_count(0)
+
+
+def test_the_units_real_boards_add_are_suggested_with_their_share_and_a_click_adds_one(planner):
+    core = ["Riptide", "Reef", "Kelp", "Eddy"]
+    like = [board for board in planner.site.boards[0] if set(core) <= {unit.character_id for unit in board.units}]
+    with_dew = [board for board in like if any(unit.character_id == "Dew" for unit in board.units)]
+    add(planner, *core)
+    first = planner.section("Suggested units").locator(".offer").first
+
+    expect(first).to_have_attribute("data-pick", "Dew")
+    expect(first.locator(".offer-share")).to_have_text(f"{len(with_dew) / len(like):.0%}")
+
+    first.click()
+    expect_board(planner, [*core, "Dew"])
+
+
+def test_a_comp_beside_a_suggested_group_puts_its_core_on_the_board(planner):
+    add(planner, "Brindle", "Bough")
+
+    planner.section("Suggested groups").locator(".plays", has_text="Grove Brindle").first.click()
+
+    expect_board(planner, planner.comp("Grove Brindle")["core"])
+    expect(planner.page.get_by_role("button", name="Open Grove Brindle")).to_be_visible()
+
+
+def test_the_units_of_a_suggested_group_go_on_the_board_together(planner):
+    core = planner.comp("Storm Monsoon")["core"]
+    add(planner, "Monsoon", "Tempest")
+    rest = [unit for unit in core if unit not in ("Monsoon", "Tempest")]
+
+    planner.section("Suggested groups").locator(f'[data-picks="{",".join(rest)}"]').click()
+
+    expect_board(planner, core)
+
+
+def test_a_unit_on_the_board_lists_its_usual_items_and_comps(planner):
+    add(planner, "Pip")
+    fielded = planner.section("On the board").locator(".fielded")
+
+    expect(fielded.locator(".fielded-items img")).to_have_count(4)
+    # Pip costs less than both carries and builds as they do.
+    expect(fielded.locator(".plays")).to_contain_text(["Ember Cinder", "Grove Brindle"])
+
+
+def save_as(app, name, stage="", comp=""):
+    app.page.locator("#save-name").fill(name)
+    app.page.locator("#save-stage").select_option(stage)
+    app.page.locator("#save-comp").select_option(label=comp or "no comp")
+    app.page.get_by_role("button", name="Save", exact=True).click()
+
+
+def test_a_saved_board_is_listed_loads_again_and_is_deleted(planner):
+    saved = planner.section("Saved boards").locator(".saved-row")
+    add(planner, "Moss", "Cinder")
+    save_as(planner, "Opener", stage="Stage 2")
+    expect(saved).to_contain_text("Opener")
+    expect(saved).to_contain_text("Stage 2 · no comp · 2 units")
+
+    planner.detail.get_by_role("button", name="Clear").click()
+    planner.load()
+    expect_board(planner, [])
+    saved.click()
+    expect_board(planner, ["Moss", "Cinder"])
+
+    saved.get_by_role("button").click()
+    expect(planner.section("Saved boards")).to_contain_text("No saved board yet.")
+
+
+def test_a_board_saved_under_the_name_and_stage_of_another_replaces_it(planner):
+    saved = planner.section("Saved boards").locator(".saved-row")
+    add(planner, "Moss")
+    save_as(planner, "Opener")
+    expect(saved).to_contain_text("1 units")
+
+    add(planner, "Cinder")
+    save_as(planner, "Opener")
+
+    expect(saved).to_contain_text("2 units")
+    expect(saved).to_have_count(1)
+
+
+def test_a_board_saved_for_a_comp_shows_on_its_page_and_opens_from_there(planner):
+    add(planner, "Moss", "Cinder")
+    save_as(planner, "Late game", comp="Tide Riptide")
+    expect(planner.section("Saved boards").locator(".saved-row")).to_contain_text("Tide Riptide")
+    planner.detail.get_by_role("button", name="Clear").click()
+
+    planner.tab("Comps")
+    planner.open_comp("Tide Riptide")
+    planner.section("Saved boards").locator(".saved-card", has_text="Late game").click()
+
+    expect_board(planner, ["Moss", "Cinder"])
+    expect(planner.page.locator("#save-name")).to_have_value("Late game")
+
+
+def test_an_early_board_opens_in_the_planner_and_shows_as_yours_once_saved(app):
+    app.open_comp("Ember Cinder")
+    level_five = app.section("Early boards").locator('.early-cell[data-early$=":5:0"]')
+    units = level_five.locator("[data-unit]").evaluate_all("(all) => all.map((unit) => unit.dataset.unit)")
+    assert len(units) == 5
+    level_five.click()
+
+    expect_board(app, units)
+    expect(app.page.locator("#save-name")).to_have_value("Level 5")
+    expect(app.page.locator("#save-stage")).to_have_value("Stage 2")
+    app.page.get_by_role("button", name="Save", exact=True).click()
+    expect(app.section("Saved boards").locator(".saved-row")).to_contain_text("Level 5")
+
+    app.tab("Comps")
+    yours = app.section("Early boards").locator(".early-cell[data-load]")
+    expect(yours.locator("[data-unit]")).to_have_count(5)
+    expect(app.section("Saved boards")).to_have_count(0)
