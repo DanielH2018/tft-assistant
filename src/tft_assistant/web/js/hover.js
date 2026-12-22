@@ -1,6 +1,6 @@
 // The one hover card of the page.
 
-import { STAGE_NAMES, TIER_NAMES } from "js/app.js";
+import { STAGE_NAMES, TIER_NAMES } from "js/augments.js";
 import { esc } from "js/html.js";
 import { augmentOf, itemHolders, rosterUnits, traitName, unitOf } from "js/lookups.js";
 import { snap } from "js/state.js";

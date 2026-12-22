@@ -1,6 +1,7 @@
 // The tabs, and what drawing the open one takes.
 
-import { renderAugments, renderExplorer, renderItems, renderMeta, renderPlanner } from "js/app.js";
+import { renderExplorer, renderItems, renderMeta, renderPlanner } from "js/app.js";
+import { renderAugments } from "js/augments-tab.js";
 import { renderComps, visibleComps } from "js/comp-list.js";
 import { hoursAgo } from "js/figures.js";
 import { filterKeys, renderFilters } from "js/filter-box.js";

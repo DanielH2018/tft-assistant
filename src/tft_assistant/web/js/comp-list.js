@@ -1,6 +1,6 @@
 // The Comps tab's list: which comps it shows, in what order, and the subcomps under them.
 
-import { augmentsOf } from "js/app.js";
+import { augmentsOf } from "js/augments.js";
 import { categoriesOf, categoryName } from "js/categories.js";
 import { renderDetail } from "js/comp-page.js";
 import { nameOf } from "js/edits.js";

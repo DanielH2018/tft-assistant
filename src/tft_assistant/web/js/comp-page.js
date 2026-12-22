@@ -1,6 +1,7 @@
 // One comp's page, in the detail pane.
 
-import { AUGMENTS_INFO, augmentsHtml, compBoardsHtml, offeredItems, openInPlanner } from "js/app.js";
+import { compBoardsHtml, offeredItems, openInPlanner } from "js/app.js";
+import { AUGMENTS_INFO, augmentsHtml } from "js/augments.js";
 import { categoriesHtml } from "js/categories.js";
 import { SORTS } from "js/comp-list.js";
 import { nameHtml } from "js/comp-name.js";
