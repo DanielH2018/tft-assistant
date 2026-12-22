@@ -11,8 +11,6 @@ const traitName = (id) => (snap().traits[id] || { name: id }).name;
 // The text of a hover card, as a `data-tip` attribute: one line for each part that has something to say.
 const tipOf = (...lines) => `data-tip="${esc(lines.filter(Boolean).join("\n"))}"`;
 
-// A table cell for a placement less the average it is compared with. A difference that rounds to
-// nothing reads 0.00, with no sign.
 // A row's level-adjusted average as its cell shows it. Every table draws the cell, and the
 // stylesheet shows it under the header's switch.
 const adjusted = (row) => (row.avg_adjusted == null ? "" : row.avg_adjusted.toFixed(2));
@@ -41,6 +39,8 @@ function trendLine(trend) {
   return `<svg class="trend-line" viewBox="0 0 80 20" width="80" height="20" ${tipOf("Play rate by day.", ...days)}><polyline points="${points.join(" ")}" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>`;
 }
 
+// A table cell for a placement less the average it is compared with. A difference that rounds to
+// nothing reads 0.00, with no sign.
 function deltaCell(apart) {
   const none = Math.abs(apart) < 0.005;
   return `<td class="${none ? "note" : apart < 0 ? "better" : "worse"}">${none ? "0.00" : `${apart > 0 ? "+" : ""}${apart.toFixed(2)}`}</td>`;
@@ -204,7 +204,7 @@ function setCategory(comp, category, member) {
   const derived = comp.categories.includes(category);
   const own = ownCategories(comp).filter((entry) => entry !== category && entry !== `-${category}`);
   if (member !== derived) own.push(member ? category : `-${category}`);
-  return putEdit(comp.id, "categories", own.join(",")).then(renderList);
+  return putEdit(comp.id, "categories", own.join(",")).then(render);
 }
 
 function categoriesHtml(comp) {
@@ -232,6 +232,8 @@ const STAGE_NAMES = { 1: "2-1", 2: "3-2", 3: "4-2" };
 Object.assign(state, { augmentFilters: [], augmentFilter: "", augmentTier: null, augmentStage: null, augment: null, picker: null });
 const augmentOf = (id) => (snap().augments || {})[id];
 const compOf = (id) => snap().comps.find((comp) => comp.id === id);
+// The comp the reader has open, or undefined when the filters leave none.
+const openedComp = () => compOf(state.comp);
 let augmentSaves = Promise.resolve();
 const ownAugments = (comp) => ((edits && edits[comp.id] && edits[comp.id].augments) || "").split(",").filter(augmentOf);
 // A comp's augments: the reader's own, or else the ones of the guide the build found for it.
@@ -239,7 +241,7 @@ const augmentsOf = (comp) => (ownAugments(comp).length ? ownAugments(comp) : ((c
 // Drops the reader's own augments for a comp, so the guide's show again.
 function useGuideAugments(comp) {
   edits[comp.id] = { ...edits[comp.id], augments: "" };
-  renderList();
+  render();
   augmentSaves = augmentSaves.then(() => putEdit(comp.id, "augments", "")).catch(loadEdits);
   return augmentSaves;
 }
@@ -250,7 +252,7 @@ function setAugment(comp, id, member) {
   const kept = augmentsOf(comp).filter((other) => other !== id);
   const augments = (member ? [...kept, id] : kept).join(",");
   edits[comp.id] = { ...edits[comp.id], augments };
-  renderList();
+  render();
   if (state.picker) drawPicker();
   augmentSaves = augmentSaves.then(() => putEdit(comp.id, "augments", augments)).catch(loadEdits);
   return augmentSaves;
@@ -301,6 +303,24 @@ function augmentsHtml(comp) {
 }
 const AUGMENTS_INFO = "The augments for this comp. No match records augments, so they come from TFT Academy's guide for the comp, where it has one, until you choose your own.\nThe guide's advice is in the comp's notes.\nThe button opens every augment with its picture: click one to put it on the comp, and again to take it off. An augment's × takes it off too.";
 
+function startAugments() {
+  el("detail").addEventListener("click", (event) => {
+    const off = event.target.closest("[data-unaugment]");
+    const add = event.target.closest("[data-augment-add]");
+    const guided = event.target.closest("[data-guide-augments]");
+    if (guided) useGuideAugments(compOf(guided.dataset.guideAugments));
+    else if (off) setAugment(compOf(off.dataset.comp), off.dataset.unaugment, false);
+    else if (add) setAugment(compOf(add.dataset.comp), add.dataset.augmentAdd, true);
+  });
+}
+// The tier or the pick a button of `augmentButtons` asks for, as the fields `augmentMatches` reads.
+function askedOf(target) {
+  const button = target.closest("[data-augment-tier], [data-augment-stage]");
+  if (!button) return null;
+  const [[attribute, value]] = Object.entries(button.dataset);
+  return { [attribute === "augmentTier" ? "tier" : "stage"]: value === "" ? null : Number(value) };
+}
+
 // The picker: every augment as a picture with its name, over the page. A click puts an augment on
 // the comp or takes it off, and the comp's page behind follows. The search box, the tier buttons
 // and the pick buttons narrow the pictures.
@@ -328,6 +348,31 @@ function drawPicker() {
   document.getElementById("picker-buttons").innerHTML = augmentButtons(tier, stage);
   document.getElementById("picker-chosen").innerHTML = `<p class="note">${esc(nameOf(comp))}: ${mine.length} augment${mine.length === 1 ? "" : "s"}</p><div class="picker-tiles">${mine.map(tile).join("") || `<span class="note">Click an augment below to put it on this comp.</span>`}</div>`;
   document.getElementById("picker-grid").innerHTML = `<div class="picker-tiles">${shown.map(tile).join("") || `<span class="note">No augment passes the search and the buttons.</span>`}</div>`;
+}
+
+function startAugmentPicker() {
+  document.addEventListener("click", (event) => {
+    const picking = event.target.closest("[data-pick-augments]");
+    const toggle = event.target.closest("[data-picker-toggle]");
+    const asked = event.target.closest("#picker") && askedOf(event.target);
+    if (event.target.id === "picker" || event.target.id === "picker-close") closePicker();
+    else if (toggle) {
+      const comp = compOf(state.picker.comp);
+      setAugment(comp, toggle.dataset.pickerToggle, !augmentsOf(comp).includes(toggle.dataset.pickerToggle));
+    } else if (picking) openPicker(picking.dataset.pickAugments);
+    else if (asked) {
+      Object.assign(state.picker, asked);
+      drawPicker();
+    }
+  });
+  document.addEventListener("input", (event) => {
+    if (event.target.id !== "picker-search") return;
+    state.picker.search = event.target.value;
+    drawPicker();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && state.picker) closePicker();
+  });
 }
 
 const augmentPhrases = () => [...state.augmentFilters, state.augmentFilter].map((phrase) => phrase.trim().toLowerCase()).filter(Boolean);
@@ -388,6 +433,30 @@ function renderAugments() {
     ${offers ? section("Trait comps", `<div class="augment-row">${offers}</div>`, { info: "Comps that field a trait the data ties this augment to, the most played first." }) : ""}
   </div>`;
   fitWidth();
+}
+
+function startAugmentsTab() {
+  el("augments").addEventListener("click", (event) => {
+    const asked = askedOf(event.target);
+    const pick = event.target.closest("[data-augment-pick]");
+    if (asked) Object.assign(state, "tier" in asked ? { augmentTier: asked.tier } : { augmentStage: asked.stage });
+    else if (pick) state.augment = pick.dataset.augmentPick;
+    else return;
+    renderAugments();
+  });
+  // An augment's name on a comp's page opens it, with no filter that would leave it out.
+  el("detail").addEventListener("click", (event) => {
+    const open = event.target.closest("[data-augment-open]");
+    if (!open) return;
+    Object.assign(state, { augment: open.dataset.augmentOpen, augmentFilters: [], augmentFilter: "", augmentTier: null, augmentStage: null });
+    setView("augments");
+  });
+  el("detail").addEventListener("keydown", (event) => {
+    const box = event.target;
+    if (event.key !== "Enter" || !box.classList.contains("add-augment-comp")) return;
+    const comp = snap().comps.find((candidate) => nameOf(candidate).toLowerCase() === box.value.trim().toLowerCase());
+    if (comp) setAugment(comp, box.dataset.augmentFor, true);
+  });
 }
 
 // ── The explorer ─────────────────────────────────────────────────────────────────────────────
@@ -473,7 +542,7 @@ function loadExplorer() {
     .then((reply) => (reply.ok ? reply.json() : Promise.reject(new Error(`the server answered ${reply.status}`))))
     .then((doc) => explored.set(path, decodeBoards(doc)))
     .catch(() => explored.set(path, "failed"))
-    .then(() => (state.view === "planner" ? renderPlanner() : ["explorer", "items"].includes(state.view) && renderList()));
+    .then(() => (state.view === "planner" ? renderPlanner() : ["explorer", "items"].includes(state.view) && render()));
 }
 
 // The thing a name names: the one whose name is the text, or starts with it, or holds it, the
@@ -671,7 +740,7 @@ function renderFilters() {
     .join("");
   const asks = { items: "unit, cost or trait", explorer: "unit, item, trait, level 8, 3 star unit, or unit: item", augments: "name, text, trait or tier" }[state.view] || "unit, trait, item, augment or level";
   el("filter").placeholder = state[kept].length ? "add a filter" : asks;
-  renderList();
+  render();
 }
 
 // The page has three views of one snapshot. "comps" is the comp list beside one comp's page.
@@ -696,6 +765,26 @@ function setView(view) {
   renderFilters();
 }
 
+function startViews() {
+  el("selection").innerHTML = SNAPSHOTS.map((s, index) => `<option value="${index}">${esc(s.label)}</option>`).join("");
+  el("selection").addEventListener("change", (event) => {
+    state.snapshot = Number(event.target.value);
+    render();
+  });
+  el("tabs").addEventListener("click", (event) => {
+    const tab = event.target.closest("[data-view]");
+    if (tab) setView(tab.dataset.view);
+  });
+  el("detail").addEventListener("click", (event) => {
+    const opened = event.target.closest("[data-open]");
+    if (!opened) return;
+    // A comp on the meta read belongs to the live patch's snapshot, whatever the list shows.
+    if (opened.dataset.snapshot) state.snapshot = Number(el("selection").value = opened.dataset.snapshot);
+    openComp(opened.dataset.open);
+    document.querySelector("#comps li.selected")?.scrollIntoView({ block: "nearest" });
+  });
+}
+
 // A comp counts toward a slam when its boards place well enough to copy.
 const isStrong = (comp) => comp.tier !== "C";
 
@@ -708,12 +797,12 @@ function builtBy(comp) {
   return holders;
 }
 
-// The grid has a row and a column for each component, and the item two components build stands
-// where they cross. The number on an item is how many strong comps build it. An item a third of
-// them build is marked safe: it fits whichever of them the game turns into.
 // The number on a grid item can be hidden; the browser keeps the choice.
 const SLAM_COUNTS = "tft-assistant.hide-slam-counts";
 state.slamCounts = !localStorage.getItem(SLAM_COUNTS);
+// The grid has a row and a column for each component, and the item two components build stands
+// where they cross. The number on an item is how many strong comps build it. An item a third of
+// them build is marked safe: it fits whichever of them the game turns into.
 function slamGridHtml() {
   const s = snap();
   const strong = s.comps.filter(isStrong).sort(SORTS.play);
@@ -722,7 +811,6 @@ function slamGridHtml() {
     for (const [item, holder] of builtBy(comp)) users.set(item, [...(users.get(item) || []), [comp, holder]]);
   }
   const made = new Map(Object.entries(s.recipes || {}).map(([item, parts]) => [[...parts].sort().join("+"), item]));
-  const name = (id) => (s.items[id] || { name: id }).name;
   const components = s.components || [];
   const cell = (first, second) => {
     const item = made.get([first, second].sort().join("+"));
@@ -743,15 +831,6 @@ function slamGridHtml() {
   return `${counts}<table class="slams ${state.slamCounts ? "" : "no-counts"}">${head}${rows.join("")}</table>`;
 }
 
-// Each group lists the items its units build and its units, the best placed first. A unit that
-// is a comp's main carry is outlined. A click on a unit or an item goes to the comps tab with
-// its name as the filter.
-//
-// With an item picked, a group lists only the units that hold it on a tenth of their itemised
-// boards or more, or a hundredth for an emblem or an artifact: the floors the snapshot keeps an
-// item at. A tank leaves when a
-// carry's item is picked. The units that stay are drawn as cards, with how often each holds
-// the item and how it places with it. With two picked, `bothItemsHtml` takes over.
 const PICKED_ITEMS = 2;
 state.items = [];
 // A radiant item is picked as its base: the groups count a radiant item as the item it upgrades.
@@ -814,6 +893,15 @@ function bothItemsHtml([first, second], phrases) {
   return `${summary}<table class="explore-table pair-table"><thead><tr><th>Holders</th>${head}<th>Boards</th></tr></thead><tbody>${rows.join("") || none}</tbody></table>`;
 }
 
+// Each group lists the items its units build and its units, the best placed first. A unit that
+// is a comp's main carry is outlined. A click on a unit or an item goes to the comps tab with
+// its name as the filter.
+//
+// With an item picked, a group lists only the units that hold it on a tenth of their itemised
+// boards or more, or a hundredth for an emblem or an artifact: the floors the snapshot keeps an
+// item at. A tank leaves when a
+// carry's item is picked. The units that stay are drawn as cards, with how often each holds
+// the item and how it places with it. With two picked, `bothItemsHtml` takes over.
 function itemGroupsHtml() {
   const s = snap();
   const carried = new Map();
@@ -896,6 +984,28 @@ function itemGroupsHtml() {
     ${groups.join("") || `<p class="empty">${none}</p>`}</div>`;
 }
 
+function startItemGroups() {
+  el("detail").addEventListener("click", (event) => {
+    if (state.view !== "items") return;
+    const named = event.target.closest("[data-filter]");
+    const pairSort = event.target.closest("[data-pair-sort]");
+    if (event.target.closest("#clear-item")) {
+      state.items = [];
+      renderItems();
+    } else if (pairSort) {
+      state.pairAscending = pairSort.dataset.pairSort === state.pairSort && !state.pairAscending;
+      state.pairSort = pairSort.dataset.pairSort;
+      renderItems();
+    } else if (named) {
+      state.view = "comps";
+      state.filters = [named.dataset.filter];
+      el("filter").value = state.filter = "";
+      localStorage.setItem(VIEW, "comps");
+      renderFilters();
+    }
+  });
+}
+
 // How the boards that hold an item place, one row an item. A kind button lists one kind of item.
 // "Craftable" holds no emblem: an emblem is under "Emblem" whether two components make it or a
 // game hands it out, and a second row of buttons tells those apart.
@@ -973,6 +1083,42 @@ function renderItems() {
   fitWidth();
 }
 
+function startItems() {
+  el("slams").addEventListener("change", (event) => {
+    if (event.target.id !== "slam-counts") return;
+    state.slamCounts = event.target.checked;
+    if (state.slamCounts) localStorage.removeItem(SLAM_COUNTS);
+    else localStorage.setItem(SLAM_COUNTS, "1");
+    renderItems();
+  });
+  // A click on a slam lists the comps that build it: the comps view, filtered by the item's name.
+  // A click on a component lights its row and column, and a click on an item orders the item
+  // groups for it. A second click on either undoes it.
+  el("slams").addEventListener("input", (event) => {
+    if (event.target.id !== "item-search") return;
+    state.itemSearch = event.target.value;
+    searchItems();
+  });
+  el("slams").addEventListener("click", (event) => {
+    const part = event.target.closest("[data-component]");
+    const slam = event.target.closest("[data-slam]");
+    const kind = event.target.closest("[data-kind]");
+    const craft = event.target.closest("[data-craft]");
+    const sort = event.target.closest("[data-stat-sort]");
+    if (kind) {
+      state.statKind = kind.dataset.kind || null;
+      state.emblemCraft = null;
+    } else if (craft) state.emblemCraft = craft.dataset.craft === "" ? null : craft.dataset.craft === "true";
+    else if (sort) {
+      state.statAscending = sort.dataset.statSort === state.statSort && !state.statAscending;
+      state.statSort = sort.dataset.statSort;
+    } else if (part) state.component = state.component === part.dataset.component ? null : part.dataset.component;
+    else if (slam) pickItem(slam.dataset.slam);
+    else return;
+    renderItems();
+  });
+}
+
 // The meta read of the live patch: its strongest comps, and the comps whose play rate clearly
 // moved, against the previous patch or, without one, over the patch's last days. The build puts
 // the read on the live patch's snapshot alone, so the tab shows it whatever the list selects.
@@ -1029,7 +1175,7 @@ function renderMeta() {
   fitWidth();
 }
 
-function renderList() {
+function render() {
   document.body.dataset.view = state.view;
   for (const tab of el("tabs").children) tab.classList.toggle("on", tab.dataset.view === state.view);
   const s = snap();
@@ -1044,32 +1190,18 @@ function renderList() {
   // another tab changes it and goes there.
   const comps = visibleComps();
   if (!comps.some((comp) => comp.id === state.comp)) state.comp = comps.length ? comps[0].id : null;
-  if (state.view === "items") {
-    renderItems();
-    return;
-  }
-  if (state.view === "planner") {
-    renderPlanner();
-    return;
-  }
-  if (state.view === "explorer") {
-    renderExplorer();
-    return;
-  }
-  if (state.view === "augments") {
-    renderAugments();
-    return;
-  }
-  if (state.view === "meta") {
-    renderMeta();
-    return;
-  }
+  const views = { items: renderItems, planner: renderPlanner, explorer: renderExplorer, augments: renderAugments, meta: renderMeta };
+  (views[state.view] || renderComps)();
+}
+
+function renderComps() {
+  const comps = visibleComps();
   fitNames();
   el("head").innerHTML = COLUMNS.map(([label, sort, column]) => {
     const cell = `class="${column} ${column === state.column ? "sorted" : ""}"`;
     const arrow = column === state.column ? `<span class="arrow">${state.ascending ? "▲" : "▼"}</span>` : "";
     const shown = label;
-    const tip = column.startsWith("c-adj") ? tipOf(ADJ_TIP) : column.startsWith("c-trend") ? tipOf(`The points of play rate a comp gained in the last ${windowText(s.recent_days)} of these matches, against the time before. An arrow marks a change beyond noise.`) : "";
+    const tip = column.startsWith("c-adj") ? tipOf(ADJ_TIP) : column.startsWith("c-trend") ? tipOf(`The points of play rate a comp gained in the last ${windowText(snap().recent_days)} of these matches, against the time before. An arrow marks a change beyond noise.`) : "";
     return sort ? `<button data-sort="${sort}" data-column="${column}" ${cell} ${tip}>${shown}${arrow}</button>` : `<span ${cell}>${shown}</span>`;
   }).join("");
   el("low-play").checked = state.lowPlay;
@@ -1218,6 +1350,12 @@ function saveBoard(comp, text) {
     });
 }
 
+function startPositions() {
+  el("detail").addEventListener("click", (event) => {
+    if (openedComp() && event.target.closest("#reset-board")) saveBoard(openedComp(), "");
+  });
+}
+
 const SHOWN_IN_A_GROUP = 9;
 const ITEM_ROWS = 6;
 
@@ -1359,6 +1497,34 @@ function drawPlan(comp, focus = "") {
   }
 }
 
+function startNotes() {
+  el("detail").addEventListener("click", (event) => {
+    const comp = openedComp();
+    const planEdit = event.target.closest("[data-plan-edit]");
+    const planRemove = event.target.closest("[data-plan-remove]");
+    if (!comp) return;
+    if (planEdit) {
+      planEditing = `${comp.id}:${planEdit.dataset.planEdit}`;
+      drawPlan(comp, ".plan-edit");
+    } else if (planRemove) savePlan(comp, withPlanLine(comp, planRemove.dataset.planRemove, ""));
+    else if (event.target.closest("#plan-restore")) savePlan(comp, { ...ownPlan(comp), hidden: [], changed: {} });
+  });
+  el("detail").addEventListener("keydown", (event) => {
+    const comp = openedComp();
+    const box = event.target;
+    if (!comp) return;
+    if (box.id === "plan-entry" && event.key === "Enter" && box.value.trim()) {
+      const mine = ownPlan(comp);
+      savePlan(comp, { ...mine, own: [box.value.trim(), ...mine.own] }, "#plan-entry");
+    } else if (box.classList.contains("plan-edit") && event.key === "Enter") {
+      savePlan(comp, withPlanLine(comp, box.dataset.planKey, box.value.trim()));
+    } else if (box.classList.contains("plan-edit") && event.key === "Escape") {
+      planEditing = null;
+      drawPlan(comp);
+    }
+  });
+}
+
 function keyUnitsHtml(comp) {
   const tiles = (ids) => ids.slice(0, SHOWN_IN_A_GROUP).map((id) => unitTile(id, "s")).join("");
   const buildItem = (note) => {
@@ -1434,9 +1600,6 @@ const COLUMNS = [
   ["Trend", "trend", "c-trend num"],
 ];
 
-// The detail content keeps one size. It is laid out at the pane's width and wraps to it, and the
-// pane scrolls down when the content is taller. Only a pane too narrow for the widest thing that
-// cannot wrap draws the content smaller, so nothing reaches past the pane's right edge.
 // The Comp column is as wide as the longest name in the snapshot, so a comp renamed to a longer
 // name widens it. The names of every comp count, not only the listed ones, so the column keeps
 // its width while a filter changes the list.
@@ -1455,6 +1618,9 @@ function fitNames() {
   applyListWidth();
 }
 
+// The detail content keeps one size. It is laid out at the pane's width and wraps to it, and the
+// pane scrolls down when the content is taller. Only a pane too narrow for the widest thing that
+// cannot wrap draws the content smaller, so nothing reaches past the pane's right edge.
 function fitWidth() {
   const sheet = el("sheet");
   if (!sheet) return;
@@ -1473,7 +1639,7 @@ function fitWidth() {
 let shownComp = null;
 function renderDetail() {
   showTip(null);
-  const comp = snap().comps.find((candidate) => candidate.id === state.comp);
+  const comp = openedComp();
   if (!comp) {
     el("detail").innerHTML = `<p class="empty">${MAXIMIZE} No comp matches.</p>`;
     return;
@@ -1666,6 +1832,29 @@ function detailHtml(comp) {
     </div>`;
 }
 
+function startCompPage() {
+  el("detail").addEventListener("click", (event) => {
+    const comp = openedComp();
+    const flex = event.target.closest("[data-flex]");
+    const plans = state.view === "comps" && event.target.closest(".item-icon.plans");
+    if (!comp) return;
+    if (flex) {
+      togglePick(comp, flex.dataset.flex);
+      renderDetail();
+    } else if (plans) {
+      openInPlanner(comp, [plans.dataset.item]);
+    } else if (event.target.closest("#open-planner")) {
+      openInPlanner(comp);
+    } else if (event.target.closest("#copy-team")) {
+      copyText(teamCode(comp)).then(() => {
+        const button = el("copy-team");
+        button.textContent = "Copied";
+        setTimeout(() => (button.textContent = "Copy team code"), 1500);
+      });
+    }
+  });
+}
+
 // What the reader has written about each comp of this set, as comp id → field → text. It stays
 // null on a page no server keeps edits for, such as one opened from a file, and the page then
 // shows nothing to edit. Every snapshot of a page is of one set, so one request covers them all.
@@ -1677,7 +1866,7 @@ function loadEdits() {
     .then((found) => {
       if (!found) return;
       edits = found;
-      renderList();
+      render();
     })
     .catch(() => {});
 }
@@ -1705,8 +1894,31 @@ function keepName(comp, box) {
   const name = typed === comp.name ? "" : typed;
   if (name === ((edits[comp.id] || {}).name || "")) return renderDetail();
   putEdit(comp.id, "name", name)
-    .then(renderList)
+    .then(render)
     .catch(() => renderDetail());
+}
+
+function startCompName() {
+  el("detail").addEventListener("click", (event) => {
+    if (!openedComp() || !event.target.closest("#comp-name")) return;
+    naming = state.comp;
+    renderDetail();
+    const box = el("name-edit");
+    box.focus();
+    box.select();
+  });
+  el("detail").addEventListener("focusout", (event) => {
+    if (openedComp() && event.target.id === "name-edit") keepName(openedComp(), event.target);
+  });
+  el("detail").addEventListener("keydown", (event) => {
+    const box = event.target;
+    if (!openedComp()) return;
+    if (box.id === "name-edit" && event.key === "Enter") keepName(openedComp(), box);
+    else if (box.id === "name-edit" && event.key === "Escape") {
+      naming = null;
+      renderDetail();
+    } else if (box.id === "comp-name" && event.key === "Enter") box.click();
+  });
 }
 
 // Saves fields of a comp's edit in one request, and keeps the page's copy in step.
@@ -1726,9 +1938,49 @@ function move(step) {
   const next = comps[Math.min(comps.length - 1, Math.max(0, index + step))];
   if (next) {
     state.comp = next.id;
-    renderList();
+    render();
     document.querySelector("#comps li.selected")?.scrollIntoView({ block: "nearest" });
   }
+}
+
+function startCompList() {
+  el("head").addEventListener("click", (event) => {
+    const column = event.target.closest("button");
+    if (column) {
+      state.ascending = column.dataset.column === state.column && !state.ascending;
+      state.column = column.dataset.column;
+      state.sort = column.dataset.sort;
+      render();
+    }
+  });
+  el("switches").addEventListener("change", () => {
+    state.lowPlay = el("low-play").checked;
+    if (state.expandAll !== el("expand-all").checked) state.flipped.clear();
+    state.expandAll = el("expand-all").checked;
+    localStorage.setItem(SHOW_LOW_PLAY, state.lowPlay ? "1" : "0");
+    localStorage.setItem(EXPAND_ALL, state.expandAll ? "1" : "0");
+    render();
+  });
+  el("comps").addEventListener("click", (event) => {
+    const mark = event.target.closest("[data-expand]");
+    if (mark) {
+      if (!state.flipped.delete(mark.dataset.expand)) state.flipped.add(mark.dataset.expand);
+      render();
+      return;
+    }
+    const row = event.target.closest("li");
+    if (row) {
+      state.comp = row.dataset.id;
+      render();
+    }
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.target.closest("#detail") && event.target.matches("input, textarea")) return;
+    if (state.view === "comps" && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+      event.preventDefault();
+      move(event.key === "ArrowDown" ? 1 : -1);
+    }
+  });
 }
 
 // The list's width is a number of pixels, or "" for the width the stylesheet gives it. At 0 the
@@ -1767,25 +2019,10 @@ const MAXIMIZE = `<button id="maximize">
   <span class="grow" data-tip="Give the comp page the whole window"><svg viewBox="0 0 16 16"><path d="M9.5 2H14v4.5M14 2 9 7M6.5 14H2V9.5M2 14l5-5"/></svg></span>
   <span class="shrink" data-tip="Bring the list back"><svg viewBox="0 0 16 16"><path d="M13.5 7H9V2.5M9 7l5-5M2.5 9H7v4.5M7 9l-5 5"/></svg></span>
 </button>`;
-applyListWidth();
-addEventListener("resize", fitWidth);
 
 // A drag that passes the middle of the narrowest list maximizes the comp page, and a drag back
 // past it brings the list back. `draggedFrom` is the width to restore after such a drag.
 let draggedFrom = "";
-el("divider").addEventListener("pointerdown", (event) => {
-  event.target.setPointerCapture(event.pointerId);
-  draggedFrom = storedWidth(LIST_WIDTH);
-  document.body.classList.add("resizing");
-});
-el("divider").addEventListener("pointermove", (event) => {
-  if (!document.body.classList.contains("resizing")) return;
-  if (event.clientX < NARROWEST_LIST / 2) maximize(draggedFrom);
-  else setListWidth(Math.round(Math.min(Math.max(event.clientX, NARROWEST_LIST), innerWidth - NARROWEST_DETAIL)));
-});
-el("divider").addEventListener("pointerup", () => document.body.classList.remove("resizing"));
-el("divider").addEventListener("dblclick", () => setListWidth(""));
-
 const ADJUSTED = "tft-assistant.adjusted";
 // The switch shows a column of adjusted averages beside the measured ones, in every table.
 // A table sorted by that column goes back to the measured average when the column goes.
@@ -1796,27 +2033,47 @@ const showAdjusted = (shown) => {
   if (!shown && state.statSort === "adj") state.statSort = "avg";
   if (!shown && state.exploreSort === "adj") state.exploreSort = "avg";
 };
-showAdjusted(Boolean(localStorage.getItem(ADJUSTED)));
-el("adjusted").addEventListener("change", (event) => {
-  showAdjusted(event.target.checked);
-  if (state.adjusted) localStorage.setItem(ADJUSTED, "1");
-  else localStorage.removeItem(ADJUSTED);
-  applyListWidth();
-  renderList();
-});
-
 const HIDE_NAMES = "tft-assistant.hide-names";
 const showNames = (shown) => {
   el("names").checked = shown;
   document.body.classList.toggle("hide-names", !shown);
 };
-showNames(!localStorage.getItem(HIDE_NAMES));
-el("names").addEventListener("change", (event) => {
-  showNames(event.target.checked);
-  if (event.target.checked) localStorage.removeItem(HIDE_NAMES);
-  else localStorage.setItem(HIDE_NAMES, "1");
-  fitWidth();
-});
+function startLayout() {
+  applyListWidth();
+  addEventListener("resize", fitWidth);
+  el("divider").addEventListener("pointerdown", (event) => {
+    event.target.setPointerCapture(event.pointerId);
+    draggedFrom = storedWidth(LIST_WIDTH);
+    document.body.classList.add("resizing");
+  });
+  el("divider").addEventListener("pointermove", (event) => {
+    if (!document.body.classList.contains("resizing")) return;
+    if (event.clientX < NARROWEST_LIST / 2) maximize(draggedFrom);
+    else setListWidth(Math.round(Math.min(Math.max(event.clientX, NARROWEST_LIST), innerWidth - NARROWEST_DETAIL)));
+  });
+  el("divider").addEventListener("pointerup", () => document.body.classList.remove("resizing"));
+  el("divider").addEventListener("dblclick", () => setListWidth(""));
+  el("detail").addEventListener("click", (event) => {
+    if (!event.target.closest("#maximize")) return;
+    if (document.body.classList.contains("maximized")) setListWidth(storedWidth(LIST_RESTORE));
+    else maximize(storedWidth(LIST_WIDTH));
+  });
+  showAdjusted(Boolean(localStorage.getItem(ADJUSTED)));
+  el("adjusted").addEventListener("change", (event) => {
+    showAdjusted(event.target.checked);
+    if (state.adjusted) localStorage.setItem(ADJUSTED, "1");
+    else localStorage.removeItem(ADJUSTED);
+    applyListWidth();
+    render();
+  });
+  showNames(!localStorage.getItem(HIDE_NAMES));
+  el("names").addEventListener("change", (event) => {
+    showNames(event.target.checked);
+    if (event.target.checked) localStorage.removeItem(HIDE_NAMES);
+    else localStorage.setItem(HIDE_NAMES, "1");
+    fitWidth();
+  });
+}
 
 // A click on a section's heading folds the section to its heading, or opens it again. The fold
 // belongs to the section, not to one comp, so it holds as the comp changes and after a reload.
@@ -1833,6 +2090,17 @@ function section(title, body, { width = "", info = "" } = {}) {
   const words = title.split(" ");
   const heading = `${words.slice(0, -1).join(" ")} <span class="last">${words.at(-1)}${mark}</span>`;
   return `<section class="${width} ${fold}" data-section="${title}"><h2>${heading}</h2>${body}</section>`;
+}
+
+function startSections() {
+  el("detail").addEventListener("click", (event) => {
+    const heading = !event.target.closest(".info") && event.target.closest("section > h2");
+    if (!heading) return;
+    const title = heading.parentElement.dataset.section;
+    if (!folded.delete(title)) folded.add(title);
+    localStorage.setItem(FOLDED, JSON.stringify([...folded]));
+    render();
+  });
 }
 
 // One box is the hover card of the whole page. It shows the `data-tip` of the nearest thing under
@@ -2047,100 +2315,34 @@ function showTip(target) {
   if (unit) return drawUnit(marked, unit);
   drawTip(marked, [marked.dataset.tip]);
 }
-document.addEventListener("mouseover", (event) => showTip(event.target));
-document.addEventListener("focusin", (event) => showTip(event.target));
-document.addEventListener("focusout", () => showTip(null));
-document.addEventListener("scroll", () => showTip(null), true);
-document.documentElement.addEventListener("mouseleave", () => showTip(null));
+function startHover() {
+  document.addEventListener("mouseover", (event) => showTip(event.target));
+  document.addEventListener("focusin", (event) => showTip(event.target));
+  document.addEventListener("focusout", () => showTip(null));
+  document.addEventListener("scroll", () => showTip(null), true);
+  document.documentElement.addEventListener("mouseleave", () => showTip(null));
+}
 
-el("detail").addEventListener("click", (event) => {
-  if (event.target.closest("#maximize")) {
-    if (document.body.classList.contains("maximized")) setListWidth(storedWidth(LIST_RESTORE));
-    else maximize(storedWidth(LIST_WIDTH));
-    return;
-  }
-  // Opening a comp and folding a section need no open comp: a filter can leave the list empty.
-  const opened = event.target.closest("[data-open]");
-  const folding = !event.target.closest(".info") && event.target.closest("section > h2");
-  if (opened) {
-    // A comp on the meta read belongs to the live patch's snapshot, whatever the list shows.
-    if (opened.dataset.snapshot) state.snapshot = Number(el("selection").value = opened.dataset.snapshot);
-    openComp(opened.dataset.open);
-    document.querySelector("#comps li.selected")?.scrollIntoView({ block: "nearest" });
-    return;
-  }
-  if (folding) {
-    const title = folding.parentElement.dataset.section;
-    if (!folded.delete(title)) folded.add(title);
-    localStorage.setItem(FOLDED, JSON.stringify([...folded]));
-    renderList();
-    return;
-  }
-  const comp = snap().comps.find((candidate) => candidate.id === state.comp);
-  if (!comp || event.target.closest(".info")) return;
-  if (event.target.closest("#comp-name")) {
-    naming = comp.id;
-    renderDetail();
-    const box = el("name-edit");
-    box.focus();
-    box.select();
-    return;
-  }
-  const planEdit = event.target.closest("[data-plan-edit]");
-  const planRemove = event.target.closest("[data-plan-remove]");
-  if (planEdit) {
-    planEditing = `${comp.id}:${planEdit.dataset.planEdit}`;
-    drawPlan(comp, ".plan-edit");
-    return;
-  }
-  if (planRemove) {
-    savePlan(comp, withPlanLine(comp, planRemove.dataset.planRemove, ""));
-    return;
-  }
-  if (event.target.closest("#plan-restore")) {
-    savePlan(comp, { ...ownPlan(comp), hidden: [], changed: {} });
-    return;
-  }
-  if (event.target.closest("#reset-board")) {
-    saveBoard(comp, "");
-    return;
-  }
-  const uncategory = event.target.closest("[data-uncategory]");
-  if (uncategory) {
-    changeCategory(uncategory.dataset.uncategory, false);
-    return;
-  }
-  const flex = event.target.closest("[data-flex]");
-  const plans = state.view === "comps" && event.target.closest(".item-icon.plans");
-  if (flex) {
-    togglePick(comp, flex.dataset.flex);
-    renderDetail();
-  } else if (plans) {
-    openInPlanner(comp, [plans.dataset.item]);
-  } else if (event.target.closest("#open-planner")) {
-    openInPlanner(comp);
-  } else if (event.target.closest("#copy-team")) {
-    copyText(teamCode(comp)).then(() => {
-      const button = el("copy-team");
-      button.textContent = "Copied";
-      setTimeout(() => (button.textContent = "Copy team code"), 1500);
-    });
-  }
-});
-
-el("selection").innerHTML = SNAPSHOTS.map((s, index) => `<option value="${index}">${esc(s.label)}</option>`).join("");
-el("selection").addEventListener("change", (event) => {
-  state.snapshot = Number(event.target.value);
-  renderList();
-});
 // A category change draws the comp's page again, so a failure shows where the page says "saved".
 function changeCategory(category, member) {
-  const comp = snap().comps.find((candidate) => candidate.id === state.comp);
+  const comp = openedComp();
   setCategory(comp, category, member).catch((error) => {
     const shown = el("detail").querySelector(".categories .edit-state");
     if (shown) shown.textContent = `not saved: ${error.message}`;
   });
 }
+
+function startCategories() {
+  el("detail").addEventListener("click", (event) => {
+    const uncategory = event.target.closest("[data-uncategory]");
+    if (uncategory) changeCategory(uncategory.dataset.uncategory, false);
+  });
+  el("detail").addEventListener("keydown", (event) => {
+    const named = event.target.id === "add-category" && event.key === "Enter" && categoryNamed(event.target.value);
+    if (named) changeCategory(named, true);
+  });
+}
+
 // ── The planner ──────────────────────────────────────────────────────────────────────────────
 // The reader builds a board from the roster. The board is "row,column" → unit, kept in the
 // browser for each set, so it is there after a reload and needs no server.
@@ -2168,7 +2370,7 @@ const emblemKey = () => `${plannerKey()}.emblems`;
 // its page while the board still holds `COMP_PART` of its core, and forgets it once it does not.
 const compKey = () => `${plannerKey()}.comp`;
 function plannedComp(units) {
-  const comp = snap().comps.find((candidate) => candidate.id === localStorage.getItem(compKey()));
+  const comp = compOf(localStorage.getItem(compKey()));
   const held = comp ? comp.core.filter((id) => units.includes(id)).length / comp.core.length : 0;
   if (held >= COMP_PART) return comp;
   localStorage.removeItem(compKey());
@@ -2235,7 +2437,7 @@ function allSaved() {
 }
 function putBoards(compId, boards) {
   return putEdits(compId, { boards: boards.length ? JSON.stringify(boards) : "" })
-    .then(renderList)
+    .then(render)
     .catch((error) => {
       const shown = el("save-state");
       if (shown) shown.textContent = `not saved: ${error.message}`;
@@ -2255,6 +2457,26 @@ function loadSaved(compId, place) {
   Object.assign(state, { saveName: board.name, saveStage: board.stage || "", saveComp: compId === NO_COMP ? null : compId });
   setView("planner");
 }
+function startSavedBoards() {
+  el("detail").addEventListener("click", (event) => {
+    const unsaved = event.target.closest("[data-unsave]");
+    const loaded = event.target.closest("[data-load]");
+    if (unsaved) {
+      const [compId, place] = unsaved.dataset.unsave.split(":");
+      putBoards(compId, savedBoards(compId).filter((_, index) => index !== Number(place)));
+    } else if (loaded) {
+      const [compId, place] = loaded.dataset.load.split(":");
+      loadSaved(compId, Number(place));
+    } else if (event.target.closest("#save-board")) savePlanned();
+  });
+  // The save form's boxes keep what was typed across the planner's redraws.
+  el("detail").addEventListener("input", (event) => {
+    if (event.target.id === "save-name") state.saveName = event.target.value;
+    if (event.target.id === "save-stage") state.saveStage = event.target.value;
+    if (event.target.id === "save-comp") state.saveComp = event.target.value || null;
+  });
+}
+
 function miniBoardHtml(units) {
   const lines = [0, 1, 2, 3].map((row) => {
     const hexes = CORNER_IN.map((column) => {
@@ -2407,13 +2629,22 @@ function earlyBoardsHtml(comp) {
 }
 // Opens one level of a comp's early line in the planner, named so that saving it stands in for that level.
 function loadEarly(compId, level, option) {
-  const comp = snap().comps.find((candidate) => candidate.id === compId);
+  const comp = compOf(compId);
   const [stage] = EARLY_STAGES.find(([, levels]) => levels.includes(level));
   const line = earlyLines(comp)[option];
   localStorage.setItem(emblemKey(), "{}");
   localStorage.setItem(plannerKey(), JSON.stringify(standing(line.levels[level], [...comp.carries, ...Object.keys(line.holds)])));
   Object.assign(state, { saveName: `Level ${level}`, saveStage: stage, saveComp: compId });
   setView("planner");
+}
+
+function startEarlyBoards() {
+  el("detail").addEventListener("click", (event) => {
+    const early = event.target.closest("[data-early]");
+    if (!early) return;
+    const [compId, level, option] = early.dataset.early.split(":");
+    loadEarly(compId, Number(level), Number(option));
+  });
 }
 
 // One emblem for each trait that has one, by the trait's name.
@@ -2638,7 +2869,7 @@ function suggestedGroups(units, items, context) {
   const coreWith = (comp, add) => comp.core.filter((id) => on.has(id) || add.includes(id)).length;
   // The comp a set of units makes with the board: the one whose core they fill most of, when
   // they add to it and fill `COMP_PART` of it.
-  const compOf = (add) => {
+  const madeWith = (add) => {
     const part = (comp) => coreWith(comp, add) / comp.core.length;
     const best = snap()
       .comps.filter((comp) => add.some((id) => comp.core.includes(id)))
@@ -2656,7 +2887,7 @@ function suggestedGroups(units, items, context) {
     ? [...context.rests.values()].filter((rest) => rest.boards >= REST_BOARDS && rest.boards / context.boards >= REST_SHARE).sort((a, b) => b.boards - a.boards)
     : [];
   for (const rest of fromBoards.slice(0, BOARD_GROUPS)) {
-    const comp = compOf(rest.add);
+    const comp = madeWith(rest.add);
     push({
       add: rest.add,
       comp,
@@ -2833,7 +3064,7 @@ function plannerHtml(board) {
   const attachable = [...snap().comps].sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
   const saved = allSaved()
     .map(([compId, place, kept]) => {
-      const comp = snap().comps.find((candidate) => candidate.id === compId);
+      const comp = compOf(compId);
       const about = [kept.stage, comp ? nameOf(comp) : "no comp", `${Object.keys(kept.units).length} units`].filter(Boolean).join(" · ");
       return `<div class="saved-row" data-load="${compId}:${place}" ${tipOf("Click to put it on the board.")}>
         <span class="saved-name">${esc(kept.name)}</span><span class="note">${esc(about)}</span>
@@ -2894,82 +3125,64 @@ function movePlanned(from, to) {
   keepPlanner(board);
 }
 
-el("roster").addEventListener("click", (event) => {
-  const pick = event.target.closest("[data-pick]");
-  const by = event.target.closest("[data-roster-by]");
-  if (pick) togglePlanned(pick.dataset.pick);
-  else if (by) {
-    state.rosterBy = by.dataset.rosterBy;
-    localStorage.setItem(ROSTER_BY, state.rosterBy);
-    renderPlanner();
-  }
-});
-el("detail").addEventListener("click", (event) => {
-  if (state.view !== "planner") return;
-  const hex = event.target.closest(".planner-board .hex[data-tip]");
-  if (hex) {
-    const board = plannerBoard();
-    delete board[hex.dataset.hex];
-    keepPlanner(board);
-  } else if (event.target.closest("[data-unsave]")) {
-    const [compId, place] = event.target.closest("[data-unsave]").dataset.unsave.split(":");
-    putBoards(compId, savedBoards(compId).filter((_, index) => index !== Number(place)));
-  } else if (event.target.closest("[data-load]")) {
-    const [compId, place] = event.target.closest("[data-load]").dataset.load.split(":");
-    loadSaved(compId, Number(place));
-  } else if (event.target.closest("#save-board")) {
-    savePlanned();
-  } else if (event.target.closest("[data-select-item]")) {
-    const item = event.target.closest("[data-select-item]").dataset.selectItem;
-    const items = plannerItems();
-    keepItems(items.includes(item) ? items.filter((other) => other !== item) : [...items, item]);
-  } else if (event.target.closest("[data-emblem]")) {
-    const trait = event.target.closest("[data-emblem]").dataset.emblem;
-    const emblems = plannerEmblems();
-    if (emblems[trait]) delete emblems[trait];
-    else emblems[trait] = 1;
-    keepEmblems(emblems);
-  } else if (event.target.closest("[data-plan-comp]")) {
-    planComp(snap().comps.find((comp) => comp.id === event.target.closest("[data-plan-comp]").dataset.planComp));
-  } else if (event.target.closest("[data-picks]")) {
-    const picked = event.target.closest("[data-picks]").dataset;
-    const comp = snap().comps.find((candidate) => candidate.id === picked.picksComp);
-    const board = plannerBoard();
-    for (const id of picked.picks.split(",")) {
-      const hex = !Object.values(board).includes(id) && freeHexFor(id, board);
-      if (hex) board[hex] = id;
+function startRoster() {
+  el("roster").addEventListener("click", (event) => {
+    const pick = event.target.closest("[data-pick]");
+    const by = event.target.closest("[data-roster-by]");
+    if (pick) togglePlanned(pick.dataset.pick);
+    else if (by) {
+      state.rosterBy = by.dataset.rosterBy;
+      localStorage.setItem(ROSTER_BY, state.rosterBy);
+      renderPlanner();
     }
-    if (comp) localStorage.setItem(compKey(), comp.id);
-    keepPlanner(board);
-  } else if (event.target.closest("[data-pick]")) {
-    togglePlanned(event.target.closest("[data-pick]").dataset.pick);
-  } else if (event.target.closest("#clear-plan")) {
-    localStorage.removeItem(emblemKey());
-    localStorage.removeItem(selectedKey());
-    localStorage.removeItem(compKey());
-    keepPlanner({});
-  } else if (event.target.closest("#copy-plan")) {
-    copyText(teamCodeOf(Object.values(plannerBoard()))).then(() => {
-      const button = el("copy-plan");
-      if (button) button.textContent = "Copied";
-    });
-  }
-});
+  });
+}
 
-// The save form's boxes keep what was typed across the planner's redraws.
-el("detail").addEventListener("input", (event) => {
-  if (event.target.id === "save-name") state.saveName = event.target.value;
-  if (event.target.id === "save-stage") state.saveStage = event.target.value;
-  if (event.target.id === "save-comp") state.saveComp = event.target.value || null;
-});
-el("detail").addEventListener("click", (event) => {
-  const early = state.view === "comps" && event.target.closest("[data-early]");
-  if (early) return loadEarly(early.dataset.early.split(":")[0], ...early.dataset.early.split(":").slice(1).map(Number));
-  const card = state.view === "comps" && event.target.closest(".saved-card[data-load], .early-cell[data-load]");
-  if (!card) return;
-  const [compId, place] = card.dataset.load.split(":");
-  loadSaved(compId, Number(place));
-});
+function startPlanner() {
+  el("detail").addEventListener("click", (event) => {
+    if (state.view !== "planner") return;
+    const hex = event.target.closest(".planner-board .hex[data-tip]");
+    if (hex) {
+      const board = plannerBoard();
+      delete board[hex.dataset.hex];
+      keepPlanner(board);
+    } else if (event.target.closest("[data-select-item]")) {
+      const item = event.target.closest("[data-select-item]").dataset.selectItem;
+      const items = plannerItems();
+      keepItems(items.includes(item) ? items.filter((other) => other !== item) : [...items, item]);
+    } else if (event.target.closest("[data-emblem]")) {
+      const trait = event.target.closest("[data-emblem]").dataset.emblem;
+      const emblems = plannerEmblems();
+      if (emblems[trait]) delete emblems[trait];
+      else emblems[trait] = 1;
+      keepEmblems(emblems);
+    } else if (event.target.closest("[data-plan-comp]")) {
+      planComp(compOf(event.target.closest("[data-plan-comp]").dataset.planComp));
+    } else if (event.target.closest("[data-picks]")) {
+      const picked = event.target.closest("[data-picks]").dataset;
+      const comp = compOf(picked.picksComp);
+      const board = plannerBoard();
+      for (const id of picked.picks.split(",")) {
+        const hex = !Object.values(board).includes(id) && freeHexFor(id, board);
+        if (hex) board[hex] = id;
+      }
+      if (comp) localStorage.setItem(compKey(), comp.id);
+      keepPlanner(board);
+    } else if (event.target.closest("[data-pick]")) {
+      togglePlanned(event.target.closest("[data-pick]").dataset.pick);
+    } else if (event.target.closest("#clear-plan")) {
+      localStorage.removeItem(emblemKey());
+      localStorage.removeItem(selectedKey());
+      localStorage.removeItem(compKey());
+      keepPlanner({});
+    } else if (event.target.closest("#copy-plan")) {
+      copyText(teamCodeOf(Object.values(plannerBoard()))).then(() => {
+        const button = el("copy-plan");
+        if (button) button.textContent = "Copied";
+      });
+    }
+  });
+}
 
 // The explorer: a click on a row adds it to the filters, and a click on a column sorts by it.
 // Its tables are in the page and in the list pane.
@@ -2990,78 +3203,41 @@ function exploreClick(event) {
     renderFilters();
   }
 }
-for (const pane of ["detail", "explore"]) el(pane).addEventListener("click", exploreClick);
-el("slams").addEventListener("change", (event) => {
-  if (event.target.id !== "slam-counts") return;
-  state.slamCounts = event.target.checked;
-  if (state.slamCounts) localStorage.removeItem(SLAM_COUNTS);
-  else localStorage.setItem(SLAM_COUNTS, "1");
-  renderItems();
-});
-el("explore").addEventListener("change", (event) => {
-  if (event.target.id !== "explore-holder") return;
-  state.exploreHolder = event.target.checked;
-  renderExplorer();
-});
+function startExplorer() {
+  for (const pane of ["detail", "explore"]) el(pane).addEventListener("click", exploreClick);
+  el("explore").addEventListener("change", (event) => {
+    if (event.target.id !== "explore-holder") return;
+    state.exploreHolder = event.target.checked;
+    renderExplorer();
+  });
+}
 
 // A unit is dragged from its hex to another hex of the same board.
 let heldHex = null;
-el("detail").addEventListener("focusout", (event) => {
-  const comp = snap().comps.find((candidate) => candidate.id === state.comp);
-  if (comp && event.target.id === "name-edit") keepName(comp, event.target);
-});
-el("detail").addEventListener("dragstart", (event) => {
-  const hex = event.target.closest(".hex[draggable]");
-  if (!hex) return;
-  heldHex = hex.dataset.hex;
-  event.dataTransfer.effectAllowed = "move";
-  event.dataTransfer.setData("text/plain", heldHex);
-  showTip(null);
-});
-el("detail").addEventListener("dragover", (event) => {
-  if (heldHex && event.target.closest(".board .hex")) event.preventDefault();
-});
-el("detail").addEventListener("drop", (event) => {
-  const hex = event.target.closest(".board .hex");
-  const comp = snap().comps.find((candidate) => candidate.id === state.comp);
-  if (!hex || !heldHex || !comp) return;
-  event.preventDefault();
-  if (state.view === "planner") movePlanned(heldHex, hex.dataset.hex);
-  else moveUnit(comp, heldHex, hex.dataset.hex);
-  heldHex = null;
-});
-el("detail").addEventListener("dragend", () => (heldHex = null));
-el("detail").addEventListener("keydown", (event) => {
-  const comp = snap().comps.find((candidate) => candidate.id === state.comp);
-  const box = event.target;
-  if (comp && box.id === "name-edit" && event.key === "Enter") {
-    keepName(comp, box);
-  } else if (comp && box.id === "name-edit" && event.key === "Escape") {
-    naming = null;
-    renderDetail();
-  } else if (comp && box.id === "comp-name" && event.key === "Enter") {
-    box.click();
-  } else if (comp && box.id === "plan-entry" && event.key === "Enter" && box.value.trim()) {
-    const mine = ownPlan(comp);
-    savePlan(comp, { ...mine, own: [box.value.trim(), ...mine.own] }, "#plan-entry");
-  } else if (comp && box.classList.contains("plan-edit") && event.key === "Enter") {
-    savePlan(comp, withPlanLine(comp, box.dataset.planKey, box.value.trim()));
-  } else if (comp && box.classList.contains("plan-edit") && event.key === "Escape") {
-    planEditing = null;
-    drawPlan(comp);
-  }
-  const named = event.target.id === "add-category" && event.key === "Enter" && categoryNamed(event.target.value);
-  if (named) changeCategory(named, true);
-});
-el("head").addEventListener("click", (event) => {
-  const column = event.target.closest("button");
-  if (column) {
-    state.ascending = column.dataset.column === state.column && !state.ascending;
-    state.column = column.dataset.column;
-    state.sort = column.dataset.sort;
-    renderList();
-  }
-});
+function startDragging() {
+  el("detail").addEventListener("dragstart", (event) => {
+    const hex = event.target.closest(".hex[draggable]");
+    if (!hex) return;
+    heldHex = hex.dataset.hex;
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", heldHex);
+    showTip(null);
+  });
+  el("detail").addEventListener("dragover", (event) => {
+    if (heldHex && event.target.closest(".board .hex")) event.preventDefault();
+  });
+  el("detail").addEventListener("drop", (event) => {
+    const hex = event.target.closest(".board .hex");
+    const comp = openedComp();
+    if (!hex || !heldHex || !comp) return;
+    event.preventDefault();
+    if (state.view === "planner") movePlanned(heldHex, hex.dataset.hex);
+    else moveUnit(comp, heldHex, hex.dataset.hex);
+    heldHex = null;
+  });
+  el("detail").addEventListener("dragend", () => (heldHex = null));
+}
+
 // The names the filter box can complete in the open view, each as { kind, name, icon }: a name
 // is offered only where the view's filter can match it.
 const COMPLETIONS = 8;
@@ -3139,178 +3315,80 @@ function takeSuggestion(at) {
   renderFilters();
   drawSuggestions();
 }
-el("suggestions").addEventListener("mousedown", (event) => {
-  const picked = event.target.closest("[data-suggest]");
-  // The box keeps its focus, so a second filter can follow.
-  event.preventDefault();
-  if (picked) takeSuggestion(Number(picked.dataset.suggest));
-});
-el("filter").addEventListener("focus", () => drawSuggestions(true));
-el("filter").addEventListener("blur", () => drawSuggestions(false));
-el("filter").addEventListener("input", (event) => {
-  state[filterKeys()[1]] = event.target.value;
-  state.suggestAt = -1;
-  renderList();
-  drawSuggestions();
-});
-// Enter keeps the typed filter and starts another. Backspace in an empty box removes the last kept one.
-// The arrow keys move through the suggestions, Enter or Tab takes the marked one, and Escape closes them.
-el("filter").addEventListener("keydown", (event) => {
-  const box = event.target;
-  const [kept, typed] = filterKeys();
-  const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-  if (step && state.suggested.length) {
+function startFilterBox() {
+  el("suggestions").addEventListener("mousedown", (event) => {
+    const picked = event.target.closest("[data-suggest]");
+    // The box keeps its focus, so a second filter can follow.
     event.preventDefault();
-    state.suggestAt = (state.suggestAt + step + state.suggested.length + (state.suggestAt < 0 && step < 0 ? 1 : 0)) % state.suggested.length;
+    if (picked) takeSuggestion(Number(picked.dataset.suggest));
+  });
+  el("filter").addEventListener("focus", () => drawSuggestions(true));
+  el("filter").addEventListener("blur", () => drawSuggestions(false));
+  el("filter").addEventListener("input", (event) => {
+    state[filterKeys()[1]] = event.target.value;
+    state.suggestAt = -1;
+    render();
     drawSuggestions();
-  } else if ((event.key === "Enter" || event.key === "Tab") && state.suggestAt >= 0) {
-    event.preventDefault();
-    takeSuggestion(state.suggestAt);
-  } else if (event.key === "Escape" && state.suggested.length) {
-    drawSuggestions(false);
-  } else if (event.key === "Enter" && box.value.trim()) {
-    state[kept].push(box.value.trim());
-    box.value = state[typed] = "";
-    renderFilters();
-    drawSuggestions();
-  } else if (event.key === "Backspace" && !box.value && state[kept].length) {
-    state[kept].pop();
-    renderFilters();
-  }
-});
-el("filters").addEventListener("click", (event) => {
-  const remove = event.target.closest("[data-remove]");
-  if (remove) {
-    state[filterKeys()[0]].splice(Number(remove.dataset.remove), 1);
-    renderFilters();
-  }
-  el("filter").focus();
-});
-el("switches").addEventListener("change", () => {
-  state.lowPlay = el("low-play").checked;
-  if (state.expandAll !== el("expand-all").checked) state.flipped.clear();
-  state.expandAll = el("expand-all").checked;
-  localStorage.setItem(SHOW_LOW_PLAY, state.lowPlay ? "1" : "0");
-  localStorage.setItem(EXPAND_ALL, state.expandAll ? "1" : "0");
-  renderList();
-});
-el("comps").addEventListener("click", (event) => {
-  const mark = event.target.closest("[data-expand]");
-  if (mark) {
-    if (!state.flipped.delete(mark.dataset.expand)) state.flipped.add(mark.dataset.expand);
-    renderList();
-    return;
-  }
-  const row = event.target.closest("li");
-  if (row) {
-    state.comp = row.dataset.id;
-    renderList();
-  }
-});
-el("tabs").addEventListener("click", (event) => {
-  const tab = event.target.closest("[data-view]");
-  if (tab) setView(tab.dataset.view);
-});
-// A click on a slam lists the comps that build it: the comps view, filtered by the item's name.
-// A click on a component lights its row and column, and a click on an item orders the item
-// groups for it. A second click on either undoes it.
-el("slams").addEventListener("input", (event) => {
-  if (event.target.id !== "item-search") return;
-  state.itemSearch = event.target.value;
-  searchItems();
-});
-el("slams").addEventListener("click", (event) => {
-  const part = event.target.closest("[data-component]");
-  const slam = event.target.closest("[data-slam]");
-  const kind = event.target.closest("[data-kind]");
-  const craft = event.target.closest("[data-craft]");
-  const sort = event.target.closest("[data-stat-sort]");
-  if (kind) {
-    state.statKind = kind.dataset.kind || null;
-    state.emblemCraft = null;
-  } else if (craft) state.emblemCraft = craft.dataset.craft === "" ? null : craft.dataset.craft === "true";
-  else if (sort) {
-    state.statAscending = sort.dataset.statSort === state.statSort && !state.statAscending;
-    state.statSort = sort.dataset.statSort;
-  } else if (part) state.component = state.component === part.dataset.component ? null : part.dataset.component;
-  else if (slam) pickItem(slam.dataset.slam);
-  else return;
-  renderItems();
-});
-el("detail").addEventListener("click", (event) => {
-  if (state.view !== "items") return;
-  const named = event.target.closest("[data-filter]");
-  const pairSort = event.target.closest("[data-pair-sort]");
-  if (event.target.closest("#clear-item")) {
-    state.items = [];
-    renderItems();
-  } else if (pairSort) {
-    state.pairAscending = pairSort.dataset.pairSort === state.pairSort && !state.pairAscending;
-    state.pairSort = pairSort.dataset.pairSort;
-    renderItems();
-  } else if (named) {
-    state.view = "comps";
-    state.filters = [named.dataset.filter];
-    el("filter").value = state.filter = "";
-    localStorage.setItem(VIEW, "comps");
-    renderFilters();
-  }
-});
-document.addEventListener("click", (event) => {
-  const off = event.target.closest("[data-unaugment]");
-  const add = event.target.closest("[data-augment-add]");
-  const tier = event.target.closest("[data-augment-tier]");
-  const pick = event.target.closest("[data-augment-pick]");
-  const open = event.target.closest("[data-augment-open]");
-  const stage = event.target.closest("[data-augment-stage]");
-  const asked = (button, name) => (button.dataset[name] === "" ? null : Number(button.dataset[name]));
-  const toggle = event.target.closest("[data-picker-toggle]");
-  if (event.target.id === "picker" || event.target.id === "picker-close") closePicker();
-  else if (toggle) {
-    const comp = compOf(state.picker.comp);
-    setAugment(comp, toggle.dataset.pickerToggle, !augmentsOf(comp).includes(toggle.dataset.pickerToggle));
-  } else if (event.target.closest("[data-pick-augments]")) openPicker(event.target.closest("[data-pick-augments]").dataset.pickAugments);
-  else if (event.target.closest("[data-guide-augments]")) useGuideAugments(compOf(event.target.closest("[data-guide-augments]").dataset.guideAugments));
-  else if (off) setAugment(compOf(off.dataset.comp), off.dataset.unaugment, false);
-  else if (add) setAugment(compOf(add.dataset.comp), add.dataset.augmentAdd, true);
-  else if (tier || stage) {
-    // The buttons are the picker's while it is open, and the tab's list's otherwise.
-    const kept = state.picker || state;
-    const [tierKey, stageKey] = state.picker ? ["tier", "stage"] : ["augmentTier", "augmentStage"];
-    if (tier) kept[tierKey] = asked(tier, "augmentTier");
-    else kept[stageKey] = asked(stage, "augmentStage");
-    if (state.picker) drawPicker();
-    else renderAugments();
-  } else if (pick || open) {
-    Object.assign(state, { augment: (pick || open).dataset.augmentPick || open.dataset.augmentOpen, augmentFilters: open ? [] : state.augmentFilters, augmentFilter: open ? "" : state.augmentFilter });
-    if (open) Object.assign(state, { augmentTier: null, augmentStage: null });
-    if (state.view === "augments") renderAugments();
-    else setView("augments");
-  }
-});
-document.addEventListener("input", (event) => {
-  if (event.target.id !== "picker-search") return;
-  state.picker.search = event.target.value;
-  drawPicker();
-});
-document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && state.picker) closePicker();
-  if (event.key !== "Enter") return;
-  const box = event.target;
-  if (box.classList.contains("add-augment-comp")) {
-    const comp = snap().comps.find((candidate) => nameOf(candidate).toLowerCase() === box.value.trim().toLowerCase());
-    if (comp) setAugment(comp, box.dataset.augmentFor, true);
-  }
-});
-document.addEventListener("keydown", (event) => {
-  if (event.target.closest("#detail") && event.target.matches("input, textarea")) return;
-  if (state.view === "comps" && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
-    event.preventDefault();
-    move(event.key === "ArrowDown" ? 1 : -1);
-  }
-});
+  });
+  // Enter keeps the typed filter and starts another. Backspace in an empty box removes the last kept one.
+  // The arrow keys move through the suggestions, Enter or Tab takes the marked one, and Escape closes them.
+  el("filter").addEventListener("keydown", (event) => {
+    const box = event.target;
+    const [kept, typed] = filterKeys();
+    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+    if (step && state.suggested.length) {
+      event.preventDefault();
+      state.suggestAt = (state.suggestAt + step + state.suggested.length + (state.suggestAt < 0 && step < 0 ? 1 : 0)) % state.suggested.length;
+      drawSuggestions();
+    } else if ((event.key === "Enter" || event.key === "Tab") && state.suggestAt >= 0) {
+      event.preventDefault();
+      takeSuggestion(state.suggestAt);
+    } else if (event.key === "Escape" && state.suggested.length) {
+      drawSuggestions(false);
+    } else if (event.key === "Enter" && box.value.trim()) {
+      state[kept].push(box.value.trim());
+      box.value = state[typed] = "";
+      renderFilters();
+      drawSuggestions();
+    } else if (event.key === "Backspace" && !box.value && state[kept].length) {
+      state[kept].pop();
+      renderFilters();
+    }
+  });
+  el("filters").addEventListener("click", (event) => {
+    const remove = event.target.closest("[data-remove]");
+    if (remove) {
+      state[filterKeys()[0]].splice(Number(remove.dataset.remove), 1);
+      renderFilters();
+    }
+    el("filter").focus();
+  });
+}
+
+startLayout();
+startHover();
+startViews();
+startSections();
+startCompName();
+startNotes();
+startPositions();
+startCategories();
+startCompPage();
+startRoster();
+startPlanner();
+startSavedBoards();
+startEarlyBoards();
+startExplorer();
+startDragging();
+startFilterBox();
+startCompList();
+startItems();
+startItemGroups();
+startAugments();
+startAugmentPicker();
+startAugmentsTab();
 if (SNAPSHOTS.length) {
-  renderList();
+  render();
   loadEdits();
 }
 else el("detail").innerHTML = `<p class="empty">No snapshot yet. A snapshot needs 1,000 boards of the live patch, and a new store gets them within its first crawl.</p>`;
