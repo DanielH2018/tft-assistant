@@ -19,6 +19,9 @@ B_CORE = [f"B{n}" for n in range(1, 9)]
 B_CARRIES = ["B1", "B3"]
 FILLERS = [f"F{n}" for n in range(60)]
 
+# A busy machine can take more than the default 5 seconds to draw the page. A test that passes never waits for it.
+expect.set_options(timeout=10_000)
+
 
 @pytest.fixture(scope="session")
 def planted_static():
