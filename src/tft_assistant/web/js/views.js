@@ -1,11 +1,14 @@
 // The tabs, and what drawing the open one takes.
 
-import { renderExplorer, renderItems, renderMeta, renderPlanner } from "js/app.js";
+import { renderPlanner } from "js/app.js";
 import { renderAugments } from "js/augments-tab.js";
 import { renderComps, visibleComps } from "js/comp-list.js";
+import { renderExplorer } from "js/explorer.js";
 import { hoursAgo } from "js/figures.js";
 import { filterKeys, renderFilters } from "js/filter-box.js";
 import { capitalised, el, esc, pct } from "js/html.js";
+import { renderItems } from "js/items.js";
+import { renderMeta } from "js/meta.js";
 import { snap, SNAPSHOTS, state } from "js/state.js";
 
 // The browser keeps the open view across a reload.
