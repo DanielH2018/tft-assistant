@@ -208,7 +208,7 @@ def test_a_board_saved_under_the_name_and_stage_of_another_replaces_it(planner):
     saved = planner.section("Saved boards").locator(".saved-row")
     add(planner, "Moss")
     save_as(planner, "Opener")
-    expect(saved).to_contain_text("1 units")
+    expect(saved).to_contain_text("no comp · 1 unit")
 
     add(planner, "Cinder")
     save_as(planner, "Opener")

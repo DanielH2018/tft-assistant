@@ -4,17 +4,14 @@ import { SORTS } from "js/comp-list.js";
 import { nameOf } from "js/edits.js";
 import { EXPLORE_COLUMNS, explored, loadExplorer, tally } from "js/explorer-boards.js";
 import { deltaCell } from "js/figures.js";
-import { renderFilters } from "js/filter-box.js";
 import { el, esc, pct, tipOf } from "js/html.js";
 import { renderItems } from "js/items.js";
 import { MAXIMIZE } from "js/layout.js";
 import { traitName, unitOf } from "js/lookups.js";
 import { snap, state } from "js/state.js";
 import { itemIcon, unitTile } from "js/tiles.js";
-import { VIEW } from "js/views.js";
+import { setView } from "js/views.js";
 
-// The filter box belongs to the view: the comps view filters its comps, and the items view
-// filters the units of the item groups. Each keeps its own filters and its own typed text.
 Object.assign(state, { groupFilters: [], groupFilter: "" });
 // A unit passes a filter that is part of its name, of one of its traits' names or of its cost:
 // "4", "4 cost" and "cost 4" all list the 4-cost units.
@@ -192,11 +189,8 @@ export function startItemGroups() {
       state.pairSort = pairSort.dataset.pairSort;
       renderItems();
     } else if (named) {
-      state.view = "comps";
-      state.filters = [named.dataset.filter];
-      el("filter").value = state.filter = "";
-      localStorage.setItem(VIEW, "comps");
-      renderFilters();
+      Object.assign(state, { filters: [named.dataset.filter], filter: "" });
+      setView("comps");
     }
   });
 }

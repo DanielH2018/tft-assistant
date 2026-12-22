@@ -1,7 +1,7 @@
 // The Planner tab's page: the board, what it makes, and what to add to it.
 
 import { AUGMENTS_INFO, augmentsHtml } from "js/augments.js";
-import { activeTraits, CORNER_IN, freeHexFor } from "js/boards.js";
+import { activeTraits, CORNER_IN } from "js/boards.js";
 import { edits, nameOf } from "js/edits.js";
 import { loadExplorer } from "js/explorer-boards.js";
 import { showTip } from "js/hover.js";
@@ -10,8 +10,8 @@ import { fitWidth, MAXIMIZE } from "js/layout.js";
 import { compOf, hasTeamCodes, itemName, traitName, unitOf } from "js/lookups.js";
 import { plannerContext, selectedOn, suggestedGroups, suggestions, unitAdvice } from "js/planner-advice.js";
 import {
-  compKey, emblemKey, keepEmblems, keepItems, keepPlanner, planComp, plannedComp, plannerBoard,
-  plannerEmblems, plannerItems, selectedKey, togglePlanned,
+  addPlanned, clearPlanner, keepEmblems, keepItems, keepPlanner, plannedComp, plannerBoard, plannerEmblems,
+  plannerItems, togglePlanned,
 } from "js/planner-board.js";
 import { rosterHtml } from "js/roster.js";
 import { allSaved, STAGES } from "js/saved-boards.js";
@@ -173,24 +173,15 @@ export function startPlanner() {
       else emblems[trait] = 1;
       keepEmblems(emblems);
     } else if (event.target.closest("[data-plan-comp]")) {
-      planComp(compOf(event.target.closest("[data-plan-comp]").dataset.planComp));
+      const comp = compOf(event.target.closest("[data-plan-comp]").dataset.planComp);
+      addPlanned(comp.core, comp);
     } else if (event.target.closest("[data-picks]")) {
       const picked = event.target.closest("[data-picks]").dataset;
-      const comp = compOf(picked.picksComp);
-      const board = plannerBoard();
-      for (const id of picked.picks.split(",")) {
-        const hex = !Object.values(board).includes(id) && freeHexFor(id, board);
-        if (hex) board[hex] = id;
-      }
-      if (comp) localStorage.setItem(compKey(), comp.id);
-      keepPlanner(board);
+      addPlanned(picked.picks.split(","), compOf(picked.picksComp));
     } else if (event.target.closest("[data-pick]")) {
       togglePlanned(event.target.closest("[data-pick]").dataset.pick);
     } else if (event.target.closest("#clear-plan")) {
-      localStorage.removeItem(emblemKey());
-      localStorage.removeItem(selectedKey());
-      localStorage.removeItem(compKey());
-      keepPlanner({});
+      clearPlanner();
     } else if (event.target.closest("#copy-plan")) {
       copyText(teamCodeOf(Object.values(plannerBoard()))).then(() => {
         const button = el("copy-plan");

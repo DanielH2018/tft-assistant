@@ -12,7 +12,7 @@ import { renderPlanner } from "js/planner.js";
 import { snap, SNAPSHOTS, state } from "js/state.js";
 
 // The browser keeps the open view across a reload.
-export const VIEW = "tft-assistant.view";
+const VIEW = "tft-assistant.view";
 state.view = ["items", "planner", "explorer", "augments", "meta"].includes(localStorage.getItem(VIEW)) ? localStorage.getItem(VIEW) : "comps";
 // Shows one comp on the comps view. The list's filters go when they would leave the comp out,
 // because the list opens its first comp in place of one it does not hold.

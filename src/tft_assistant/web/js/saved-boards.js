@@ -4,9 +4,9 @@ import { miniBoardHtml } from "js/boards.js";
 import { EARLY_STAGES, ownEarly } from "js/early-boards.js";
 import { edits, putEdits } from "js/edits.js";
 import { el, esc, tipOf } from "js/html.js";
-import { emblemKey, plannerBoard, plannerEmblems, plannerKey } from "js/planner-board.js";
+import { openPlanner, plannerBoard, plannerEmblems } from "js/planner-board.js";
 import { snap, state } from "js/state.js";
-import { render, setView } from "js/views.js";
+import { render } from "js/views.js";
 
 // A saved board is a planner board with a name and a stage, kept by the server in the `boards`
 // field of the comp it is attached to, or of NO_COMP when it is attached to none. A board saved
@@ -47,10 +47,7 @@ function savePlanned() {
 function loadSaved(compId, place) {
   const board = savedBoards(compId)[place];
   if (!board) return;
-  localStorage.setItem(emblemKey(), JSON.stringify(board.emblems || {}));
-  localStorage.setItem(plannerKey(), JSON.stringify(board.units));
-  Object.assign(state, { saveName: board.name, saveStage: board.stage || "", saveComp: compId === NO_COMP ? null : compId });
-  setView("planner");
+  openPlanner(board.units, board.emblems || {}, { name: board.name, stage: board.stage || "", compId: compId === NO_COMP ? null : compId });
 }
 export function startSavedBoards() {
   el("detail").addEventListener("click", (event) => {

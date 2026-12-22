@@ -1,4 +1,4 @@
-// What the reader has written about the comps, as the server keeps it.
+// The reader's edits: reading them from the server, and saving them.
 
 import { snap } from "js/state.js";
 import { render } from "js/views.js";

@@ -3,11 +3,10 @@
 import { activeTraits, ROWS, standing } from "js/boards.js";
 import { el, tipOf } from "js/html.js";
 import { compOf, holdersOf, unitOf } from "js/lookups.js";
-import { emblemKey, plannerKey } from "js/planner-board.js";
+import { openPlanner } from "js/planner-board.js";
 import { savedBoards } from "js/saved-boards.js";
-import { snap, state } from "js/state.js";
+import { snap } from "js/state.js";
 import { unitTile } from "js/tiles.js";
-import { setView } from "js/views.js";
 
 export const EARLY_INFO =
   "Ways through the early levels, derived: no match records a board before the one a player ends on.\nA row is one way, and each level is the level before it with units added. The front row's units come first.\nA ringed unit holds items: one holds the carry's items and one the tank's, each a cheaper unit of the same item group, until the level buys the carry or the tank.\nA line takes the unit that shares the most traits with the units of its own row, and each row keeps at least 30% of a level's units.\nThe derivation does not measure how strong a board is.\nClick a level to open it in the planner. Save it there under its stage and it shows here as yours. Delete the saved board and it goes.";
@@ -141,10 +140,7 @@ function loadEarly(compId, level, option) {
   const comp = compOf(compId);
   const [stage] = EARLY_STAGES.find(([, levels]) => levels.includes(level));
   const line = earlyLines(comp)[option];
-  localStorage.setItem(emblemKey(), "{}");
-  localStorage.setItem(plannerKey(), JSON.stringify(standing(line.levels[level], [...comp.carries, ...Object.keys(line.holds)])));
-  Object.assign(state, { saveName: `Level ${level}`, saveStage: stage, saveComp: compId });
-  setView("planner");
+  openPlanner(standing(line.levels[level], [...comp.carries, ...Object.keys(line.holds)]), {}, { name: `Level ${level}`, stage, compId });
 }
 
 export function startEarlyBoards() {

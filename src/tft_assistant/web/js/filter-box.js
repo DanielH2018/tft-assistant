@@ -8,6 +8,8 @@ import { unitOf } from "js/lookups.js";
 import { snap, state } from "js/state.js";
 import { render } from "js/views.js";
 
+// The filter box belongs to the view: the comps view filters its comps, and the items view
+// filters the units of the item groups. Each keeps its own filters and its own typed text.
 export const filterKeys = () => ({ items: ["groupFilters", "groupFilter"], explorer: ["exploreFilters", "exploreFilter"], augments: ["augmentFilters", "augmentFilter"] })[state.view] || ["filters", "filter"];
 
 export function renderFilters() {
