@@ -21,6 +21,9 @@ MOVERS = 5
 
 _STRONG = ("S", "A")
 
+RARE_SHARE = 0.01
+"""A strong comp on a smaller share of the boards is listed after the others, as rarely played."""
+
 
 def _move(comp_id: str, share: float, share_before: float, avg: float | None, avg_before: float | None) -> dict[str, Any]:
     return {
@@ -51,8 +54,14 @@ def meta_read(live: dict[str, Any], previous: dict[str, Any] | None, patch: Patc
     or else when its units are nearly another's. Without a previous patch, a comp moves when its
     trend names a direction, and its change is the trend's. The baseline's kind is "patch",
     "trend", or "none" when no comp of `live` has a trend to move by.
+
+    The strongest comps are in the order the page lists them, the rarely played ones last, and
+    `rare` names those.
     """
-    strongest = sorted((comp for comp in live["comps"] if comp["tier"] in _STRONG), key=lambda comp: comp["avg_placement"])
+    strongest = sorted(
+        (comp for comp in live["comps"] if comp["tier"] in _STRONG),
+        key=lambda comp: (comp["share"] < RARE_SHARE, comp["avg_placement"]),
+    )
     moves: list[tuple[int, dict[str, Any]]] = []
     new: list[str] = []
     if previous is not None:
@@ -78,6 +87,7 @@ def meta_read(live: dict[str, Any], previous: dict[str, Any] | None, patch: Patc
         "notes": patch.notes or PATCH_NOTES,
         "baseline": baseline,
         "strongest": [comp["id"] for comp in strongest],
+        "rare": [comp["id"] for comp in strongest if comp["share"] < RARE_SHARE],
         "risers": [move for way, move in by_change if way > 0][:MOVERS],
         "fallers": [move for way, move in reversed(by_change) if way < 0][:MOVERS],
         "new": new,

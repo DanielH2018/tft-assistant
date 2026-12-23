@@ -49,10 +49,15 @@ export function renderMeta() {
     trend: () => `The last ${span} of the patch against the ${span} before, because the set has no earlier patch with enough boards.`,
     none: () => "The set has no earlier patch with enough boards, and the patch's matches span too little time for a trend.",
   }[meta.baseline.kind]();
-  const strongest = meta.strongest.filter((id) => byId.has(id)).map((id) => row(byId.get(id))).join("");
+  // A build before 0.2.55 names no rare comps.
+  const rare = new Set(meta.rare || []);
+  const strong = meta.strongest.filter((id) => byId.has(id));
+  const rows = (ids) => ids.map((id) => row(byId.get(id))).join("");
+  const divider = rare.size ? `<tr class="divider"><td colspan="5">Rarely played</td></tr>` : "";
+  const strongest = rows(strong.filter((id) => !rare.has(id))) + divider + rows(strong.filter((id) => rare.has(id)));
   const fresh = meta.new.filter((id) => byId.has(id)).map((id) => row(byId.get(id))).join("");
   el("meta").innerHTML = strongest
-    ? table(strongest).replace("<thead>", `<caption>Strongest comps <span class="info" tabindex="0" ${tipOf("The comps of tier S and A, the best average placement first.")}>i</span></caption><thead>`)
+    ? table(strongest).replace("<thead>", `<caption>Strongest comps <span class="info" tabindex="0" ${tipOf("The comps of tier S and A, the best average placement first. The rarely played ones come after the others: few boards make an average less certain.")}>i</span></caption><thead>`)
     : `<p class="note">No comp places at tier A or better.</p>`;
   el("detail").innerHTML = `<div id="sheet">
     <header><div class="title">${MAXIMIZE}<h1>Meta read · Patch ${esc(meta.patch)}</h1></div>
