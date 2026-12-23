@@ -169,15 +169,20 @@ def test_the_arrow_keys_open_the_next_comp_and_the_one_before(app):
     expect(app.detail.locator("h1")).to_contain_text("Ember Cinder")
 
 
-def test_the_page_opens_on_a_listed_comp_and_the_arrow_keys_pass_over_the_ones_left_out(app):
+def test_the_page_opens_on_a_listed_comp(app):
     """Mystic Elder places best, and under 1% of boards play it."""
-    title = app.detail.locator("h1")
-    expect(title).to_contain_text("Ember Cinder")
+    expect(app.detail.locator("h1")).to_contain_text("Ember Cinder")
 
+
+def test_the_arrow_keys_pass_over_a_comp_the_list_leaves_out(app):
+    """Mystic Elder comes after Storm Monsoon by play rate."""
     app.page.locator("#head").get_by_role("button", name="Play").click()
     app.open_comp("Storm Monsoon")
+
     app.page.keyboard.press("ArrowDown")
-    expect(title).to_contain_text("Storm Monsoon")
+
+    expect(app.page.locator("#comps li.selected")).to_contain_text("Storm Monsoon")
+    expect(app.detail.locator("h1")).to_contain_text("Storm Monsoon")
 
 
 def test_the_arrow_keys_step_from_a_comp_the_list_leaves_out_to_its_neighbour(app):
