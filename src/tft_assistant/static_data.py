@@ -42,6 +42,13 @@ class Unit:
     """The unit's number in Riot's team planner, which a team code is made of."""
     ability: str = ""
     """The ability's name, then what it does."""
+    in_shop: bool = False
+    """The set's data lists the unit as one a player buys, whether or not it gives the unit a trait."""
+
+    @property
+    def playable(self) -> bool:
+        """Whether a player fields the unit by choice. Nobody chooses a training dummy or an anvil."""
+        return self.in_shop or bool(self.traits)
 
 
 @dataclass(frozen=True)
@@ -166,14 +173,16 @@ def planner_codes(mutator: str, channel: str = "latest") -> dict[str, int]:
     return {entry["character_id"]: entry["team_planner_code"] for entry in table.get(mutator, [])}
 
 
-def _emblem_trait(item: dict[str, Any], trait_by_name: dict[str, str]) -> str | None:
+def _emblem_trait(item: dict[str, Any], traits: Iterable[Trait]) -> str | None:
+    """The trait an emblem gives, by its name. The data can write one name with other capitals than the other."""
     name = item.get("name") or ""
     if not name.endswith(" Emblem"):
         return None
     excluded = item.get("incompatibleTraits") or []
     if len(excluded) == 1:
         return excluded[0]
-    return trait_by_name.get(name.removesuffix(" Emblem"))
+    wanted = name.removesuffix(" Emblem").casefold()
+    return next((trait.api_name for trait in traits if trait.name.casefold() == wanted), None)
 
 
 def _is_defensive(recipe: Sequence[str], defensive: set[str], offensive: set[str]) -> bool:
@@ -266,6 +275,10 @@ class StaticData:
     """The set's name in Riot's data, which a team code ends with."""
     augments: dict[str, Augment] = field(default_factory=dict)
 
+    def playable(self, ids: Iterable[str]) -> set[str]:
+        """The units among `ids` that a player fields by choice."""
+        return {unit for unit in ids if unit in self.units and self.units[unit].playable}
+
     def finished_items(self, held: Iterable[str]) -> set[str]:
         """The items among `held` that say how a unit is built: no emblem, no loose component.
 
@@ -343,13 +356,13 @@ class StaticData:
                 item["apiName"],
                 item.get("name") or item["apiName"],
                 tuple(item.get("composition") or ()),
-                _emblem_trait(item, trait_by_name),
+                _emblem_trait(item, traits.values()),
                 _radiant_base(item, by_name),
                 item["apiName"] in built_from,
                 _icon_url(item.get("icon")),
                 _is_defensive(item.get("composition") or (), defensive, offensive),
                 item["apiName"].startswith(artifact_starts),
-                _item_text(item, described, traits.get(_emblem_trait(item, trait_by_name) or "")),
+                _item_text(item, described, traits.get(_emblem_trait(item, traits.values()) or "")),
                 _item_stats(item, described),
             )
             for item in records

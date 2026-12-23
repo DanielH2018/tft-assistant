@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from tft_assistant.paths import state_path
@@ -27,6 +27,26 @@ shares three of seven, 0.43, and is a different comp.
 
 def _overlap(first: Sequence[str], second: Sequence[str]) -> float:
     return len(set(first) & set(second)) / len(set(first) | set(second))
+
+
+def same_comps(cores: Sequence[Sequence[str]], known: Mapping[str, Sequence[str]]) -> dict[int, str]:
+    """The id in `known` of each core that is one comp with a core there, by the core's position.
+
+    The closest pairs are taken first, and no core and no id is in two of them.
+    """
+    pairs = sorted(
+        (
+            (_overlap(core, remembered), position, comp_id)
+            for position, core in enumerate(cores)
+            for comp_id, remembered in known.items()
+        ),
+        key=lambda pair: (-pair[0], pair[1], pair[2]),
+    )
+    ids: dict[int, str] = {}
+    for overlap, position, comp_id in pairs:
+        if overlap >= _SAME_COMP and position not in ids and comp_id not in ids.values():
+            ids[position] = comp_id
+    return ids
 
 
 def _new_id(core: Sequence[str], taken: set[str]) -> str:
@@ -55,18 +75,7 @@ class CompIds:
         every_set = json.loads(self._path.read_text()) if self._path.exists() else {}
         known: dict[str, list[str]] = every_set.setdefault(str(set_number), {})
 
-        pairs = sorted(
-            (
-                (_overlap(core, remembered), position, comp_id)
-                for position, core in enumerate(cores)
-                for comp_id, remembered in known.items()
-            ),
-            key=lambda pair: (-pair[0], pair[1], pair[2]),
-        )
-        ids: dict[int, str] = {}
-        for overlap, position, comp_id in pairs:
-            if overlap >= _SAME_COMP and position not in ids and comp_id not in ids.values():
-                ids[position] = comp_id
+        ids = same_comps(cores, known)
         for position, core in enumerate(cores):
             if position not in ids:
                 ids[position] = _new_id(core, set(known) | set(ids.values()))

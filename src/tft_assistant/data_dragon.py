@@ -123,15 +123,18 @@ class Observed:
         )
 
     def breakpoints(self, trait: str) -> tuple[Breakpoint, ...]:
-        """The tiers some board reached, in order. A tier no board reached is left out."""
-        tiers = sorted(self.fewest[trait].items())
+        """The unit counts at which the trait reaches a tier, each once and in rising order.
+
+        A trait can have several tiers at one count, told apart by something other than its units.
+        The count then has the style of the lowest of them. A tier no board reached is left out.
+        """
+        lowest: dict[int, int] = {}
+        for tier, fewest in sorted(self.fewest[trait].items()):
+            lowest.setdefault(fewest, tier)
+        counts = sorted(lowest)
         return tuple(
-            Breakpoint(
-                fewest,
-                tiers[index + 1][1] - 1 if index + 1 < len(tiers) else _LAST_MAX_UNITS,
-                self.styles[trait][tier].most_common(1)[0][0],
-            )
-            for index, (tier, fewest) in enumerate(tiers)
+            Breakpoint(count, following - 1, self.styles[trait][lowest[count]].most_common(1)[0][0])
+            for count, following in zip(counts, [*counts[1:], _LAST_MAX_UNITS + 1])
         )
 
 
@@ -160,14 +163,16 @@ def roster(
     offensive_components: Iterable[str] = (),
     artifact_prefixes: Iterable[str] = (),
 ) -> StaticData:
-    """The set's roster from Data Dragon's files, Community Dragon's document and the observed boards."""
+    """The set's roster from Data Dragon's files, Community Dragon's document and the observed boards.
+
+    Data Dragon lists only the units a player buys, so each one is in the shop, traits or not.
+    """
     defensive, offensive = set(defensive_components), set(offensive_components)
     artifact_starts = tuple(artifact_prefixes)
     traits = {
         api_name: Trait(api_name, record.get("name") or api_name, observed.breakpoints(api_name), _image(version, record))
         for api_name, record in files["tft-trait"]["data"].items()
     }
-    trait_by_name = {trait.name: trait.api_name for trait in traits.values()}
     placed = _range_and_role(community)
     units = {}
     for api_name, record in files["tft-champion"]["data"].items():
@@ -181,6 +186,7 @@ def roster(
             attack_range,
             role,
             _image(version, record, "icon"),
+            in_shop=True,
         )
     known = {item["apiName"]: item for item in community["items"]}
     described: dict[str, dict[str, Any]] = {}
@@ -196,7 +202,7 @@ def roster(
     items = {}
     for api_name, record in records.items():
         recipe = tuple(record.get("composition") or ())
-        emblem = _emblem_trait(record, trait_by_name)
+        emblem = _emblem_trait(record, traits.values())
         items[api_name] = Item(
             api_name,
             record["name"],

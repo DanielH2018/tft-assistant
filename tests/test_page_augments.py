@@ -73,6 +73,28 @@ def test_a_comp_shows_its_guides_augments_until_the_reader_picks_their_own(app):
     expect(on_comp(app)).to_have_text(["Kindling", "Kelp Reef"])
 
 
+def test_two_quick_clicks_in_the_picker_leave_the_list_another_page_saved(app):
+    app.open_comp("Ember Cinder")
+    app.section("Augments").get_by_role("button", name="Edit").click()
+    chosen = app.page.locator("#picker-chosen .picker-tile")
+    sent = []
+    app.page.on("request", lambda request: request.method == "PUT" and sent.append(request.post_data_json))
+    app.edit_elsewhere("Ember Cinder", augments="Odd Relic")
+
+    app.slow_network()
+    app.page.evaluate("""() => {
+        for (const id of ["Second Dawn", "High Water"]) document.querySelector(`#picker-grid [data-picker-toggle="${id}"]`).click();
+    }""")
+
+    expect(chosen).to_have_text([re.compile("Odd Relic")])
+    expect(app.page.locator("#picker-chosen")).to_contain_text("not saved: another page changed this first")
+    with app.page.expect_response(lambda reply: reply.request.method == "PUT"):
+        app.page.locator('#picker-grid [data-picker-toggle="Kindling"]').click()
+    expect(chosen).to_have_text([re.compile("Odd Relic"), re.compile("Kindling")])
+    assert [save["augments"]["text"] for save in sent] == ["Kindling,Kelp Reef,Second Dawn", "Odd Relic,Kindling"]
+    assert app.stored("Ember Cinder")["augments"] == "Odd Relic,Kindling"
+
+
 def test_an_augment_on_a_comps_page_opens_on_the_augments_tab(app):
     app.open_comp("Ember Cinder")
 

@@ -90,10 +90,12 @@ function drawSuggestions(open = document.activeElement === el("filter")) {
     })
     .join("");
 }
-// Keeps a suggestion as a filter, in place of what is typed.
+// Keeps a suggestion as a filter, in place of what is typed. A trait of the Explorer is kept with a
+// count, as a click on its row keeps it, so it stays a trait where a unit or an item shares its name.
 function takeSuggestion(at) {
   const [kept, typed] = filterKeys();
-  state[kept].push(state.suggested[at].name);
+  const { kind, name } = state.suggested[at];
+  state[kept].push(state.view === "explorer" && kind === "trait" ? `1 ${name}` : name);
   el("filter").value = state[typed] = "";
   state.suggestAt = -1;
   renderFilters();

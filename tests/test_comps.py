@@ -27,7 +27,7 @@ from tft_assistant import comps
 from tft_assistant.comps import FlexPackage, FlexSlot, Subcomp, find_comps
 from tft_assistant.item_groups import ItemGroup
 from tft_assistant.snapshot import tank_groups_last
-from tft_assistant.static_data import Item
+from tft_assistant.static_data import Item, Unit
 
 
 @pytest.fixture(scope="module")
@@ -37,6 +37,32 @@ def report(planted_boards, planted_static):
 
 def test_two_variants_of_a_comp_are_one_comp_and_a_different_comp_stays_apart(report):
     assert [set(comp.core) for comp in report.comps] == [set(A_CORE), set(B_CORE)]
+
+
+def test_a_shop_unit_with_no_trait_read_for_it_is_in_its_comps_core(planted_boards, planted_static):
+    traitless = dataclasses.replace(planted_static.units["A6"], traits=(), in_shop=True)
+    static = dataclasses.replace(planted_static, units=planted_static.units | {"A6": traitless})
+
+    assert set(find_comps(planted_boards, static).comps[0].core) == set(A_CORE)
+
+
+def test_a_unit_with_no_trait_joins_its_comp_and_does_not_change_what_makes_a_comp(planted_boards, planted_static):
+    """Half of comp B's boards take a traitless unit, which holds three items and so would weigh most in a board."""
+    lone = Unit("Lone", "Lone", 5, (), 1.0, None, in_shop=True)
+    static = dataclasses.replace(planted_static, units=planted_static.units | {"Lone": lone})
+    placed = BoardUnit("Lone", 2, ("Edge", "Whisper", "Plate"))
+    joined = [
+        dataclasses.replace(board, units=(*board.units, placed)) if index % 2 and board.units[0].character_id == "B1" else board
+        for index, board in enumerate(planted_boards)
+    ]
+    # Six units with a trait, one under the least a board needs, with the lone one and without it.
+    short = [Board("NA1_1", 8, 7, 30, tuple(BoardUnit(unit, 1, ()) for unit in A_CORE), {})] * 10
+
+    before = find_comps([*planted_boards, *short], static)
+    after = find_comps([*joined, *(dataclasses.replace(board, units=(*board.units, placed)) for board in short)], static)
+
+    assert [(comp.core, comp.boards) for comp in after.comps] == [(comp.core, comp.boards) for comp in before.comps]
+    assert ("Lone",) in [package.units for slot in after.comps[1].flex for package in slot.options]
 
 
 def test_a_comp_reports_its_share_placement_carry_and_main_trait(report):

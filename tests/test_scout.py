@@ -1,10 +1,12 @@
+import json
 from datetime import UTC, datetime
 
 import pytest
 
+from tft_assistant import tactics_tools
 from tft_assistant.boards import Board, BoardUnit, RiotTrait
 from tft_assistant.competetft import Lobby
-from tft_assistant.riot import Account, NotFound, Rank, RiotError
+from tft_assistant.riot import Account, NotFound, Rank, RiotError, Unreachable
 from tft_assistant.scout import (
     IdBook,
     MatchCache,
@@ -60,6 +62,7 @@ class FakeRiot:
         self.accounts = {riot_id.casefold(): (puuid, riot_id, platform, rank) for riot_id, puuid, platform, rank in accounts}
         self.matches = matches or {}
         self.broken = set(broken)
+        self.offline = False
         self.fetched = []
         self.looked_up = []
 
@@ -69,6 +72,8 @@ class FakeRiot:
         return Account(found[0], found[1]) if found else None
 
     def tft_platform(self, puuid):
+        if self.offline:
+            raise Unreachable("active-region on americas still failed after 6 attempts: ConnectTimeout('')")
         for found_puuid, _, platform, _ in self.accounts.values():
             if found_puuid == puuid:
                 if platform is None:
@@ -191,6 +196,44 @@ def test_the_id_book_keeps_a_name_no_guess_found_until_its_id_is_given(tmp_path)
     assert IdBook(path).resolve(riot, "Ghost", "Walk#2222", None).riot_id == "Walk#2222"
 
 
+def test_a_network_failure_during_a_guess_is_not_kept_as_a_name_nothing_found(tmp_path):
+    riot = FakeRiot([("Rival#NA1", "rival", "na1", gold(1))])
+    path = tmp_path / "ids.json"
+    riot.offline = True
+
+    with pytest.raises(Unreachable):
+        IdBook(path).resolve(riot, "Rival", None, None)
+
+    riot.offline = False
+    assert IdBook(path).resolve(riot, "Rival", None, None).riot_id == "Rival#NA1"
+
+
+def test_a_miss_an_earlier_release_kept_is_looked_up_again(tmp_path):
+    path = tmp_path / "ids.json"
+    path.write_text(json.dumps({"rival": {"missing": True}}))
+
+    found = IdBook(path).resolve(FakeRiot([("Rival#NA1", "rival", "na1", gold(1))]), "Rival", None, None)
+
+    assert found.riot_id == "Rival#NA1"
+
+
+def test_a_name_is_not_kept_as_not_found_when_its_search_or_a_guess_failed(tmp_path):
+    riot = FakeRiot([("LOI Rival#XYZ", "rival", "na1", gold(1)), ("Send#001", "send", "500", None)])
+    path = tmp_path / "ids.json"
+
+    def failing(name):
+        raise tactics_tools.SearchFailed("the search failed: down")
+
+    with pytest.raises(RiotError, match="the search failed"):
+        IdBook(path).resolve(riot, "Rival", None, None, failing)
+    with pytest.raises(RiotError, match="Send#001"):
+        IdBook(path).resolve(riot, "Send", None, None)
+
+    assert IdBook(path).resolve(riot, "Rival", None, None, {"Rival": "LOI Rival#XYZ"}.get).riot_id == "LOI Rival#XYZ"
+    riot.accounts["send#001"] = ("send", "Send#001", "na1", gold(1))
+    assert IdBook(path).resolve(riot, "Send", None, None).riot_id == "Send#001"
+
+
 def test_ranked_boards_skip_other_queues_and_sets_stop_at_the_limit_and_read_a_match_once(tmp_path):
     games = [payload("M1", "p", 1), payload("M2", "p", 2, queue=1160), payload("M3", "p", 3, set_number=18), payload("M4", "p", 4), payload("M5", "p", 5)]
     riot = FakeRiot([("P#NA1", "p", "na1", None)], {"p": games})
@@ -272,6 +315,38 @@ def test_scout_profiles_you_apart_and_keeps_a_seat_for_a_player_it_cannot_find_o
     assert "--riot-id" in report.opponents[1].problem
     assert "500" in report.opponents[2].problem
     assert searched == [("na1", "Rival"), ("na1", "Ghost"), ("na1", "Broken")]
+
+
+def scout_rival(riot, tmp_path, my_id):
+    """Scouts a lobby of you and Rival, whom only the name search finds."""
+    return scout(
+        riot, Lobby("Heat 1", 1, ("Rival", "Self")), "Self", meta_with(), game_set=SET, games=30,
+        given_ids={"Self": my_id}, book=IdBook(tmp_path / "ids.json"), cache=MatchCache(tmp_path / "m"),
+        search=lambda platform, name: {("na1", "Rival"): "LOI Rival#XYZ"}.get((platform, name)), log=lambda line: None,
+    )
+
+
+def test_a_scout_without_your_account_stops_and_a_rerun_with_the_right_id_searches_for_the_others(tmp_path):
+    riot = FakeRiot([
+        ("Self#HOME", "me", "na1", gold(1)), ("Self#500", "mine too", "500", None), ("LOI Rival#XYZ", "rival", "na1", gold(2)),
+    ])
+
+    with pytest.raises(LookupError, match="Self#HOEM"):
+        scout_rival(riot, tmp_path, "Self#HOEM")
+    with pytest.raises(RiotError, match="active-region"):
+        scout_rival(riot, tmp_path, "Self#500")
+    report = scout_rival(riot, tmp_path, "Self#HOME")
+
+    assert report.opponents[0].profile.identity.riot_id == "LOI Rival#XYZ"
+
+
+def test_you_keep_a_seat_with_the_reason_when_your_own_matches_cannot_be_read(tmp_path):
+    riot = FakeRiot([("Self#HOME", "me", "na1", gold(1)), ("LOI Rival#XYZ", "rival", "na1", gold(2))], broken={"me"})
+
+    report = scout_rival(riot, tmp_path, "Self#HOME")
+
+    assert "500" in report.me.problem
+    assert report.opponents[0].profile is not None
 
 
 def test_a_player_off_meta_share_counts_the_boards_that_fit_no_comp_however_they_are_named():

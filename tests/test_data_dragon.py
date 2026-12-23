@@ -43,6 +43,13 @@ def test_a_breakpoint_is_the_fewest_units_counted_at_its_tier_and_an_unreached_t
     assert [(b.min_units, b.max_units, b.style) for b in seen.breakpoints("T_Mage")] == [(2, 4, 1), (5, 25, 3)]
 
 
+def test_tiers_that_start_at_the_same_count_are_one_breakpoint_with_the_lowest_tiers_style():
+    tiers = [(1, 3), (2, 5), (4, 3), (5, 5)]
+    seen = Observed.of([match((["U_A"], [tally("T_Mage", units, tier, style=tier)])) for tier, units in tiers])
+
+    assert [(b.min_units, b.max_units, b.style) for b in seen.breakpoints("T_Mage")] == [(3, 4, 1), (5, 25, 2)]
+
+
 FILES = {
     "tft-champion": {"data": {"U_Ahri": {"name": "Ahri", "cost": 4, "image": {"full": "U_Ahri_Splash.png", "icon": "U_Ahri.png", "group": "tft-champion"}}, "U_New": {"name": "Newcomer", "cost": 1}}},
     "tft-trait": {"data": {"T_Mage": {"name": "Mage", "image": {"full": "T_Mage.png", "group": "tft-trait"}}}},
@@ -51,7 +58,7 @@ FILES = {
             "I_Stone": {"name": "Stoneplate"},
             "I_Vest": {"name": "Chain Vest"},
             "I_Sword": {"name": "B.F. Sword"},
-            "I_MageEmblem": {"name": "Mage Emblem"},
+            "I_MageEmblem": {"name": "MAGE Emblem"},
         }
     },
     "tft-augments": {"data": {"A_Gold": {"name": "Gold", "description": "Gain 10 gold.", "image": {"full": "A_Gold.png", "group": "tft-augment"}}}},
@@ -74,7 +81,14 @@ def test_a_data_dragon_roster_takes_recipes_from_community_dragon_and_traits_and
     ahri = static.units["U_Ahri"]
     assert (ahri.traits, ahri.attack_range, ahri.role, ahri.cost) == (("T_Mage",), 4, "APCarry", 4)
     assert ahri.icon == "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-champion/U_Ahri.png"
-    assert (static.units["U_New"].traits, static.units["U_New"].attack_range) == ((), 0.0)
+    newcomer = static.units["U_New"]
+    assert (newcomer.traits, newcomer.attack_range, newcomer.playable) == ((), 0.0, True)
     stone = static.items["I_Stone"]
     assert (stone.components, stone.description, stone.stats) == (("I_Vest", "I_Vest"), "Blocks.", "+50 Armor")
     assert (static.augments["A_Gold"].description, static.mutator) == ("Gain 10 gold.", "TFTSet19")
+
+
+def test_an_emblem_belongs_to_the_trait_of_its_name_whatever_the_capitals():
+    static = roster("16.23.1", FILES, COMMUNITY, Observed(), "TFTSet19")
+
+    assert static.items["I_MageEmblem"].emblem_of == "T_Mage"

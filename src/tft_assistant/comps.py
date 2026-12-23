@@ -10,7 +10,7 @@ of either stays unclassified, and that share is the health check on the method.
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from itertools import combinations
 
@@ -138,8 +138,18 @@ class CompReport:
     unclassified: float
 
 
+def recognised_by(units: Iterable[str], static: StaticData) -> set[str]:
+    """The units among `units` that a comp is recognised by: the ones a trait was read for.
+
+    A unit without one is shown in its comp, and counts neither toward the units a board or a comp
+    needs nor in the comp's id. The reader's notes are keyed by that id, so it must hold whether or
+    not the page shows such a unit.
+    """
+    return {unit for unit in units if unit in static.units and static.units[unit].traits}
+
+
 def _unit_ids(board: Board, static: StaticData) -> set[str]:
-    return {u.character_id for u in board.units if u.character_id in static.units and static.units[u.character_id].traits}
+    return static.playable(unit.character_id for unit in board.units)
 
 
 def _vectors(boards: Sequence[Board], columns: dict[str, int], static: StaticData) -> np.ndarray:
@@ -273,7 +283,7 @@ def _subcomps(members: list[Board], core: set[str], level: int, static: StaticDa
         return ()
     holding: dict[tuple[str, ...], list[int]] = {}
     for board in members:
-        others = sorted(unit for unit in _unit_ids(board, static) - core if static.units[unit].traits)
+        others = sorted(_unit_ids(board, static) - core)
         for units in combinations(others, size):
             holding.setdefault(units, []).append(board.placement)
     floor = max(_SUBCOMP_BOARDS, _SUBCOMP_FLOOR * len(members))
@@ -338,7 +348,9 @@ def find_comps(
     seed: int = 0,
 ) -> CompReport:
     """Comps among the boards, largest first, and the share of boards that fit none."""
-    eligible = [board for board in boards if len(_unit_ids(board, static)) >= MIN_UNITS]
+    eligible = [board for board in boards if len(recognised_by((unit.character_id for unit in board.units), static)) >= MIN_UNITS]
+    # Every unit has a column, a traitless one too. Without those columns the boards group another way:
+    # a replay of a live page on 2026-12-23 kept 49 of its 55 comp ids in place of 52.
     columns = {unit: index for index, unit in enumerate(sorted(static.units))}
     vectors = _vectors(eligible, columns, static)
 
@@ -369,8 +381,8 @@ def find_comps(
         members = [board for board, near, fit in zip(eligible, nearest, fits) if fit and near == index]
         if members:
             comp = _comp(members, context, len(eligible), core_share, static)
-            pair = len(comp.core) == PAIR_CORE and comp.share >= PAIR_SHARE
-            if len(comp.core) >= MIN_CORE or pair:
+            shared = len(recognised_by(comp.core, static))
+            if shared >= MIN_CORE or shared == PAIR_CORE and comp.share >= PAIR_SHARE:
                 comps.append(comp)
     comps.sort(key=lambda comp: -comp.boards)
     return CompReport(tuple(comps), len(eligible), 1 - sum(comp.boards for comp in comps) / len(eligible))

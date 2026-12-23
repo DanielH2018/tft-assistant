@@ -74,14 +74,17 @@ team planner file stop at `TFTSet18`. Data Dragon 16.23.1 has Set 19, and the se
   Community Dragon's Set 18 roster, the two together gave no unit a trait it lacks and got 59
   of 65 units exact. The six misses are Set 18's summoned Riftbeast creatures. A unit whose
   traits change from board to board, such as Seraphine (Indie), gets none.
-- **A breakpoint is the fewest units a board counted at its tier.** A tier no board has
+- **A breakpoint is the fewest units a board counted at its tier.** Several tiers can start at
+  one count, as a trait's tiers 1, 2, 4 and 5 do at 3, 5, 3 and 5 units. Each count is then one
+  breakpoint, with the style of its lowest tier, and the counts rise. A tier no board has
   reached is left out until one does. Against Set 18, 35 of 36 traits matched.
 - **An item Community Dragon knows keeps its recipe and text.** 123 of the 171 items are there
   under the same id. The others are mostly Set 19 emblems, whose trait comes from their name.
 - **A unit's range and role are the newest Community Dragon set's** for a unit of the same
   name. A unit new to the game has neither and stands in the back row.
-- **No team code.** The team planner lists no Set 19, so the planner offers every unit with a
-  trait and the page hides "Copy team code".
+- **No team code.** The team planner lists no Set 19, so the planner offers every unit of the
+  export and the page hides "Copy team code". The export lists only the units a player buys, so
+  a unit counts whether or not a trait was read for it (`Unit.playable`).
 - **Encounters are named, not described.** `tft-encounters.json` lists 25, each with a name
   only, and a match payload names none of them.
 
@@ -237,7 +240,9 @@ condition                   an augment or an encounter
    one comp when they share at least 60% of the units either has: a core of five that swaps one
    unit keeps its id, and one that swaps two does not. The file is `keep/comp-ids.json` beside the
    match store, with one table per set. A comp's name is derived again in each snapshot, so one
-   id can read under two names in two selections. On 108,760 stored boards the patch snapshot
+   id can read under two names in two selections. A unit with no trait read for it is shown in
+   the core and left out of the core that is matched and remembered, and it does not count toward
+   the units a board or a comp needs (`comps.recognised_by`). On 108,760 stored boards the patch snapshot
    and the 3-day snapshot share 24 of 26 ids; ids made from the core alone shared 17.
 6. The job clusters a second time, over the boards that fit no comp of the first clustering. A
    small comp beside a large one is not dense enough for the first clustering to separate, and
@@ -308,12 +313,17 @@ The Meta tab is a read of the live patch, the latest entry of the set's calendar
 (`meta.py`). The build puts it on the live patch's snapshot, so the tab shows it whatever
 the list selects, and a click on a comp opens that comp on the live patch.
 
-- **Strongest comps** lists the comps of tier S and A, the best average placement first. It
-  fills the list pane, and the movers fill the detail pane.
+- **Strongest comps** lists the comps of tier S and A, the best average placement first. The
+  ones on under 1% of the boards (`meta.RARE_SHARE`) come after the others, below a "Rarely
+  played" divider and in the same order. It fills the list pane, and the movers fill the detail
+  pane.
 - **Rising and falling comps** list at most 5 comps each, by the change in play rate. Against
   the previous patch, a comp in both snapshots moves when its play rate changed by the same
   2-standard-error rule the trend uses (`context.direction`), and a comp only the live patch
-  has is new. The two snapshots share one comp-id file, so one id means one comp in both.
+  has is new. The two snapshots share one comp-id file, so one id means one comp in both. A
+  comp can still hold two ids, one in each patch, so the comps left over are paired by their
+  cores, closest first and one to one, with the likeness the ids use (`comp_ids.same_comps`).
+  The ids themselves stay as they are, because the reader's notes and boards are keyed by them.
 - **Without a previous patch** in the set's calendar, or when its snapshot has too few boards,
   a comp moves by its trend. When no comp has a trend either, the tab says so rather
   than calling every change noise.
@@ -748,6 +758,18 @@ read: its name, its notes, its categories and its board. Each change is saved at
 answer, such as one opened from a file or served by a plain file server, shows nothing to
 change, so the page still works as a static file.
 
+A page can stay open while the reader edits on another device. So a save sends, with each text,
+the texts of that field the page has seen, and the server writes only over one of those, comparing
+and writing in one transaction (`Edits.put`). Over any other text it answers 409 with what it
+holds. The page then shows that, says "not saved: another page changed this first", and keeps
+what the reader typed in its box. It does not merge the two texts, because a note and a saved
+board are named by their place in a list. A page of a release before 0.2.55 sends the text alone,
+and the server writes that over any text.
+
+A change shows at once and is saved behind that. The saves of one comp run one at a time. A save
+that waited behind a conflict is dropped when it writes the same field. A page that closes sends
+what still waits, and a request with no answer ends after 15 seconds.
+
 A click on the name in a comp's heading turns it into a box. Enter or leaving the box keeps the
 name, Escape drops the change, and an empty box goes back to the derived name.
 
@@ -942,8 +964,9 @@ positions* under the board clears the field.
 ### The planner
 
 The *Planner* tab is a board the reader fills from the roster. The side panel lists the units a
-player can buy by cost: the ones Riot's team planner lists that have a trait (`snapshot.roster`),
-which leaves out a training dummy or an anvil. The snapshot's unit and trait tables carry the
+player can buy by cost: the playable ones Riot's team planner lists (`snapshot.roster`). A unit
+is playable when it has a trait or the set's data lists it as one a player buys, which leaves
+out a training dummy or an anvil. The snapshot's unit and trait tables carry the
 whole roster for it, where they used to carry only the units some comp fields.
 
 A click on a roster unit puts it on the board, in the free hex of its usual row nearest the
@@ -1075,8 +1098,9 @@ The query runs in the browser. A build writes each selection's boards to
 `explorer/<digest>.json` beside the page (`explorer.py`): a line a board, about 52 bytes, with
 its placement, level, units, stars and items, and nothing about the player. 108,760 boards are
 5.7 MB. The page loads the file when the tab first opens. The file is named by its content, so
-two selections of the same matches share one and a browser keeps it. A page opened from a file
-cannot load it, and says so. The other choice was a query in the API. It would have put the
+two selections of the same matches share one and a browser keeps it. A file goes a day after the
+last build that named it, so a page opened before a newer build still loads its boards. A page
+opened from a file cannot load it, and says so. The other choice was a query in the API. It would have put the
 match store's memory in the server that otherwise serves files and a small edit store.
 
 A filter is a unit, an item, a trait (`4 elderwood` asks for that count), `level 8`, or
@@ -1085,7 +1109,9 @@ A filter is a unit, an item, a trait (`4 elderwood` asks for that count), `level
 unit's star levels. There is no filter for boards without a thing: the owner declined one on
 2026-11-28. Two units can share a name, as Set 19's two Akalis do. The explorer then names each with
 a trait only it has, `Akali (True Damage)`, in its rows, its filters and its suggestions. The bare
-name still finds one of them. A filter that names nothing is struck through and
+name still finds one of them. A text that is the whole name of a unit, an item or a trait finds
+that one, a unit before an item before a trait when two have the name. Any other text finds the
+first of the three, in that order, whose name holds it. A filter that names nothing is struck through and
 ignored. The side panel shows the boards that pass, with their average placement, top 4 and win
 rates. The pane has three tables, Units, Items and Traits. A row gives its play rate under the
 filter, its placement, the difference from the average of the boards that pass, top 4 and win.

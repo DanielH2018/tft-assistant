@@ -2,6 +2,7 @@ import socket
 import struct
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import httpx
 import pytest
@@ -93,16 +94,41 @@ def test_an_empty_note_removes_the_edit(site):
     assert httpx.get(f"{site}/api/edits/19").json() == {}
 
 
+def told(text, *seen):
+    return {"text": text, "seen": list(seen)}
+
+
+def test_a_put_writes_over_a_text_the_page_has_seen_or_its_own_and_over_no_other(site):
+    edit = f"{site}/api/edits/19/{COMP}"
+    httpx.put(edit, json={"name": "Theirs", "notes": "roll at 8"})
+
+    refused = httpx.put(edit, json={"name": told("Mine", ""), "notes": told("", "roll at 8")})
+    assert (refused.status_code, refused.json()) == (409, {"name": "Theirs", "notes": "roll at 8"})
+    assert httpx.get(f"{site}/api/edits/19").json() == {COMP: {"name": "Theirs", "notes": "roll at 8"}}
+
+    assert httpx.put(edit, json={"name": told("Theirs", "")}).status_code == 204
+    assert httpx.put(edit, json={"name": told("Mine", "Older", "Theirs"), "notes": told("", "roll at 8")}).status_code == 204
+    assert httpx.get(f"{site}/api/edits/19").json() == {COMP: {"name": "Mine"}}
+
+
+def test_of_the_pages_that_save_over_one_text_at_the_same_instant_one_wins(site):
+    with ThreadPoolExecutor(8) as pages:
+        saves = [pages.submit(httpx.put, f"{site}/api/edits/19/{COMP}", json={"name": told(f"Page {n}", "")}) for n in range(8)]
+
+    assert sorted(save.result().status_code for save in saves) == [204] + [409] * 7
+
+
 @pytest.mark.parametrize(
     ("path", "sent", "status"),
     [
         (f"/api/edits/19/{COMP}", {"json": {"rank": "S"}}, 400),
         (f"/api/edits/19/{COMP}", {"json": {"notes": "x" * 4001}}, 400),
         (f"/api/edits/19/{COMP}", {"json": ["notes"]}, 400),
+        (f"/api/edits/19/{COMP}", {"json": {"notes": {"text": "x", "seen": "x"}}}, 400),
         (f"/api/edits/19/{COMP}", {"content": "notes=x", "headers": {"Content-Type": "text/plain"}}, 415),
         ("/api/edits/19/not-a-comp-id", {"json": {"notes": "x"}}, 404),
     ],
-    ids=["unknown field", "too long", "not an object", "not json", "not a comp id"],
+    ids=["unknown field", "too long", "not an object", "seen is no list", "not json", "not a comp id"],
 )
 def test_a_put_the_api_cannot_take_is_refused_and_stores_nothing(site, path, sent, status):
     assert httpx.put(f"{site}{path}", **sent).status_code == status

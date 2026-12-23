@@ -1,6 +1,6 @@
 // The notes on a comp's page.
 
-import { edits, putEdits } from "js/edits.js";
+import { edits, problemOf, putEdits } from "js/edits.js";
 import { el, esc, pct, tipOf } from "js/html.js";
 import { holdersOf, openedComp, unitOf } from "js/lookups.js";
 import { snap, state } from "js/state.js";
@@ -84,8 +84,12 @@ function withPlanLine(comp, key, text) {
 }
 
 const PENCIL = `<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10.6 2.4 13.6 5.4 5.4 13.6 2 14 2.4 10.6Z"/><path d="M9 4 12 7"/></svg>`;
-let planEditing = null;
 const PLAN_LINE = 600;
+// The line being reworded, as { comp, key, was, text }: its words before, and what is typed so far.
+let planEditing = null;
+// What stands in each comp's "Add a note" box, by comp id.
+const drafts = new Map();
+const giveBack = (comp, text) => drafts.set(comp.id, [drafts.get(comp.id), text].filter(Boolean).join(" "));
 
 // Every line is in one list. On a page a server keeps edits for, a box above the list adds a
 // line on Enter, and each line has a button to reword it and one to remove it.
@@ -93,46 +97,54 @@ export function planHtml(comp) {
   const mine = ownPlan(comp);
   const line = ({ key, text }) => {
     if (!edits) return `<li>${esc(text)}</li>`;
-    if (planEditing === `${comp.id}:${key}`) {
-      return `<li><input class="plan-edit" data-plan-key="${key}" value="${esc(text)}" maxlength="${PLAN_LINE}" ${tipOf("Enter keeps the change. Escape leaves the line as it was.")}></li>`;
+    if (planEditing && planEditing.comp === comp.id && planEditing.key === key) {
+      return `<li><input class="plan-edit" data-plan-key="${key}" value="${esc(planEditing.text)}" maxlength="${PLAN_LINE}" ${tipOf("Enter keeps the change. Escape leaves the line as it was.")}></li>`;
     }
     return `<li><span>${esc(text)}</span><button data-plan-edit="${key}" data-tip="Reword this line" aria-label="Reword this line">${PENCIL}</button><button data-plan-remove="${key}" data-tip="Remove this line">×</button></li>`;
   };
   const entry = edits
-    ? `<input id="plan-entry" maxlength="${PLAN_LINE}" placeholder="Add a note" ${tipOf("Enter adds the note to the top of the list.")}>`
+    ? `<input id="plan-entry" maxlength="${PLAN_LINE}" placeholder="Add a note" value="${esc(drafts.get(comp.id) || "")}" ${tipOf("Enter adds the note to the top of the list.")}>`
     : "";
   const restore =
     edits && (mine.hidden.length || Object.keys(mine.changed).length)
       ? `<button id="plan-restore" ${tipOf("Bring back the derived lines you removed or reworded. Your own lines stay.")}>Restore the derived lines</button>`
       : "";
   return `<div class="notes plan-box">${entry}<ul class="plan">${planLines(comp).map(line).join("")}</ul>
-    <p class="note">${restore}<span class="edit-state"></span></p></div>`;
+    <p class="note">${restore}<span class="edit-state">${esc(problemOf(comp.id, "plan"))}</span></p></div>`;
 }
 
 // Saves the reader's changes to the plan and draws the plan again. A plan with no change left
-// is saved as nothing, so the comp's edit holds no `plan` at all.
-function savePlan(comp, mine, focus = "") {
+// is saved as nothing, so the comp's edit holds no `plan` at all. When the save fails, `typed` goes
+// back in the box it came from: the box of the line `reworded` names, or else "Add a note". A
+// change by another page can put another line in that place, so the reader's words then go in "Add a
+// note", with those of any line still being reworded.
+function savePlan(comp, mine, { typed = "", reworded = null, focus = "" } = {}) {
   const unchanged = !mine.own.length && !mine.hidden.length && !Object.keys(mine.changed).length;
   const moved = edits[comp.id] && edits[comp.id].notes ? { notes: "" } : {};
-  putEdits(comp.id, { plan: unchanged ? "" : JSON.stringify(mine), ...moved })
-    .then(() => {
+  const undone = (conflict) => {
+    if (conflict && planEditing && planEditing.comp === comp.id) {
+      if (planEditing.text !== planEditing.was) giveBack(comp, planEditing.text);
       planEditing = null;
-      drawPlan(comp, focus);
-    })
-    .catch((error) => {
-      const shown = el("detail").querySelector(".plan-box .edit-state");
-      if (shown) shown.textContent = `not saved: ${error.message}`;
-    });
+    }
+    if (typed && reworded && !conflict && !planEditing) planEditing = { ...reworded, text: typed };
+    else if (typed) giveBack(comp, typed);
+  };
+  planEditing = null;
+  putEdits(comp.id, { plan: unchanged ? "" : JSON.stringify(mine), ...moved }, () => drawPlan(comp), undone);
+  if (focus) el("detail").querySelector(focus)?.focus();
 }
 
-function drawPlan(comp, focus = "") {
+// A box the reader is typing in keeps the focus and the caret.
+function drawPlan(comp) {
   const box = el("detail").querySelector(".plan-box");
-  if (!box || state.comp !== comp.id) return;
+  if (!box || state.view !== "comps" || state.comp !== comp.id) return;
+  const typing = box.contains(document.activeElement) && document.activeElement.matches("input") && document.activeElement;
+  const [selector, from, to] = typing ? [typing.id ? "#plan-entry" : ".plan-edit", typing.selectionStart, typing.selectionEnd] : [];
   box.outerHTML = planHtml(comp);
-  const next = focus && el("detail").querySelector(focus);
+  const next = selector && el("detail").querySelector(selector);
   if (next) {
     next.focus();
-    if (next.select && focus === ".plan-edit") next.select();
+    next.setSelectionRange(from, to);
   }
 }
 
@@ -143,10 +155,17 @@ export function startNotes() {
     const planRemove = event.target.closest("[data-plan-remove]");
     if (!comp) return;
     if (planEdit) {
-      planEditing = `${comp.id}:${planEdit.dataset.planEdit}`;
-      drawPlan(comp, ".plan-edit");
+      const key = planEdit.dataset.planEdit;
+      const { text } = planLines(comp).find((line) => line.key === key);
+      planEditing = { comp: comp.id, key, was: text, text };
+      drawPlan(comp);
+      el("detail").querySelector(".plan-edit").select();
     } else if (planRemove) savePlan(comp, withPlanLine(comp, planRemove.dataset.planRemove, ""));
     else if (event.target.closest("#plan-restore")) savePlan(comp, { ...ownPlan(comp), hidden: [], changed: {} });
+  });
+  el("detail").addEventListener("input", (event) => {
+    if (event.target.id === "plan-entry") drafts.set(state.comp, event.target.value);
+    if (event.target.classList.contains("plan-edit")) planEditing.text = event.target.value;
   });
   el("detail").addEventListener("keydown", (event) => {
     const comp = openedComp();
@@ -154,9 +173,12 @@ export function startNotes() {
     if (!comp) return;
     if (box.id === "plan-entry" && event.key === "Enter" && box.value.trim()) {
       const mine = ownPlan(comp);
-      savePlan(comp, { ...mine, own: [box.value.trim(), ...mine.own] }, "#plan-entry");
+      const typed = box.value.trim();
+      drafts.delete(comp.id);
+      savePlan(comp, { ...mine, own: [typed, ...mine.own] }, { typed, focus: "#plan-entry" });
     } else if (box.classList.contains("plan-edit") && event.key === "Enter") {
-      savePlan(comp, withPlanLine(comp, box.dataset.planKey, box.value.trim()));
+      const typed = box.value.trim();
+      savePlan(comp, withPlanLine(comp, box.dataset.planKey, typed), { typed, reworded: planEditing });
     } else if (box.classList.contains("plan-edit") && event.key === "Escape") {
       planEditing = null;
       drawPlan(comp);

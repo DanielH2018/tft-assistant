@@ -270,7 +270,7 @@ def prefetch_field(stage: str, me: str, given_ids: dict[str, str], games: int, s
     print(f"cached {len(field.found)} of {len(set(n.casefold() for n in seated))} players")
     print(f"no account found for {len(field.missing)}; pass each one's --riot-id to the scout:")
     print("\n".join(f"  {name}" for name in field.missing))
-    print(f"Riot's API failed for {len(field.failed)}; run the pre-fetch again to retry them:")
+    print(f"a lookup or a match failed for {len(field.failed)}; run the pre-fetch again to retry them:")
     print("\n".join(f"  {name}: {error}" for name, error in field.failed))
 
 

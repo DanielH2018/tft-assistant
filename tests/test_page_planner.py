@@ -69,6 +69,24 @@ def test_the_roster_groups_its_units_by_cost_origin_or_trait(planner):
     expect(labels).to_have_text(sorted(name for name in traits if not traits[name]["origin"]))
 
 
+def test_a_shop_unit_with_no_trait_is_in_the_roster_and_is_a_filter_of_the_explorer(app):
+    def without_traits(route):
+        reply = route.fetch()
+        page = re.sub(r'("Moss":\{"name":"Moss","cost":1,"traits":)\[[^]]*\]', r"\1[]", reply.text())
+        route.fulfill(response=reply, body=page)
+
+    app.page.route(f"{app.address}/", without_traits)
+    app.load()
+    app.tab("Planner")
+    expect(app.page.locator('#roster [data-pick="Moss"]')).to_be_visible()
+
+    app.tab("Explorer")
+    app.page.locator("#filter").press_sequentially("moss")
+    app.page.keyboard.press("Enter")
+    fielding = [board for board in app.site.boards[0] if any(unit.character_id == "Moss" for unit in board.units)]
+    expect(app.page.locator("#explore .big")).to_have_text(f"{len(fielding):,} boards")
+
+
 def test_a_roster_unit_goes_on_the_board_in_its_row_and_comes_off(planner):
     add(planner, "Moss", "Cinder", "Coal")
 
@@ -249,6 +267,20 @@ def test_a_saved_board_is_listed_loads_again_and_is_deleted(planner):
     expect(planner.section("Saved boards")).to_contain_text("No saved board yet.")
 
 
+def test_two_boards_saved_in_quick_succession_are_both_kept(planner):
+    add(planner, "Moss")
+    planner.slow_network()
+
+    save_as(planner, "Opener")
+    save_as(planner, "Closer")
+    planner.settle()
+
+    planner.load()
+    read_boards(planner)
+    planner.tab("Planner")
+    expect(planner.section("Saved boards").locator(".saved-name")).to_have_text(["Opener", "Closer"])
+
+
 def test_a_board_saved_under_the_name_and_stage_of_another_replaces_it(planner):
     saved = planner.section("Saved boards").locator(".saved-row")
     add(planner, "Moss")
@@ -263,6 +295,17 @@ def test_a_board_saved_under_the_name_and_stage_of_another_replaces_it(planner):
 
     save_as(planner, "Opener", stage="Stage 3")
     expect(saved).to_have_count(2)
+
+
+def test_a_board_saved_on_a_patch_that_lacks_its_comp_is_attached_to_none(comps):
+    comps.open_comp("Storm Monsoon")
+    comps.page.get_by_role("button", name="Open in planner").click()
+    comps.page.locator("#selection").select_option(label="Patch 99.1")
+    expect(comps.page.locator("#save-comp option:checked")).to_have_text("no comp")
+
+    comps.page.get_by_role("button", name="Save", exact=True).click()
+
+    expect(comps.section("Saved boards").locator(".saved-row")).to_contain_text("no comp")
 
 
 def test_a_board_saved_for_a_comp_shows_on_its_page_and_opens_from_there(planner):

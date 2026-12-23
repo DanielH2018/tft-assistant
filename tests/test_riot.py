@@ -1,6 +1,7 @@
 import httpx
 import pytest
 
+from tft_assistant import riot
 from tft_assistant.riot import Account, Rank, RateLimiter, RiotClient, RiotError, load_key
 
 
@@ -22,7 +23,10 @@ def client_answering(responses, fake_time):
 
     def handler(request):
         requests.append(request)
-        return responses[min(len(requests), len(responses)) - 1]
+        answer = responses[min(len(requests), len(responses)) - 1]
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
 
     limiter = RateLimiter(fake_time.clock, fake_time.sleep)
     return RiotClient("key", transport=httpx.MockTransport(handler), limiter=limiter), requests
@@ -61,6 +65,31 @@ def test_client_waits_out_a_429_and_returns_the_retried_payload():
     assert client.match("na1", "NA1_1") == {"info": {}}
     assert fake_time.slept == [7.0]
     assert len(requests) == 2
+
+
+def test_client_tries_again_after_a_network_failure():
+    fake_time = FakeTime()
+    client, requests = client_answering([httpx.ReadTimeout("slow"), httpx.Response(200, json={"info": {}})], fake_time)
+
+    assert client.match("na1", "NA1_1") == {"info": {}}
+    assert fake_time.slept == [1.0]
+    assert len(requests) == 2
+
+
+def test_a_network_that_fails_every_attempt_is_unreachable_and_named_even_when_the_error_has_no_text():
+    client, requests = client_answering([httpx.ConnectTimeout("")], FakeTime())
+
+    with pytest.raises(riot.Unreachable, match="still failed after 6 attempts.*ConnectTimeout"):
+        client.match("na1", "NA1_1")
+    assert len(requests) == 6
+
+
+def test_a_server_that_answers_the_last_attempt_with_an_error_is_not_unreachable():
+    client, _ = client_answering([httpx.ConnectTimeout("")] * 5 + [httpx.Response(503)], FakeTime())
+
+    with pytest.raises(RiotError, match="still failed after 6 attempts$") as raised:
+        client.match("na1", "NA1_1")
+    assert type(raised.value) is RiotError
 
 
 def test_league_routes_by_platform_and_matches_route_by_region():

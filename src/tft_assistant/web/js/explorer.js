@@ -64,7 +64,9 @@ export function renderExplorer() {
     const why = !s.explorer
       ? "This page was built without its boards."
       : boards === "failed"
-        ? "The boards did not load. A page opened from a file cannot load them: the explorer needs the page's server."
+        ? location.protocol === "file:"
+          ? "The boards did not load. A page opened from a file cannot load them: the explorer needs the page's server."
+          : "The boards did not load. Reload the page: a newer build may have replaced them."
         : "Loading the boards…";
     el("explore").innerHTML = "";
     el("detail").innerHTML = shell(`<p class="empty">${why}</p>`);

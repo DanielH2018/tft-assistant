@@ -1,4 +1,6 @@
 import json
+import os
+import time
 
 from tft_assistant.boards import Board, BoardUnit
 from tft_assistant.explorer import ALPHABET, encode, prune, write
@@ -60,12 +62,16 @@ def test_the_document_is_json_whose_board_lines_need_no_escape():
     assert json.dumps(document["boards"]) == f'"{document["boards"]}"'
 
 
-def test_the_same_boards_are_one_file_and_a_file_no_snapshot_names_is_removed(tmp_path):
+def test_the_same_boards_are_one_file_and_a_file_no_snapshot_names_is_removed_after_a_day(tmp_path):
     first = write([board(1, 9, ("Zyra", 3, []))], STATIC, tmp_path)
     again = write([board(1, 9, ("Zyra", 3, []))], STATIC, tmp_path)
-    other = write([board(2, 9, ("Zyra", 3, []))], STATIC, tmp_path)
+    recent = write([board(2, 9, ("Zyra", 3, []))], STATIC, tmp_path)
+    old = write([board(3, 9, ("Zyra", 3, []))], STATIC, tmp_path)
+    two_days_ago = time.time() - 2 * 86400
+    for path in (first, old):
+        os.utime(tmp_path / path, (two_days_ago, two_days_ago))
 
     prune(tmp_path, [first])
 
-    assert first == again != other
-    assert [path.name for path in (tmp_path / "explorer").iterdir()] == [first.split("/")[1]]
+    assert first == again != recent
+    assert {f"explorer/{path.name}" for path in (tmp_path / "explorer").iterdir()} == {first, recent}

@@ -3,7 +3,7 @@
 import { AUGMENTS_INFO, augmentsHtml } from "js/augments.js";
 import { categoriesHtml } from "js/categories.js";
 import { SORTS } from "js/comp-list.js";
-import { nameHtml } from "js/comp-name.js";
+import { nameHtml, nameStateHtml } from "js/comp-name.js";
 import { EARLY_INFO, earlyBoardsHtml } from "js/early-boards.js";
 import { nameOf } from "js/edits.js";
 import { delta, placementGap, trendCell, trendLine, windowText } from "js/figures.js";
@@ -173,7 +173,7 @@ function detailHtml(comp) {
     .join("");
   const specials = specialRows ? `<div class="specials">${["Item", "On", "With", "In", "Out"].map((label) => `<span class="special-label">${label}</span>`).join("")}${specialRows}</div>` : "";
   return `<div id="sheet">
-    <header><div class="title">${MAXIMIZE}<h1><span class="tier t${comp.tier}">${comp.tier}</span>${nameHtml(comp)}</h1>
+    <header><div class="title">${MAXIMIZE}<h1><span class="tier t${comp.tier}">${comp.tier}</span>${nameHtml(comp)}</h1>${nameStateHtml(comp)}
       ${hasTeamCodes() ? `<button id="copy-team" ${tipOf(teamCode(comp), `${teamNote}: the core and the picked flex units`)}>Copy team code</button>` : ""}
       <button id="open-planner" ${tipOf("Put this board on the planner: the core and the picked flex units, where they stand here.", "It replaces the planner's working board.")}>Open in planner</button></div>
       <p class="stats"><b>${esc(comp.style)}</b> · avg <b>${comp.avg_placement.toFixed(2)}</b>${comp.avg_adjusted == null ? "" : ` <span ${tipOf("Its average placement among boards that ended at the same levels.")}>(level-adjusted <b>${comp.avg_adjusted.toFixed(2)}</b>)</span>`} · top 4 <b>${pct(comp.top4)}</b> · win <b>${pct(comp.win_rate)}</b> · play <b>${(comp.share * 100).toFixed(1)}%</b> · ${comp.boards.toLocaleString()} boards${comp.trend ? ` · <span>last ${windowText(snap().recent_days)} ${trendCell(comp)} ${trendLine(comp.trend)}</span>` : ""}</p>${categoriesHtml(comp)}</header>

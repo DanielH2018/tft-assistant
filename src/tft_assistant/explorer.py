@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import time
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import Any
@@ -31,6 +32,9 @@ ALPHABET = "".join(chr(code) for code in range(35, 127) if code != 92)
 """The printable characters a JSON string holds without an escape: no quote and no backslash."""
 
 _MOST_ITEMS = 3
+
+_KEPT_SECONDS = 24 * 3600
+"""How long a board file outlives the last build that named it, for the pages opened before that build."""
 
 
 def _two(number: int) -> str:
@@ -70,8 +74,13 @@ def write(boards: Sequence[Board], static: StaticData, site: Path) -> str:
 
 
 def prune(site: Path, kept: Iterable[str]) -> None:
-    """Remove the board files under `site` that no snapshot of this build names."""
+    """Remove the board files under `site` that no build has named for a day.
+
+    `kept` is the files this build names. A build writes each file it names again, so a file's
+    modification time is the last build that named it.
+    """
     folder = site / EXPLORER_DIR
     if folder.is_dir():
-        for stale in set(folder.iterdir()) - {site / path for path in kept}:
-            stale.unlink()
+        for unnamed in set(folder.iterdir()) - {site / path for path in kept}:
+            if time.time() - unnamed.stat().st_mtime > _KEPT_SECONDS:
+                unnamed.unlink()

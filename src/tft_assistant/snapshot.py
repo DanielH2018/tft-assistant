@@ -16,7 +16,7 @@ from tft_assistant.categories import TRAIT, categories_of
 from tft_assistant.comp_detail import TANK, ItemPick, Swap
 from tft_assistant.comp_ids import CompIds
 from tft_assistant.academy import GUIDE_URL, Guide, guide_for
-from tft_assistant.comps import Comp, find_comps
+from tft_assistant.comps import Comp, find_comps, recognised_by
 from tft_assistant.context import Trend, recent_days
 from tft_assistant.item_groups import ItemGroup, find_item_groups
 from tft_assistant.item_stats import find_item_stats
@@ -145,14 +145,14 @@ def below_master(floors: dict[str, str], selection: Selection) -> list[list[str]
 
 
 def roster(static: StaticData) -> list[str]:
-    """The units a player can buy: the ones Riot's team planner lists that have a trait.
+    """The units a player can buy: the playable ones that Riot's team planner lists.
 
     The static data also holds what a board cannot field by choice, such as a training dummy
     or an anvil. The page's planner offers these units, whether or not a comp fields them.
-    For a set the team planner does not list, every unit with a trait counts.
+    For a set the team planner does not list, every playable unit counts.
     """
     listed = any(unit.planner_code for unit in static.units.values())
-    return sorted(name for name, unit in static.units.items() if (unit.planner_code or not listed) and unit.traits)
+    return sorted(name for name, unit in static.units.items() if (unit.planner_code or not listed) and unit.playable)
 
 
 COMPONENT_ORDER = (
@@ -353,7 +353,7 @@ def build_snapshot(
     """
     report = find_comps(boards, static)
     groups = tank_groups_last(find_item_groups(boards, static), report.comps)
-    comp_ids = ids.assign(selection.set_number, [comp.core for comp in report.comps])
+    comp_ids = ids.assign(selection.set_number, [sorted(recognised_by(comp.core, static)) for comp in report.comps])
     comps = [
         _comp(comp, comp_id, name, static, guides)
         for comp, comp_id, name in zip(report.comps, comp_ids, _names(report.comps, static))
@@ -426,6 +426,7 @@ def build_snapshot(
                 "name": static.units[unit].name,
                 "cost": static.units[unit].cost,
                 "traits": list(static.units[unit].traits),
+                "playable": static.units[unit].playable,
                 "icon": static.units[unit].icon,
                 "planner_code": static.units[unit].planner_code,
                 "row": usual_row(static.units[unit]),

@@ -120,6 +120,8 @@ body[data-view="meta"] :is(.bar, #switches, #head, #comps, #slams, #roster, #hea
 #meta .meta-table { width: 100%; }
 .meta-table td { padding: 3px 6px; vertical-align: middle; }
 .meta-table .meta-core { white-space: nowrap; }
+.meta-table .divider { cursor: default; background: none !important; }
+.meta-table .divider td { padding-top: 14px; color: var(--muted); font-size: 12px; font-weight: 700; }
 #sheet .stats a { color: var(--blue); }
 #augments { flex: 1; overflow: auto; padding: 4px 0 10px; }
 #augments .stat-kinds { padding: 0 10px; }

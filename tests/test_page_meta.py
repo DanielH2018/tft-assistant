@@ -1,9 +1,14 @@
 """The Meta tab: the live patch's strongest comps and the comps whose play rate moved."""
 
+import json
 import re
 
 import pytest
+from made_up_set import NOW
 from playwright.sync_api import expect
+
+from tft_assistant.meta import meta_read
+from tft_assistant.sets import Patch
 
 
 @pytest.fixture
@@ -15,12 +20,40 @@ def meta(app):
 
 def test_the_list_pane_holds_the_strongest_comps_best_placement_first(meta):
     rows = meta.page.locator("#meta tbody tr")
-    strongest = sorted((comp for comp in meta.live["comps"] if comp["tier"] in "SA"), key=lambda comp: comp["avg_placement"])
+    common = [comp for comp in meta.live["comps"] if comp["tier"] in "SA" and comp["share"] >= 0.01]
+    strongest = [*sorted(common, key=lambda comp: comp["avg_placement"]), meta.comp("Mystic Elder")]
 
     expect(rows.locator(".plays")).to_have_text([re.compile(comp["name"]) for comp in strongest])
     expect(rows.first.locator("td.num")).to_have_text(
         [f"{strongest[0]['avg_placement']:.2f}", f"{strongest[0]['top4']:.0%}", f"{strongest[0]['share']:.1%}"]
     )
+
+
+@pytest.mark.parametrize(
+    ("shares", "listed"),
+    [
+        ({}, ["Ember Cinder", "Tide Riptide", "Rarely played", "Mystic Elder"]),
+        ({"Mystic Elder": 0.01}, ["Mystic Elder", "Ember Cinder", "Tide Riptide"]),
+        ({"Ember Cinder": 0.004, "Tide Riptide": 0.009}, ["Rarely played", "Mystic Elder", "Ember Cinder", "Tide Riptide"]),
+    ],
+    ids=["one is rare", "none is rare", "all are rare"],
+)
+def test_the_strongest_comps_under_one_percent_of_boards_are_listed_last_below_a_divider(app, shares, listed):
+    """Mystic Elder places best of the three, on 0.7% of the boards."""
+    comps = [comp | {"share": shares.get(comp["name"], comp["share"])} for comp in app.live["comps"]]
+    read = meta_read(app.live | {"comps": comps}, None, Patch("99.2", NOW))
+    packed = lambda meta: '"meta":' + json.dumps(meta, separators=(",", ":"), ensure_ascii=False)
+
+    def with_read(route):
+        reply = route.fetch()
+        assert packed(app.live["meta"]) in reply.text()
+        route.fulfill(response=reply, body=reply.text().replace(packed(app.live["meta"]), packed(read)))
+
+    app.page.route(f"{app.address}/", with_read)
+    app.load()
+    app.tab("Meta")
+
+    expect(app.page.locator("#meta tbody td:first-child")).to_have_text([re.compile(name) for name in listed])
 
 
 def test_the_risers_the_fallers_and_the_new_comps_are_listed_with_their_change(meta):

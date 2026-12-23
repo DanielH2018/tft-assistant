@@ -14,7 +14,7 @@ import {
   plannerItems, togglePlanned,
 } from "js/planner-board.js";
 import { rosterHtml } from "js/roster.js";
-import { allSaved, STAGES } from "js/saved-boards.js";
+import { allSaved, boardsProblem, STAGES } from "js/saved-boards.js";
 import { section } from "js/sections.js";
 import { snap, state } from "js/state.js";
 import { copyText, TEAM_PLACES, teamCodeOf } from "js/team.js";
@@ -116,7 +116,7 @@ function plannerHtml(board) {
         <select id="save-stage">${STAGES.map((stage) => `<option value="${stage}" ${stage === state.saveStage ? "selected" : ""}>${stage || "any stage"}</option>`).join("")}</select>
         <select id="save-comp"><option value="">no comp</option>${attachable.map((comp) => `<option value="${comp.id}" ${comp.id === state.saveComp ? "selected" : ""}>${esc(nameOf(comp))}</option>`).join("")}</select>
         <button id="save-board" ${units.length ? "" : "disabled"} ${tipOf("Keep this board under the name and stage. A board of the same name, stage and comp is replaced.")}>Save</button>
-        <span class="note" id="save-state"></span></div>
+        <span class="note" id="save-state">${esc(boardsProblem())}</span></div>
       <div>${saved || `<span class="note">No saved board yet.</span>`}</div>`
     : "";
   const cut = units.length > TEAM_PLACES ? `the first ${TEAM_PLACES} of ${units.length} units` : `${units.length} units`;

@@ -6,8 +6,9 @@ from tft_assistant.sets import Patch
 PATCH = Patch("19.2", datetime(2026, 12, 15, tzinfo=UTC), "https://example.invalid/19-2")
 
 
-def comp(comp_id, share, avg=4.5, tier="B", trend=None):
-    return {"id": comp_id, "share": share, "avg_placement": avg, "tier": tier, "trend": trend}
+def comp(comp_id, share, avg=4.5, tier="B", trend=None, core=None):
+    """A comp whose core is one letter a unit. Without a core given, it shares no unit with another comp."""
+    return {"id": comp_id, "share": share, "avg_placement": avg, "tier": tier, "trend": trend, "core": list(core or [f"{comp_id}'s unit"])}
 
 
 def snapshot(*comps, label="Patch 19.2", boards=50_000):
@@ -28,6 +29,25 @@ def test_against_the_previous_patch_a_clear_change_in_play_rate_moves_a_comp_and
     assert read["risers"] == [{"id": "up", "share_change": 0.04, "avg_change": -0.3}]
     assert [move["id"] for move in read["fallers"]] == ["down"]
     assert read["new"] == ["fresh"]
+
+
+def test_a_comp_whose_id_differs_between_the_patches_is_compared_by_its_units():
+    live = snapshot(comp("second id", 0.08, avg=4.1, core="ABCDE"), comp("fresh", 0.03, core="ABXYZ"))
+    previous = snapshot(comp("first id", 0.04, avg=4.4, core="ABCDF"), label="Patch 19.1")
+
+    read = meta_read(live, previous, PATCH)
+
+    assert read["risers"] == [{"id": "second id", "share_change": 0.04, "avg_change": -0.3}]
+    assert read["new"] == ["fresh"]
+
+
+def test_two_live_comps_do_not_pair_with_one_earlier_comp():
+    previous = snapshot(comp("old", 0.04, core="ABCDE"), label="Patch 19.1")
+    alike = snapshot(comp("near", 0.04, core="ABCDF"), comp("nearest", 0.04, core="ABCDE"))
+    same_id = snapshot(comp("twin", 0.04, core="ABCDE"), comp("old", 0.04, core="ABCDF"))
+
+    assert meta_read(alike, previous, PATCH)["new"] == ["near"]
+    assert meta_read(same_id, previous, PATCH)["new"] == ["twin"]
 
 
 def test_without_a_previous_patch_a_comp_moves_by_its_trend():

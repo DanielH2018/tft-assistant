@@ -119,6 +119,25 @@ def running():
         one.server_close()
 
 
+_COUNT_SAVES = """
+const { fetch } = window;
+window.saving = 0;
+window.heldBack = 0;
+window.fetch = async (...asked) => {
+    const save = Number(asked[1]?.method === "PUT");
+    window.saving += save;
+    try {
+        if (window.heldBack) await new Promise((done) => setTimeout(done, window.heldBack));
+        return await fetch(...asked);
+    } finally {
+        window.saving -= save;
+    }
+};
+"""
+"""Counts the saves the page waits on, and can hold its requests back. A page sends a waiting save
+as soon as the one before it is answered, so the count reads 0 only when none is left."""
+
+
 @dataclass(frozen=True)
 class App:
     """The page of the invented set, open in a browser on a server that keeps its edits."""
@@ -153,10 +172,28 @@ class App:
     def tab(self, name: str) -> None:
         self.page.locator("#tabs").get_by_text(name, exact=True).click()
 
+    def slow_network(self) -> None:
+        """Holds back every request the page makes from here on, so a quick reader acts before the answers."""
+        self.page.evaluate("() => (window.heldBack = 600)")
+
+    def settle(self) -> None:
+        """Waits until the page has an answer to every save."""
+        self.page.wait_for_function("() => !window.saving")
+
     def load(self) -> None:
-        """Loads the page, or loads it again, and waits until it has read the edits."""
+        """Loads the page, or loads it again after its saves, and waits until it has read the edits."""
+        if self.page.url.startswith(self.address):
+            self.settle()
         with self.page.expect_response("**/api/edits/*"):
             self.page.goto(self.address)
+
+    def edit_elsewhere(self, comp: str, /, **fields: str) -> None:
+        """Saves fields of a comp's edit as a page open on another device does."""
+        assert self.page.request.put(f"{self.address}/api/edits/99/{self.comp(comp)['id']}", data=fields).ok
+
+    def stored(self, name: str) -> dict:
+        """What the server holds of a comp's edit."""
+        return self.page.request.get(f"{self.address}/api/edits/99").json().get(self.comp(name)["id"], {})
 
     def open_comp(self, name: str) -> None:
         self.rows.filter(has_text=name).click()
@@ -175,6 +212,7 @@ def app(site, page, running, tmp_path, monkeypatch):
     page.on("pageerror", lambda error: faults.append(f"the script threw: {error}"))
     page.on("request", lambda sent: sent.url.startswith((address, "data:")) or faults.append(f"the page asked for {sent.url}"))
     page.clock.set_fixed_time(NOW)
+    page.add_init_script(_COUNT_SAVES)
     opened = App(page, site, address)
     opened.load()
     expect(page.locator("#comp-name")).to_be_attached()

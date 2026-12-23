@@ -1,6 +1,6 @@
 // The picker that puts augments on a comp, over the page.
 
-import { askedOf, augmentButtons, augmentIcon, augmentMatches, augmentsOf, setAugment } from "js/augments.js";
+import { askedOf, augmentButtons, augmentIcon, augmentMatches, augmentsOf, augmentsProblemHtml, setAugment } from "js/augments.js";
 import { nameOf } from "js/edits.js";
 import { showTip } from "js/hover.js";
 import { esc } from "js/html.js";
@@ -33,7 +33,7 @@ export function drawPicker() {
   const tile = (id) => `<button class="picker-tile ${mine.includes(id) ? "on" : ""}" data-picker-toggle="${esc(id)}">${augmentIcon(id)}<span>${esc(augmentOf(id).name)}</span></button>`;
   const shown = Object.keys(snap().augments || {}).filter((id) => augmentMatches(id, { tier, stage, phrases }));
   document.getElementById("picker-buttons").innerHTML = augmentButtons(tier, stage);
-  document.getElementById("picker-chosen").innerHTML = `<p class="note">${esc(nameOf(comp))}: ${mine.length} augment${mine.length === 1 ? "" : "s"}</p><div class="picker-tiles">${mine.map(tile).join("") || `<span class="note">Click an augment below to put it on this comp.</span>`}</div>`;
+  document.getElementById("picker-chosen").innerHTML = `<p class="note">${esc(nameOf(comp))}: ${mine.length} augment${mine.length === 1 ? "" : "s"} ${augmentsProblemHtml(comp)}</p><div class="picker-tiles">${mine.map(tile).join("") || `<span class="note">Click an augment below to put it on this comp.</span>`}</div>`;
   document.getElementById("picker-grid").innerHTML = `<div class="picker-tiles">${shown.map(tile).join("") || `<span class="note">No augment passes the search and the buttons.</span>`}</div>`;
 }
 
