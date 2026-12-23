@@ -278,6 +278,10 @@ show that. They also decide a comp's name and id, which a losing board must not 
 placements compare with the average of the comp's full boards, the snapshot's `full_avg`, and the
 comp's page says so under its title. A subcomp's play rate is its full boards out of every board.
 
+A comp is tier S when it averages 4.15 or better, A to 4.35, B to 4.60 and C after that
+(`snapshot._TIERS`). S ended at 4.10 until every board counted, which left one S comp on patch 19.2.
+The operator loosened it on 2026-12-23.
+
 Density clustering was compared with k-means and with a Gaussian mixture fitted by EM, each
 told the number of comps density clustering found (26). Each method was fitted on two random
 samples of 15,000 boards and compared on where every board lands.

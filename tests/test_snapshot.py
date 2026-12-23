@@ -51,6 +51,18 @@ def test_a_comp_is_named_by_trait_and_carry_tiered_by_placement_and_carries_its_
     assert snapshot["comps"][0]["id"] != snapshot["comps"][1]["id"]
 
 
+@pytest.mark.parametrize(("placed_5th", "average", "tier"), [(12, 4.15, "S"), (13, 4.1625, "A")], ids=["at the limit", "just past it"])
+def test_a_comp_that_averages_4_15_is_tier_s_and_one_just_past_it_is_tier_a(planted_boards, planted_static, tmp_path, placed_5th, average, tier):
+    """Comp B's 80 boards place 4th, and some of them 5th here."""
+    comp_b = [board for board in planted_boards if board.units[0].character_id == "B1"]
+    others = [board for board in planted_boards if board.units[0].character_id != "B1"]
+    worse = [dataclasses.replace(board, placement=5) for board in comp_b[:placed_5th]]
+
+    found = built([*others, *worse, *comp_b[placed_5th:]], planted_static, tmp_path / "ids.json")["comps"][1]
+
+    assert (found["name"], found["avg_placement"], found["tier"]) == ("Beta B1", pytest.approx(average), tier)
+
+
 def test_units_with_no_trait_show_in_the_core_and_leave_the_comps_ids_as_they_were(planted_boards, planted_static, tmp_path):
     """Five join comp A's six: a core of eleven is too far from one of six to keep its id."""
     lone = [f"L{n}" for n in range(5)]

@@ -27,7 +27,7 @@ from tft_assistant.store import Selection
 
 SCHEMA = 3
 
-_TIERS = ((4.10, "S"), (4.35, "A"), (4.60, "B"))
+_TIERS = ((4.15, "S"), (4.35, "A"), (4.60, "B"))
 """A comp's tier is the first whose average placement it does not exceed; the rest are C."""
 
 
