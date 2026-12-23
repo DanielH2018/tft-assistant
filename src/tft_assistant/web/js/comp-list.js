@@ -92,7 +92,7 @@ export function renderComps() {
   const low = comps.filter((comp) => comp.share < LOW_PLAY).length;
   el("low-play-label").textContent = `Show low play rate comps${low ? ` (${low})` : ""}`;
   const rule = fullBoardRule();
-  el("subcomp-note").textContent = rule && `A comp's own row counts every board. Its subcomps count only full boards: ${rule}.`;
+  el("subcomp-note").textContent = rule && `A comp's averages and rates count every board. Those of its subcomps count only full boards: ${rule}.`;
   el("subcomp-note").hidden = !comps.some((comp) => isListed(comp) && isExpanded(comp) && subcompsOf(comp).length);
   el("comps").innerHTML = comps
     .filter(isListed)

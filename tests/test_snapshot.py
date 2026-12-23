@@ -51,8 +51,11 @@ def test_a_comp_is_named_by_trait_and_carry_tiered_by_placement_and_carries_its_
     assert snapshot["comps"][0]["id"] != snapshot["comps"][1]["id"]
 
 
-@pytest.mark.parametrize(("placed_5th", "average", "tier"), [(12, 4.15, "S"), (13, 4.1625, "A")], ids=["at the limit", "just past it"])
-def test_a_comp_that_averages_4_15_is_tier_s_and_one_just_past_it_is_tier_a(planted_boards, planted_static, tmp_path, placed_5th, average, tier):
+@pytest.mark.parametrize(
+    ("placed_5th", "average", "tier"),
+    [(12, 4.15, "S"), (13, 4.1625, "A"), (28, 4.35, "A"), (29, 4.3625, "B"), (48, 4.6, "B"), (49, 4.6125, "C")],
+)
+def test_a_comp_at_a_tiers_limit_is_in_it_and_one_just_past_it_is_in_the_next(planted_boards, planted_static, tmp_path, placed_5th, average, tier):
     """Comp B's 80 boards place 4th, and some of them 5th here."""
     comp_b = [board for board in planted_boards if board.units[0].character_id == "B1"]
     others = [board for board in planted_boards if board.units[0].character_id != "B1"]
@@ -61,6 +64,16 @@ def test_a_comp_that_averages_4_15_is_tier_s_and_one_just_past_it_is_tier_a(plan
     found = built([*others, *worse, *comp_b[placed_5th:]], planted_static, tmp_path / "ids.json")["comps"][1]
 
     assert (found["name"], found["avg_placement"], found["tier"]) == ("Beta B1", pytest.approx(average), tier)
+
+
+def test_a_comps_tier_reads_the_average_of_every_board_and_not_of_the_full_ones(planted_boards, planted_static, tmp_path):
+    """Comp B's 80 full boards place 4th, and ten short ones place 8th here."""
+    full = next(board for board in planted_boards if board.units[0].character_id == "B1")
+    short = [dataclasses.replace(full, units=full.units[:6], placement=8)] * 10
+
+    comp_b = built([*planted_boards, *short], planted_static, tmp_path / "ids.json")["comps"][1]
+
+    assert (comp_b["full_avg"], comp_b["avg_placement"], comp_b["tier"]) == (4.0, pytest.approx(400 / 90), "B")
 
 
 def test_units_with_no_trait_show_in_the_core_and_leave_the_comps_ids_as_they_were(planted_boards, planted_static, tmp_path):

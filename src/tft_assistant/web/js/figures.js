@@ -51,7 +51,7 @@ export function delta(value, baseline) {
 // How much better or worse boards with an item place than boards without it. A lower placement
 // is better, so a negative gap is the good one.
 export function placementGap(withIt, withoutIt) {
-  if (withoutIt === null) return `<span data-tip="Every board has it; they average ${withIt.toFixed(2)}">always built</span>`;
+  if (withoutIt === null) return `<span data-tip="Every full board that fields the holder has it; they average ${withIt.toFixed(2)}">always built</span>`;
   const gap = withIt - withoutIt;
   const tone = gap <= -0.05 ? "good" : gap >= 0.05 ? "bad" : "";
   const sign = gap <= -0.005 ? "−" : gap >= 0.005 ? "+" : "";

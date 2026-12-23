@@ -173,7 +173,7 @@ function detailHtml(comp) {
     .join("");
   const specials = specialRows ? `<div class="specials">${["Item", "On", "With", "In", "Out"].map((label) => `<span class="special-label">${label}</span>`).join("")}${specialRows}</div>` : "";
   const boardsNote = fullBoardRule()
-    ? `<p class="note" id="full-boards" ${tipOf("Most of the other boards lose. They say how the comp does, not what it is.")}>These figures count every board. The style (${esc(comp.style)}), Core, Traits, Flex, Level up, Items${specials ? ", Emblems, artifacts" : ""} and the builds in Key units read the ${full.boards.toLocaleString()} full boards: ${fullBoardRule()}. Those place ${full.avg.toFixed(2)} on average.</p>`
+    ? `<p class="note" id="full-boards" ${tipOf("Most of the other boards lose. They say how the comp does, not what it is.")}>The tier and these figures count every board. The style, and everything else read from the comp's boards, comes from its ${full.boards.toLocaleString()} full boards: ${fullBoardRule()}. Those place ${full.avg.toFixed(2)} on average.</p>`
     : "";
   return `<div id="sheet">
     <header><div class="title">${MAXIMIZE}<h1><span class="tier t${comp.tier}">${comp.tier}</span>${nameHtml(comp)}</h1>${nameStateHtml(comp)}
@@ -204,7 +204,7 @@ function detailHtml(comp) {
         ${spare ? `<div class="spare"><div class="note">the components it uses least go into</div>${spare}</div>` : ""}</div>`,
         {
           width: "narrow",
-          info: "Priority: the components to take first.\nThe table lists the items the comp's full boards hold most, the unit that holds each, and the share of full boards.\navg: how full boards with the item place against full boards without it. Negative is better. A correlation, not an effect.\nThe last rows list the two components the comp uses least and the items built with them.",
+          info: "Priority: the components to take first.\nThe table lists the items the comp's units hold most, the unit that holds each, and the share of full boards where that unit has it.\navg: how full boards place where that unit has the item, against full boards where it plays without the item. Negative is better. A correlation, not an effect.\nThe last rows list the two components the comp uses least and the items built with them.",
         },
       )}
       ${
@@ -220,7 +220,7 @@ function detailHtml(comp) {
     ${section("Positioning", `<div>${boardHtml(comp)}</div>`)}
     ${section("Early boards", `<div class="early-boards">${earlyBoardsHtml(comp)}</div>`, { info: EARLY_INFO })}
     ${compBoardsHtml(comp) ? section("Saved boards", `<div class="saved-cards">${compBoardsHtml(comp)}</div>`, { info: "Boards saved from the planner for this comp.\nClick one to open it in the planner." }) : ""}
-    ${section("Notes", planHtml(comp), { info: "The first lines are the advice of TFT Academy's guide for the comp, where it has one: its tips, a line for each stage, and the kinds of augment to take first.\nThe lines after them are derived from the comp's boards: its item priority, its carry's item group, what it three-stars and the levels its boards end at.\nWhen the page can save, type a line and press Enter to add it, and use a line's buttons to reword or remove it. A derived line you leave alone keeps following the data." })}
+    ${section("Notes", planHtml(comp), { info: "The first lines are the advice of TFT Academy's guide for the comp, where it has one: its tips, a line for each stage, and the kinds of augment to take first.\nThe lines after them come from the data. The comp's full boards say which components to take, when to roll and the levels they end at. The cheaper units that can hold its carry's items come from every board, not only this comp's.\nWhen the page can save, type a line and press Enter to add it, and use a line's buttons to reword or remove it. A derived line you leave alone keeps following the data." })}
     </div>`;
 }
 
