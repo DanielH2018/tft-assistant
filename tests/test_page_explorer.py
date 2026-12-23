@@ -196,4 +196,4 @@ def test_the_page_says_when_the_boards_do_not_load(app):
 
     app.tab("Explorer")
 
-    expect(app.detail).to_contain_text("The boards did not load.")
+    expect(app.detail).to_contain_text("The boards did not load. Reload the page")

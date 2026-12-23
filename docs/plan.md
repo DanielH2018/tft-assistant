@@ -1086,8 +1086,9 @@ The query runs in the browser. A build writes each selection's boards to
 `explorer/<digest>.json` beside the page (`explorer.py`): a line a board, about 52 bytes, with
 its placement, level, units, stars and items, and nothing about the player. 108,760 boards are
 5.7 MB. The page loads the file when the tab first opens. The file is named by its content, so
-two selections of the same matches share one and a browser keeps it. A page opened from a file
-cannot load it, and says so. The other choice was a query in the API. It would have put the
+two selections of the same matches share one and a browser keeps it. A file goes a day after the
+last build that named it, so a page opened before a newer build still loads its boards. A page
+opened from a file cannot load it, and says so. The other choice was a query in the API. It would have put the
 match store's memory in the server that otherwise serves files and a small edit store.
 
 A filter is a unit, an item, a trait (`4 elderwood` asks for that count), `level 8`, or
