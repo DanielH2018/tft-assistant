@@ -74,7 +74,9 @@ team planner file stop at `TFTSet18`. Data Dragon 16.23.1 has Set 19, and the se
   Community Dragon's Set 18 roster, the two together gave no unit a trait it lacks and got 59
   of 65 units exact. The six misses are Set 18's summoned Riftbeast creatures. A unit whose
   traits change from board to board, such as Seraphine (Indie), gets none.
-- **A breakpoint is the fewest units a board counted at its tier.** A tier no board has
+- **A breakpoint is the fewest units a board counted at its tier.** Several tiers can start at
+  one count, as a trait's tiers 1, 2, 4 and 5 do at 3, 5, 3 and 5 units. Each count is then one
+  breakpoint, with the style of its lowest tier, and the counts rise. A tier no board has
   reached is left out until one does. Against Set 18, 35 of 36 traits matched.
 - **An item Community Dragon knows keeps its recipe and text.** 123 of the 171 items are there
   under the same id. The others are mostly Set 19 emblems, whose trait comes from their name.

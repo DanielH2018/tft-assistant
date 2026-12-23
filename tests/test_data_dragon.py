@@ -43,6 +43,13 @@ def test_a_breakpoint_is_the_fewest_units_counted_at_its_tier_and_an_unreached_t
     assert [(b.min_units, b.max_units, b.style) for b in seen.breakpoints("T_Mage")] == [(2, 4, 1), (5, 25, 3)]
 
 
+def test_tiers_that_start_at_the_same_count_are_one_breakpoint_with_the_lowest_tiers_style():
+    tiers = [(1, 3), (2, 5), (4, 3), (5, 5)]
+    seen = Observed.of([match((["U_A"], [tally("T_Mage", units, tier, style=tier)])) for tier, units in tiers])
+
+    assert [(b.min_units, b.max_units, b.style) for b in seen.breakpoints("T_Mage")] == [(3, 4, 1), (5, 25, 2)]
+
+
 FILES = {
     "tft-champion": {"data": {"U_Ahri": {"name": "Ahri", "cost": 4, "image": {"full": "U_Ahri_Splash.png", "icon": "U_Ahri.png", "group": "tft-champion"}}, "U_New": {"name": "Newcomer", "cost": 1}}},
     "tft-trait": {"data": {"T_Mage": {"name": "Mage", "image": {"full": "T_Mage.png", "group": "tft-trait"}}}},

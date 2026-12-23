@@ -123,15 +123,18 @@ class Observed:
         )
 
     def breakpoints(self, trait: str) -> tuple[Breakpoint, ...]:
-        """The tiers some board reached, in order. A tier no board reached is left out."""
-        tiers = sorted(self.fewest[trait].items())
+        """The unit counts at which the trait reaches a tier, each once and in rising order.
+
+        A trait can have several tiers at one count, told apart by something other than its units.
+        The count then has the style of the lowest of them. A tier no board reached is left out.
+        """
+        lowest: dict[int, int] = {}
+        for tier, fewest in sorted(self.fewest[trait].items()):
+            lowest.setdefault(fewest, tier)
+        counts = sorted(lowest)
         return tuple(
-            Breakpoint(
-                fewest,
-                tiers[index + 1][1] - 1 if index + 1 < len(tiers) else _LAST_MAX_UNITS,
-                self.styles[trait][tier].most_common(1)[0][0],
-            )
-            for index, (tier, fewest) in enumerate(tiers)
+            Breakpoint(count, following - 1, self.styles[trait][lowest[count]].most_common(1)[0][0])
+            for count, following in zip(counts, [*counts[1:], _LAST_MAX_UNITS + 1])
         )
 
 
