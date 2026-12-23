@@ -63,6 +63,8 @@ def test_a_unit_with_no_trait_joins_its_comp_and_does_not_change_what_makes_a_co
 
     assert [(comp.core, comp.full_boards) for comp in after.comps] == [(comp.core, comp.full_boards) for comp in before.comps]
     assert ("Lone",) in [package.units for slot in after.comps[1].flex for package in slot.options]
+    # The ten six-unit boards join comp A, beside its ten of five units, until the lone one outweighs the six.
+    assert (before.comps[0].boards, after.comps[0].boards) == (120, 110)
 
 
 def test_a_comp_reports_its_share_placement_carry_and_main_trait(report):
@@ -84,6 +86,41 @@ def test_a_comps_short_boards_count_in_its_figures_and_change_nothing_else_about
     assert (comp_a.top4, comp_a.win_rate) == (60 / 110, 10 / 110)
     assert (comp_a.full_boards, comp_a.full_avg) == (100, pytest.approx(3.6))
     assert dataclasses.replace(comp_a, **{name: getattr(before, name) for name in counted}) == before
+
+
+def test_the_adjusted_average_compares_all_of_a_comps_boards_with_every_board_of_their_levels(report):
+    """The 210 boards sum to 920. Level 8 is comp A's 60 boards that average 2. Level 9 is 150 boards that sum to 800:
+    40 of comp A at 6, its 10 short ones at 8, comp B's 80 at 4 and 20 of noise at 8."""
+    comp_a, comp_b = report.comps
+    level_9 = 800 / 150
+
+    assert comp_a.avg_adjusted == pytest.approx(920 / 210 + (60 * 0 + 40 * (6 - level_9) + 10 * (8 - level_9)) / 110)
+    assert comp_b.avg_adjusted == pytest.approx(920 / 210 + 4 - level_9)
+
+
+def test_a_trend_counts_a_comps_short_boards_and_every_short_board(planted_static):
+    """Each day has 1,000 boards, and 200 of the last day's are comp A's short ones."""
+    rng = random.Random(11)
+
+    def played(day, core, count):
+        return [dataclasses.replace(_built_around(core, [rng.choice(FILLERS[10:])]), played=day * 86_400_000) for _ in range(count)]
+
+    short = [Board("NA1_1", 8, 6, 20, tuple(BoardUnit(unit, 1, ()) for unit in A_CORE), {}, 9 * 86_400_000)] * 200
+    boards = [*played(1, A_CORE, 500), *played(1, B_CORE, 500), *played(9, A_CORE, 400), *played(9, B_CORE, 400), *short]
+
+    trend = next(comp for comp in find_comps(boards, planted_static).comps if set(comp.core) == set(A_CORE)).trend
+
+    assert (trend.earlier_share, trend.recent_share) == (0.5, 0.6)
+    assert (trend.earlier_avg, trend.recent_avg) == (4.0, pytest.approx((400 * 4 + 200 * 8) / 600))
+
+
+def test_the_comp_with_the_most_full_boards_comes_first_although_another_has_more_boards(planted_boards, planted_static):
+    """The ids are given in this order, so a short board must not move a comp in it."""
+    short = [Board("NA1_1", 8, 6, 20, tuple(BoardUnit(unit, 1, ()) for unit in B_CORE[:6]), {})] * 50
+
+    found = find_comps([*planted_boards, *short], planted_static).comps
+
+    assert [(set(comp.core), comp.full_boards, comp.boards) for comp in found] == [(set(A_CORE), 100, 110), (set(B_CORE), 80, 130)]
 
 
 def test_a_short_board_that_is_like_no_comp_is_in_none(report, planted_boards, planted_static):

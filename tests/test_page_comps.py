@@ -166,7 +166,7 @@ def test_a_comps_row_counts_every_board_and_its_subcomps_count_full_boards_as_th
 
     app.rows.filter(has_text="Ember Cinder").locator(".expand").click()
 
-    expect(note).to_have_text("A comp's own row counts every board. Its subcomps count only full boards, of 7 units or more.")
+    expect(note).to_have_text("A comp's own row counts every board. Its subcomps count only full boards: 7 or more units with a known trait.")
     expect(app.rows.filter(has_text="Ember Cinder").locator(".c-play")).to_have_text(f"{ember['boards'] / app.live['boards']:.1%}")
     expect(sub.locator(".c-play")).to_have_text([f"{found['share'] * ember['full_boards'] / app.live['boards']:.1%}" for found in ember["subcomps"]])
 
@@ -178,8 +178,10 @@ def test_a_comps_page_compares_an_item_and_a_flex_unit_with_its_full_boards(app)
     assert ember["avg_placement"] - ember["full_avg"] > 0.1
 
     expect(app.detail.locator("#full-boards")).to_have_text(
-        f"These figures count every board. The sections below read the {ember['full_boards']:,} full boards, of 7 units or more, which place {ember['full_avg']:.2f} on average."
+        "These figures count every board. The style (Level 8), Core, Traits, Flex, Level up, Items, Emblems, artifacts and the builds in Key units"
+        f" read the {ember['full_boards']:,} full boards: 7 or more units with a known trait. Those place {ember['full_avg']:.2f} on average."
     )
+    expect(app.section("Notes")).to_contain_text("Full boards end at level 8")
     special = ember["specials"][0]
     without = (ember["full_avg"] - special["share"] * special["avg_placement"]) / (1 - special["share"])
     expect(app.section("Emblems, artifacts").locator(".special-item .figures > span").first).to_have_attribute(

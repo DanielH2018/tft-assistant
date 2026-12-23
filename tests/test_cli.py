@@ -1,7 +1,18 @@
+import dataclasses
 import subprocess
 import sys
 
-from tft_assistant.cli import describe_match
+from tft_assistant.cli import comp_lines, describe_match
+from tft_assistant.comps import find_comps
+
+
+def test_the_comps_command_lists_the_most_played_comp_first(planted_boards, planted_static):
+    report = find_comps(planted_boards, planted_static)
+    turned = dataclasses.replace(report, comps=report.comps[::-1])
+
+    played = [line for line in comp_lines(turned, planted_static, top=2) if "core:" in line]
+
+    assert [line.split()[0] for line in played] == ["52.4%", "38.1%"]
 
 
 def test_describe_match_reports_mechanic_fields_and_no_player_identity():

@@ -225,7 +225,8 @@ condition                   an augment or an encounter
 ### How comps are derived
 
 Finding the comps and counting them are two steps. Steps 1 to 7 find them, from the full boards
-alone: the ones with 7 units or more (`comps.MIN_UNITS`). Step 8 counts every board.
+alone: the ones with 7 or more units that have a trait in the data (`comps.MIN_UNITS`). Step 8
+counts every board.
 
 1. Each full board becomes a vector over the set's units. A costly unit or a unit holding three
    items counts for more than a cheap trait filler.
@@ -258,11 +259,15 @@ alone: the ones with 7 units or more (`comps.MIN_UNITS`). Step 8 counts every bo
 8. Every board then counts toward the comp it is most like, when it is at least as like that comp
    as a full board must be. A short board joins by the same rule as a full one and fits no comp
    otherwise. On patch 18.7, 975 of 22,368 boards are short: 752 join a comp and 223 join none.
+   The short boards that join none place better than the ones that join, 5.78 against 6.61 on 160,000
+   boards of patch 19.2, which is accepted: they are 1% of all boards, they hold too little of any comp
+   to be called one, and the unclassified share still counts them.
 9. The page shows the share of boards that fit no comp.
 
-Until 0.2.56 a short board counted nowhere. Most belong to a player who lost early, so a comp kept
-its wins and dropped its losses, and a reroll comp dropped the most: its players lose at level 6 or
-7. A unit with no trait read for it is not one of the 7, so some boards of 7 units are short too.
+Until 0.2.56 a short board counted nowhere. Most short boards lose, so a comp kept its wins and
+dropped its losses, and a reroll comp dropped the most: its players lose at level 6 or 7. A unit
+with no trait read for it is not one of the 7, so a board of 6 units and Seraphine is short. On
+those boards of patch 19.2, 38% of the short ones hold 7 units or more of any kind.
 
 What each figure counts:
 
@@ -692,7 +697,7 @@ rolls below its core's size, so its board is the level its boards most often end
 counts every set of that many units on each of the comp's boards and keeps up to six, each on
 3% of the comp's full boards and on ten boards or more (`comps._subcomps`). A board that fields one
 unit more than the level counts toward several sets, so two subcomps of a comp can share boards.
-A subcomp counts full boards alone, so it places better than its comp's own row, which counts
+A subcomp counts full boards alone, so it usually places better than its comp's own row, which counts
 every board. A line under the switches says so while a comp is open to its subcomps.
 
 A subcomp's row sits under the comp's row, set in, with its units and its own average
@@ -820,7 +825,7 @@ each thing the comp's boards can say:
 - the components to take first, from the item priority;
 - the cheaper units of the main carry's item group, which hold its items until it arrives;
 - the level to roll at and the units to three-star, or the level to reach before rolling;
-- the levels its boards end at, for each level 15% of them or more end at.
+- the levels its full boards end at, for each level 15% of them or more end at.
 
 The derived lines need no server, so a page opened from a file shows them. With `tft serve`, a
 box above the list adds a line of the reader's own on Enter, at the top. Every line, derived or

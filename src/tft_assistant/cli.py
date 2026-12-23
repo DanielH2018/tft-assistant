@@ -104,7 +104,7 @@ def comp_lines(report: CompReport, static: StaticData, top: int) -> list[str]:
         return ", ".join(static.units[unit].name for unit in units)
 
     lines = [f"{report.boards} boards, {len(report.comps)} comps, {report.unclassified:.1%} unclassified"]
-    for comp in report.comps[:top]:
+    for comp in sorted(report.comps, key=lambda comp: -comp.share)[:top]:
         trait = static.traits[comp.main_trait].name if comp.main_trait in static.traits else "?"
         lines.append(
             f"{comp.share:5.1%}  avg {comp.avg_placement:.2f}  top4 {comp.top4:.0%}  win {comp.win_rate:.0%}"

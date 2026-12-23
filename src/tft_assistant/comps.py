@@ -1,14 +1,14 @@
 """Derive comps from final boards: a core of units, and the flex packages played around it.
 
 Finding the comps and counting them are two steps. The full boards find them: density clustering
-runs on a sample of the boards with `MIN_UNITS` units or more. Every full board is then assigned
+runs on a sample of the boards with `MIN_UNITS` recognised units or more. Every full board is then assigned
 to the nearest comp it resembles closely enough, so the clustering's own "noise" label does not
 decide how many boards count. A second clustering, of the full boards that resemble none of those
 comps, finds the comps the first one left inside a larger neighbour. What a comp is, from its core
 to its subcomps, is read from its full boards.
 
 Every board then counts. A short board joins the nearest comp by the same rule, so a comp's
-placement, its rates and its trend hold the players who lost with it before their board was full.
+placement, its rates and its trend hold the short boards too, and most of those lose.
 A board that resembles no comp stays unclassified, and that share is the health check on the method.
 """
 
@@ -47,9 +47,8 @@ from tft_assistant.context import Context, Trend
 from tft_assistant.static_data import StaticData
 
 MIN_UNITS = 7
-"""A board with this many distinct units is full, and the full boards say what a comp is.
-
-A shorter board mostly belongs to a player eliminated early. It says how a comp does, not what it is.
+"""A board with this many distinct units that `recognised_by` counts is full, and the full boards
+say what a comp is. Most of the others lose: they say how a comp does, not what it is.
 """
 
 MIN_CORE = 3
@@ -57,7 +56,7 @@ MIN_CORE = 3
 
 PAIR_CORE = 2
 PAIR_SHARE = 0.004
-"""A group that shares only two units is a comp when it holds this share of the boards: two units
+"""A group that shares only two units is a comp when it holds this share of the full boards: two units
 that many boards are built around, with no third unit they agree on."""
 
 _SECOND_PASS = 500

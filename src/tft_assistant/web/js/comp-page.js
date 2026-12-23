@@ -10,7 +10,7 @@ import { delta, placementGap, trendCell, trendLine, windowText } from "js/figure
 import { showTip } from "js/hover.js";
 import { el, esc, pct, tipOf } from "js/html.js";
 import { fitWidth, MAXIMIZE } from "js/layout.js";
-import { fullBoards, hasTeamCodes, holdersOf, itemName, openedComp, traitName, unitOf } from "js/lookups.js";
+import { fullBoardRule, fullBoards, hasTeamCodes, holdersOf, itemName, openedComp, traitName, unitOf } from "js/lookups.js";
 import { planHtml } from "js/notes.js";
 import { offeredItems } from "js/planner.js";
 import { openInPlanner } from "js/planner-board.js";
@@ -115,7 +115,7 @@ function detailHtml(comp) {
   const team = teamUnits(comp);
   const teamNote = team.length > TEAM_PLACES ? `the first ${TEAM_PLACES} of ${team.length} units` : `${team.length} units`;
   const sharedSlots = comp.flex.some((options) => options.length > 1);
-  const shift = (s) => unitTile(s.unit, "m", { note: `On ${pct(s.share)} of boards at this level, ${pct(s.share_below)} a level below.` });
+  const shift = (s) => unitTile(s.unit, "m", { note: `On ${pct(s.share)} of full boards at this level, ${pct(s.share_below)} a level below.` });
   const levelUps = comp.level_ups
     .map(
       (up) => `<div class="level-up">
@@ -153,7 +153,7 @@ function detailHtml(comp) {
       (found) => `<div class="row">${itemIcon(found.component)}<span class="joint">→</span>${found.uses.map((item) => `<span class="use">${itemIcon(item)} ${esc(itemName(item))}</span>`).join("")}</div>`,
     )
     .join("");
-  const smallTiles = (swaps) => swaps.map((swap) => unitTile(swap.unit, "s", { note: `On ${pct(swap.share_with)} of boards with it, ${pct(swap.share_without)} without.` })).join("");
+  const smallTiles = (swaps) => swaps.map((swap) => unitTile(swap.unit, "s", { note: `On ${pct(swap.share_with)} of full boards with it, ${pct(swap.share_without)} without.` })).join("");
   const onBoards = (special) => `On ${pct(special.share)} of the comp's full boards.`;
   // The snapshot gives the placement of the full boards that hold an emblem or artifact. The average of
   // all the full boards is the mean of those and the rest, weighted by the share, so the rest follows.
@@ -172,9 +172,8 @@ function detailHtml(comp) {
     )
     .join("");
   const specials = specialRows ? `<div class="specials">${["Item", "On", "With", "In", "Out"].map((label) => `<span class="special-label">${label}</span>`).join("")}${specialRows}</div>` : "";
-  const { full_board_units: units } = snap();
-  const boardsNote = units
-    ? `<p class="note" id="full-boards" ${tipOf("A short board is mostly a player who lost before the board was full, so it says how the comp does and not what the comp is.", `A unit whose traits the data does not give is not one of the ${units}.`)}>These figures count every board. The sections below read the ${full.boards.toLocaleString()} full boards, of ${units} units or more, which place ${full.avg.toFixed(2)} on average.</p>`
+  const boardsNote = fullBoardRule()
+    ? `<p class="note" id="full-boards" ${tipOf("Most of the other boards lose. They say how the comp does, not what it is.")}>These figures count every board. The style (${esc(comp.style)}), Core, Traits, Flex, Level up, Items${specials ? ", Emblems, artifacts" : ""} and the builds in Key units read the ${full.boards.toLocaleString()} full boards: ${fullBoardRule()}. Those place ${full.avg.toFixed(2)} on average.</p>`
     : "";
   return `<div id="sheet">
     <header><div class="title">${MAXIMIZE}<h1><span class="tier t${comp.tier}">${comp.tier}</span>${nameHtml(comp)}</h1>${nameStateHtml(comp)}
@@ -190,7 +189,7 @@ function detailHtml(comp) {
         }`,
       })}
       ${section("Level up", `<div class="levels">${levelUps || `<span class="note">no level above the usual one has enough boards</span>`}</div>`, {
-        info: "The units that come in at each level above the comp's usual one. A unit comes in when its share of boards rises 15 points from the level below, and goes out when it falls 15.\nHover a level or a unit for its figures. A higher level places better partly because only a winning player reaches it.",
+        info: "The units that come in at each level above the comp's usual one. A unit comes in when its share of full boards rises 15 points from the level below, and goes out when it falls 15.\nHover a level or a unit for its figures. A higher level places better partly because only a winning player reaches it.",
       })}
     </div>
     <div class="flow">
@@ -205,7 +204,7 @@ function detailHtml(comp) {
         ${spare ? `<div class="spare"><div class="note">the components it uses least go into</div>${spare}</div>` : ""}</div>`,
         {
           width: "narrow",
-          info: "Priority: the components to take first.\nThe table lists the items the comp's boards hold most, the unit that holds each, and the share of boards.\navg: how boards with the item place against boards without it. Negative is better. A correlation, not an effect.\nThe last rows list the two components the comp uses least and the items built with them.",
+          info: "Priority: the components to take first.\nThe table lists the items the comp's full boards hold most, the unit that holds each, and the share of full boards.\navg: how full boards with the item place against full boards without it. Negative is better. A correlation, not an effect.\nThe last rows list the two components the comp uses least and the items built with them.",
         },
       )}
       ${

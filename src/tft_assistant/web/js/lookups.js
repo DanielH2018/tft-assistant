@@ -23,6 +23,8 @@ export const compOf = (id) => snap().comps.find((comp) => comp.id === id);
 // to its subcomps, is read from its full boards, so the shares and placements there compare with
 // these and not with the comp's own figures. A build before 0.2.56 counted full boards alone.
 export const fullBoards = (comp) => ({ boards: comp.full_boards ?? comp.boards, avg: comp.full_avg ?? comp.avg_placement });
+// What makes a board a full one, in words, or "" for a build before 0.2.56.
+export const fullBoardRule = () => (snap().full_board_units ? `${snap().full_board_units} or more units with a known trait` : "");
 // The comp the reader has open, or undefined when the filters leave none.
 export const openedComp = () => compOf(state.comp);
 

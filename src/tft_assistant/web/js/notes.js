@@ -27,7 +27,7 @@ function proposedPlan(comp) {
         ? `Roll at level ${comp.roll_level} for 3-star ${names(comp.three_stars)}.`
         : `Level to ${comp.roll_level} before rolling.`,
     ],
-    ["ends", ends.length && `Boards end at ${ends.map(([level, share]) => `level ${level} (${pct(share)})`).join(" or ")}.`],
+    ["ends", ends.length && `Full boards end at ${ends.map(([level, share]) => `level ${level} (${pct(share)})`).join(" or ")}.`],
   ].filter(([, line]) => line);
 }
 
