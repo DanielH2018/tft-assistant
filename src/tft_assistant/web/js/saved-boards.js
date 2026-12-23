@@ -4,6 +4,7 @@ import { miniBoardHtml } from "js/boards.js";
 import { EARLY_STAGES, ownEarly } from "js/early-boards.js";
 import { edits, putEdits } from "js/edits.js";
 import { el, esc, tipOf } from "js/html.js";
+import { compOf } from "js/lookups.js";
 import { openPlanner, plannerBoard, plannerEmblems } from "js/planner-board.js";
 import { snap, state } from "js/state.js";
 import { render } from "js/views.js";
@@ -39,7 +40,8 @@ function putBoards(compId, boards) {
     });
 }
 function savePlanned() {
-  const compId = state.saveComp || NO_COMP;
+  // The form offers the comps of the open patch, so a comp only another patch has reads "no comp".
+  const compId = compOf(state.saveComp) ? state.saveComp : NO_COMP;
   const entry = { name: state.saveName.trim() || "Board", stage: state.saveStage, units: plannerBoard(), emblems: plannerEmblems() };
   const boards = savedBoards(compId).filter((board) => board.name !== entry.name || board.stage !== entry.stage);
   return putBoards(compId, [...boards, entry]);

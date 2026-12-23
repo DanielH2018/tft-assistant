@@ -283,6 +283,17 @@ def test_a_board_saved_under_the_name_and_stage_of_another_replaces_it(planner):
     expect(saved).to_have_count(2)
 
 
+def test_a_board_saved_on_a_patch_that_lacks_its_comp_is_attached_to_none(comps):
+    comps.open_comp("Storm Monsoon")
+    comps.page.get_by_role("button", name="Open in planner").click()
+    comps.page.locator("#selection").select_option(label="Patch 99.1")
+    expect(comps.page.locator("#save-comp option:checked")).to_have_text("no comp")
+
+    comps.page.get_by_role("button", name="Save", exact=True).click()
+
+    expect(comps.section("Saved boards").locator(".saved-row")).to_contain_text("no comp")
+
+
 def test_a_board_saved_for_a_comp_shows_on_its_page_and_opens_from_there(planner):
     add(planner, "Moss", "Cinder")
     save_as(planner, "Late game", comp="Tide Riptide")
