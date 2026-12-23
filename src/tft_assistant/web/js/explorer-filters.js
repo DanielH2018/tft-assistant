@@ -47,6 +47,10 @@ export function exploreCondition(phrase) {
   if (!text) return null;
   const level = text.match(/^(?:level|lvl)\s*(\d+)$/);
   if (level) return { kind: "level", level: Number(level[1]) };
+  const counted = text.match(/^(\d+)\s+(.+)$/);
+  // A trait's name can start with "Star", which would read as a unit's star level.
+  const asked = counted && Object.keys(s.traits).find((id) => traitName(id).toLowerCase() === counted[2]);
+  if (asked) return { kind: "trait", trait: asked, at: Number(counted[1]) };
   if (text.includes(":")) {
     const [unitText, itemText] = text.split(":").map((part) => part.trim());
     const unit = namedUnit(unitText);
@@ -57,7 +61,6 @@ export function exploreCondition(phrase) {
     const unit = namedUnit(text);
     return unit ? { kind: "unit", ...unit } : null;
   }
-  const counted = text.match(/^(\d+)\s+(.+)$/);
   if (counted) {
     const trait = named(s.traits, counted[2], traitName);
     return trait ? { kind: "trait", trait, at: Number(counted[1]) } : null;

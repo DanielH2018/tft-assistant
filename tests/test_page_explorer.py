@@ -80,6 +80,22 @@ def test_a_trait_taken_from_the_suggestions_filters_by_the_trait(explorer):
     expect_boards(explorer, [board for board in explorer.site.boards[0] if ember_is_active(board)])
 
 
+def test_a_suggested_trait_whose_name_starts_with_star_is_not_a_units_star_level(app):
+    """Ember takes the name "Star Ember", and "1 Star Ember" could also be a one-star "Nix (Ember)"."""
+
+    def rename(route):
+        reply = route.fetch()
+        route.fulfill(response=reply, body=reply.text().replace('"Ember":{"name":"Ember"', '"Ember":{"name":"Star Ember"'))
+
+    app.page.route(f"{app.address}/", rename)
+    app.load()
+    app.tab("Explorer")
+    app.page.locator("#filter").press_sequentially("star e")
+    app.page.locator("#suggestions li", has_text="Star Ember").click()
+
+    expect_boards(app, [board for board in app.site.boards[0] if ember_is_active(board)])
+
+
 def test_every_filter_has_to_pass_and_one_that_names_nothing_is_marked_and_ignored(explorer):
     both = [
         board
