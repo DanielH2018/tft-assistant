@@ -40,9 +40,9 @@ export function holdersOf(unit) {
 
 // Whether Riot's team planner lists this set, so a board has a team code.
 export const hasTeamCodes = () => Object.values(snap().units).some((unit) => unit.planner_code);
-// The units a player can buy, cheapest first: the ones Riot's team planner lists, or every unit
-// with a trait for a set it does not list.
+// The units a player can buy, cheapest first: the playable ones Riot's team planner lists, or
+// every playable unit of a set it does not list.
 export const rosterUnits = () =>
   Object.keys(snap().units)
-    .filter((id) => (unitOf(id).planner_code || !hasTeamCodes()) && unitOf(id).traits.length)
+    .filter((id) => (unitOf(id).planner_code || !hasTeamCodes()) && unitOf(id).playable)
     .sort((a, b) => unitOf(a).cost - unitOf(b).cost || unitOf(a).name.localeCompare(unitOf(b).name));

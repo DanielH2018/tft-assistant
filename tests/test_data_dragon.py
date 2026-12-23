@@ -74,7 +74,8 @@ def test_a_data_dragon_roster_takes_recipes_from_community_dragon_and_traits_and
     ahri = static.units["U_Ahri"]
     assert (ahri.traits, ahri.attack_range, ahri.role, ahri.cost) == (("T_Mage",), 4, "APCarry", 4)
     assert ahri.icon == "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-champion/U_Ahri.png"
-    assert (static.units["U_New"].traits, static.units["U_New"].attack_range) == ((), 0.0)
+    newcomer = static.units["U_New"]
+    assert (newcomer.traits, newcomer.attack_range, newcomer.playable) == ((), 0.0, True)
     stone = static.items["I_Stone"]
     assert (stone.components, stone.description, stone.stats) == (("I_Vest", "I_Vest"), "Blocks.", "+50 Armor")
     assert (static.augments["A_Gold"].description, static.mutator) == ("Gain 10 gold.", "TFTSet19")

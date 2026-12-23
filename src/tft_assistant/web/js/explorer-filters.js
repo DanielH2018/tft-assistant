@@ -30,7 +30,7 @@ function namedUnit(text) {
   return unit ? { unit, stars: starred ? Number(starred[1] || starred[4]) : null } : null;
 }
 const starsPass = (unit, condition) => unit.id === condition.unit && (!condition.stars || unit.stars === condition.stars);
-const explorableUnits = () => Object.fromEntries(Object.entries(snap().units).filter(([, unit]) => unit.traits.length));
+const explorableUnits = () => Object.fromEntries(Object.entries(snap().units).filter(([, unit]) => unit.playable));
 // A filter, or null when it names nothing. A filter is one of:
 //   a unit's name          boards that field the unit
 //   an item's name         boards where a unit holds the item

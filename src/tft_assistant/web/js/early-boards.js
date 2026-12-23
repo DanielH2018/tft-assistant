@@ -58,7 +58,7 @@ function earlyLine(comp, damage, tank, core, avoid = new Set()) {
   };
   const levels = {};
   for (const level of EARLY_LEVELS) {
-    const buyable = Object.keys(snap().units).filter((id) => unitOf(id).cost <= EARLY_COST[level] && unitOf(id).traits.length);
+    const buyable = Object.keys(snap().units).filter((id) => unitOf(id).cost <= EARLY_COST[level] && unitOf(id).playable);
     // A holder joins at the first level that buys it.
     units.push(...holders.filter((id) => buyable.includes(id) && !units.includes(id)));
     while (units.length < level) {

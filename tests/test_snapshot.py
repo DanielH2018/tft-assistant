@@ -98,6 +98,7 @@ def test_every_unit_item_and_trait_a_comp_names_is_in_the_lookup_tables(snapshot
         "name": "A1",
         "cost": 2,
         "traits": ["T"],
+        "playable": True,
         "icon": "https://icons.test/A1.png",
         "planner_code": None,
         "row": 0,
@@ -193,10 +194,11 @@ def test_a_snapshot_names_the_platforms_of_its_selection_that_were_crawled_below
     assert below_master(floors, Selection(19, 1100, platforms=("kr", "na1"))) == [["kr", "diamond II"]]
 
 
-def test_the_planner_offers_the_listed_units_with_a_trait_or_every_unit_with_one_for_an_unlisted_set():
+def test_the_planner_offers_the_listed_playable_units_or_every_playable_unit_of_an_unlisted_set():
     def static(codes):
         units = {name: Unit(name, name, 1, traits, 1.0, None, planner_code=codes.get(name)) for name, traits in [("Ahri", ("T",)), ("Vi", ("T",)), ("Dummy", ())]}
+        units["Solo"] = Unit("Solo", "Solo", 1, (), 1.0, None, in_shop=True)
         return StaticData(units, {}, {})
 
     assert buyable(static({"Ahri": 7, "Dummy": 9})) == ["Ahri"]
-    assert buyable(static({})) == ["Ahri", "Vi"]
+    assert buyable(static({})) == ["Ahri", "Solo", "Vi"]

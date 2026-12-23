@@ -69,6 +69,24 @@ def test_the_roster_groups_its_units_by_cost_origin_or_trait(planner):
     expect(labels).to_have_text(sorted(name for name in traits if not traits[name]["origin"]))
 
 
+def test_a_shop_unit_with_no_trait_is_in_the_roster_and_is_a_filter_of_the_explorer(app):
+    def without_traits(route):
+        reply = route.fetch()
+        page = re.sub(r'("Moss":\{"name":"Moss","cost":1,"traits":)\[[^]]*\]', r"\1[]", reply.text())
+        route.fulfill(response=reply, body=page)
+
+    app.page.route(f"{app.address}/", without_traits)
+    app.load()
+    app.tab("Planner")
+    expect(app.page.locator('#roster [data-pick="Moss"]')).to_be_visible()
+
+    app.tab("Explorer")
+    app.page.locator("#filter").press_sequentially("moss")
+    app.page.keyboard.press("Enter")
+    fielding = [board for board in app.site.boards[0] if any(unit.character_id == "Moss" for unit in board.units)]
+    expect(app.page.locator("#explore .big")).to_have_text(f"{len(fielding):,} boards")
+
+
 def test_a_roster_unit_goes_on_the_board_in_its_row_and_comes_off(planner):
     add(planner, "Moss", "Cinder", "Coal")
 

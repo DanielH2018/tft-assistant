@@ -429,14 +429,8 @@ def level_ups(members: Sequence[Board], static: StaticData) -> tuple[LevelUp, ..
     usual = max(by_level, key=lambda level: len(by_level[level]))
 
     def shares(level: int) -> Counter[str]:
-        held = Counter(unit for board in by_level[level] for unit in {u.character_id for u in board.units})
-        return Counter(
-            {
-                unit: count / len(by_level[level])
-                for unit, count in held.items()
-                if unit in static.units and static.units[unit].traits
-            }
-        )
+        held = Counter(unit for board in by_level[level] for unit in static.playable(u.character_id for u in board.units))
+        return Counter({unit: count / len(by_level[level]) for unit, count in held.items()})
 
     ups = []
     for level in sorted(by_level):
@@ -495,10 +489,7 @@ def special_items(members: Sequence[Board], static: StaticData) -> tuple[Special
     item and the boards without. Each figure is a correlation: a player who was offered an
     emblem made other choices too.
     """
-    fielded = [
-        {u.character_id for u in board.units if u.character_id in static.units and static.units[u.character_id].traits}
-        for board in members
-    ]
+    fielded = [static.playable(unit.character_id for unit in board.units) for board in members]
     holding: dict[str, list[tuple[int, str]]] = {}
     for index, board in enumerate(members):
         for unit in board.units:

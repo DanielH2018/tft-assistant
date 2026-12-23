@@ -139,7 +139,7 @@ class CompReport:
 
 
 def _unit_ids(board: Board, static: StaticData) -> set[str]:
-    return {u.character_id for u in board.units if u.character_id in static.units and static.units[u.character_id].traits}
+    return static.playable(unit.character_id for unit in board.units)
 
 
 def _vectors(boards: Sequence[Board], columns: dict[str, int], static: StaticData) -> np.ndarray:
@@ -273,7 +273,7 @@ def _subcomps(members: list[Board], core: set[str], level: int, static: StaticDa
         return ()
     holding: dict[tuple[str, ...], list[int]] = {}
     for board in members:
-        others = sorted(unit for unit in _unit_ids(board, static) - core if static.units[unit].traits)
+        others = sorted(_unit_ids(board, static) - core)
         for units in combinations(others, size):
             holding.setdefault(units, []).append(board.placement)
     floor = max(_SUBCOMP_BOARDS, _SUBCOMP_FLOOR * len(members))

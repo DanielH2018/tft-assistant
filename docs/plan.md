@@ -80,8 +80,9 @@ team planner file stop at `TFTSet18`. Data Dragon 16.23.1 has Set 19, and the se
   under the same id. The others are mostly Set 19 emblems, whose trait comes from their name.
 - **A unit's range and role are the newest Community Dragon set's** for a unit of the same
   name. A unit new to the game has neither and stands in the back row.
-- **No team code.** The team planner lists no Set 19, so the planner offers every unit with a
-  trait and the page hides "Copy team code".
+- **No team code.** The team planner lists no Set 19, so the planner offers every unit of the
+  export and the page hides "Copy team code". The export lists only the units a player buys, so
+  a unit counts whether or not a trait was read for it (`Unit.playable`).
 - **Encounters are named, not described.** `tft-encounters.json` lists 25, each with a name
   only, and a match payload names none of them.
 
@@ -942,8 +943,9 @@ positions* under the board clears the field.
 ### The planner
 
 The *Planner* tab is a board the reader fills from the roster. The side panel lists the units a
-player can buy by cost: the ones Riot's team planner lists that have a trait (`snapshot.roster`),
-which leaves out a training dummy or an anvil. The snapshot's unit and trait tables carry the
+player can buy by cost: the playable ones Riot's team planner lists (`snapshot.roster`). A unit
+is playable when it has a trait or the set's data lists it as one a player buys, which leaves
+out a training dummy or an anvil. The snapshot's unit and trait tables carry the
 whole roster for it, where they used to carry only the units some comp fields.
 
 A click on a roster unit puts it on the board, in the free hex of its usual row nearest the

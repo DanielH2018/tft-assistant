@@ -160,7 +160,10 @@ def roster(
     offensive_components: Iterable[str] = (),
     artifact_prefixes: Iterable[str] = (),
 ) -> StaticData:
-    """The set's roster from Data Dragon's files, Community Dragon's document and the observed boards."""
+    """The set's roster from Data Dragon's files, Community Dragon's document and the observed boards.
+
+    Data Dragon lists only the units a player buys, so each one is in the shop, traits or not.
+    """
     defensive, offensive = set(defensive_components), set(offensive_components)
     artifact_starts = tuple(artifact_prefixes)
     traits = {
@@ -181,6 +184,7 @@ def roster(
             attack_range,
             role,
             _image(version, record, "icon"),
+            in_shop=True,
         )
     known = {item["apiName"]: item for item in community["items"]}
     described: dict[str, dict[str, Any]] = {}

@@ -39,6 +39,13 @@ def test_two_variants_of_a_comp_are_one_comp_and_a_different_comp_stays_apart(re
     assert [set(comp.core) for comp in report.comps] == [set(A_CORE), set(B_CORE)]
 
 
+def test_a_shop_unit_with_no_trait_read_for_it_is_in_its_comps_core(planted_boards, planted_static):
+    traitless = dataclasses.replace(planted_static.units["A6"], traits=(), in_shop=True)
+    static = dataclasses.replace(planted_static, units=planted_static.units | {"A6": traitless})
+
+    assert set(find_comps(planted_boards, static).comps[0].core) == set(A_CORE)
+
+
 def test_a_comp_reports_its_share_placement_carry_and_main_trait(report):
     comp_a, comp_b = report.comps
 

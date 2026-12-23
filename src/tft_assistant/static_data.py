@@ -42,6 +42,13 @@ class Unit:
     """The unit's number in Riot's team planner, which a team code is made of."""
     ability: str = ""
     """The ability's name, then what it does."""
+    in_shop: bool = False
+    """The set's data lists the unit as one a player buys, whether or not it gives the unit a trait."""
+
+    @property
+    def playable(self) -> bool:
+        """Whether a player fields the unit by choice. Nobody chooses a training dummy or an anvil."""
+        return self.in_shop or bool(self.traits)
 
 
 @dataclass(frozen=True)
@@ -265,6 +272,10 @@ class StaticData:
     mutator: str = ""
     """The set's name in Riot's data, which a team code ends with."""
     augments: dict[str, Augment] = field(default_factory=dict)
+
+    def playable(self, ids: Iterable[str]) -> set[str]:
+        """The units among `ids` that a player fields by choice."""
+        return {unit for unit in ids if unit in self.units and self.units[unit].playable}
 
     def finished_items(self, held: Iterable[str]) -> set[str]:
         """The items among `held` that say how a unit is built: no emblem, no loose component.

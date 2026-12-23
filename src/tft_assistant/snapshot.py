@@ -145,14 +145,14 @@ def below_master(floors: dict[str, str], selection: Selection) -> list[list[str]
 
 
 def roster(static: StaticData) -> list[str]:
-    """The units a player can buy: the ones Riot's team planner lists that have a trait.
+    """The units a player can buy: the playable ones that Riot's team planner lists.
 
     The static data also holds what a board cannot field by choice, such as a training dummy
     or an anvil. The page's planner offers these units, whether or not a comp fields them.
-    For a set the team planner does not list, every unit with a trait counts.
+    For a set the team planner does not list, every playable unit counts.
     """
     listed = any(unit.planner_code for unit in static.units.values())
-    return sorted(name for name, unit in static.units.items() if (unit.planner_code or not listed) and unit.traits)
+    return sorted(name for name, unit in static.units.items() if (unit.planner_code or not listed) and unit.playable)
 
 
 COMPONENT_ORDER = (
@@ -426,6 +426,7 @@ def build_snapshot(
                 "name": static.units[unit].name,
                 "cost": static.units[unit].cost,
                 "traits": list(static.units[unit].traits),
+                "playable": static.units[unit].playable,
                 "icon": static.units[unit].icon,
                 "planner_code": static.units[unit].planner_code,
                 "row": usual_row(static.units[unit]),
