@@ -240,7 +240,9 @@ condition                   an augment or an encounter
    one comp when they share at least 60% of the units either has: a core of five that swaps one
    unit keeps its id, and one that swaps two does not. The file is `keep/comp-ids.json` beside the
    match store, with one table per set. A comp's name is derived again in each snapshot, so one
-   id can read under two names in two selections. On 108,760 stored boards the patch snapshot
+   id can read under two names in two selections. A unit with no trait read for it is shown in
+   the core and left out of the core that is matched and remembered, and it does not count toward
+   the units a board or a comp needs (`comps.recognised_by`). On 108,760 stored boards the patch snapshot
    and the 3-day snapshot share 24 of 26 ids; ids made from the core alone shared 17.
 6. The job clusters a second time, over the boards that fit no comp of the first clustering. A
    small comp beside a large one is not dense enough for the first clustering to separate, and

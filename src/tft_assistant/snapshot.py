@@ -16,7 +16,7 @@ from tft_assistant.categories import TRAIT, categories_of
 from tft_assistant.comp_detail import TANK, ItemPick, Swap
 from tft_assistant.comp_ids import CompIds
 from tft_assistant.academy import GUIDE_URL, Guide, guide_for
-from tft_assistant.comps import Comp, find_comps
+from tft_assistant.comps import Comp, find_comps, recognised_by
 from tft_assistant.context import Trend, recent_days
 from tft_assistant.item_groups import ItemGroup, find_item_groups
 from tft_assistant.item_stats import find_item_stats
@@ -353,7 +353,7 @@ def build_snapshot(
     """
     report = find_comps(boards, static)
     groups = tank_groups_last(find_item_groups(boards, static), report.comps)
-    comp_ids = ids.assign(selection.set_number, [comp.core for comp in report.comps])
+    comp_ids = ids.assign(selection.set_number, [sorted(recognised_by(comp.core, static)) for comp in report.comps])
     comps = [
         _comp(comp, comp_id, name, static, guides)
         for comp, comp_id, name in zip(report.comps, comp_ids, _names(report.comps, static))

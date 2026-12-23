@@ -7,6 +7,7 @@ import pytest
 from conftest import A_CORE
 
 from tft_assistant.academy import Guide
+from tft_assistant.boards import BoardUnit
 from tft_assistant.build import build_site
 from tft_assistant.comp_ids import CompIds
 from tft_assistant.snapshot import SCHEMA, below_master, build_snapshot, components_in_order
@@ -48,6 +49,22 @@ def test_a_comp_is_named_by_trait_and_carry_tiered_by_placement_and_carries_its_
 
     assert named == [("Alpha A1", "S", "2-cost reroll"), ("Beta B1", "S", "Fast 9")]
     assert snapshot["comps"][0]["id"] != snapshot["comps"][1]["id"]
+
+
+def test_units_with_no_trait_show_in_the_core_and_leave_the_comps_ids_as_they_were(planted_boards, planted_static, tmp_path):
+    """Five join comp A's six: a core of eleven is too far from one of six to keep its id."""
+    lone = [f"L{n}" for n in range(5)]
+    static = dataclasses.replace(planted_static, units=planted_static.units | {unit: Unit(unit, unit, 1, (), 1.0, None, in_shop=True) for unit in lone})
+    joined = [
+        dataclasses.replace(board, units=(*board.units, *(BoardUnit(unit, 1, ()) for unit in lone))) if board.units[0].character_id == "A1" else board
+        for board in planted_boards
+    ]
+
+    without = built(planted_boards, static, tmp_path / "ids.json")["comps"]
+    comps = built(joined, static, tmp_path / "ids.json")["comps"]
+
+    assert [comp["id"] for comp in comps] == [comp["id"] for comp in without]
+    assert set(comps[0]["core"]) == {*A_CORE, *lone}
 
 
 def test_a_comp_and_an_item_carry_a_level_adjusted_average_and_a_short_selection_has_no_trend(snapshot):
