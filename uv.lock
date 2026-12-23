@@ -479,7 +479,7 @@ wheels = [
 
 [[package]]
 name = "tft-assistant"
-version = "0.2.54"
+version = "0.2.55"
 source = { editable = "." }
 dependencies = [
     { name = "httpx" },
@@ -503,7 +503,7 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "pytest", specifier = ">=8" },
-    { name = "pytest-playwright", specifier = ">=0.10.0" },
+    { name = "pytest-playwright", specifier = ">=0.10" },
 ]
 
 [[package]]
