@@ -105,6 +105,18 @@ def test_a_unit_drags_to_another_hex_and_swaps_with_the_unit_there(planner):
     expect(hex_at("1,1")).to_have_attribute("data-unit", "Cinder")
 
 
+def test_a_unit_drags_while_the_comps_filter_leaves_no_comp(comps):
+    comps.page.locator("#filter").press_sequentially("zzzz")
+    expect(comps.detail).to_contain_text("No comp matches.")
+    comps.tab("Planner")
+    add(comps, "Moss")
+    hex_at = lambda place: comps.detail.locator(f'.planner-board [data-hex="{place}"]')
+
+    hex_at("0,3").drag_to(hex_at("1,1"))
+
+    expect(hex_at("1,1")).to_have_attribute("data-unit", "Moss")
+
+
 def test_a_suggested_units_card_names_the_picked_item_it_holds(planner):
     planner.detail.locator('[data-select-item="Hunter\'s Fang"]').click()
 

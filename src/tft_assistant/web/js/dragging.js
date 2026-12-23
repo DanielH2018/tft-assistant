@@ -23,11 +23,10 @@ export function startDragging() {
   });
   el("detail").addEventListener("drop", (event) => {
     const hex = event.target.closest(".board .hex");
-    const comp = openedComp();
-    if (!hex || !heldHex || !comp) return;
+    if (!hex || !heldHex) return;
     event.preventDefault();
     if (state.view === "planner") movePlanned(heldHex, hex.dataset.hex);
-    else moveUnit(comp, heldHex, hex.dataset.hex);
+    else moveUnit(openedComp(), heldHex, hex.dataset.hex);
     heldHex = null;
   });
   el("detail").addEventListener("dragend", () => (heldHex = null));
