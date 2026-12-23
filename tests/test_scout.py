@@ -289,6 +289,38 @@ def test_scout_profiles_you_apart_and_keeps_a_seat_for_a_player_it_cannot_find_o
     assert searched == [("na1", "Rival"), ("na1", "Ghost"), ("na1", "Broken")]
 
 
+def scout_rival(riot, tmp_path, my_id):
+    """Scouts a lobby of you and Rival, whom only the name search finds."""
+    return scout(
+        riot, Lobby("Heat 1", 1, ("Rival", "Self")), "Self", meta_with(), game_set=SET, games=30,
+        given_ids={"Self": my_id}, book=IdBook(tmp_path / "ids.json"), cache=MatchCache(tmp_path / "m"),
+        search=lambda platform, name: {("na1", "Rival"): "LOI Rival#XYZ"}.get((platform, name)), log=lambda line: None,
+    )
+
+
+def test_a_scout_without_your_account_stops_and_a_rerun_with_the_right_id_searches_for_the_others(tmp_path):
+    riot = FakeRiot([
+        ("Self#HOME", "me", "na1", gold(1)), ("Self#500", "mine too", "500", None), ("LOI Rival#XYZ", "rival", "na1", gold(2)),
+    ])
+
+    with pytest.raises(LookupError, match="Self#HOEM"):
+        scout_rival(riot, tmp_path, "Self#HOEM")
+    with pytest.raises(RiotError, match="active-region"):
+        scout_rival(riot, tmp_path, "Self#500")
+    report = scout_rival(riot, tmp_path, "Self#HOME")
+
+    assert report.opponents[0].profile.identity.riot_id == "LOI Rival#XYZ"
+
+
+def test_you_keep_a_seat_with_the_reason_when_your_own_matches_cannot_be_read(tmp_path):
+    riot = FakeRiot([("Self#HOME", "me", "na1", gold(1)), ("LOI Rival#XYZ", "rival", "na1", gold(2))], broken={"me"})
+
+    report = scout_rival(riot, tmp_path, "Self#HOME")
+
+    assert "500" in report.me.problem
+    assert report.opponents[0].profile is not None
+
+
 def test_a_player_off_meta_share_counts_the_boards_that_fit_no_comp_however_they_are_named():
     meta = meta_with(("Big Ace", ["A1", "A2"], 4.2))
     no_trait = board(["C1", "X1"], items={"C1": ["I1", "I2"]})

@@ -21,8 +21,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from tft_assistant.riot import REGION_OF_PLATFORM, RiotClient, RiotError
-from tft_assistant.scout import CACHE_DIR, Identity, IdBook, MatchCache, rank_strength, boards_in, match_window
+from tft_assistant.riot import RiotClient, RiotError
+from tft_assistant.scout import CACHE_DIR, Identity, IdBook, MatchCache, rank_strength, boards_in, match_window, your_account
 
 if TYPE_CHECKING:
     from tft_assistant.sets import GameSet
@@ -79,18 +79,11 @@ def prefetch(
 ) -> Field:
     """Read every player's account and newest `games` ranked games into the caches a lobby scout reads.
 
-    Your own account comes first, from the book or `given_ids`, and is never searched: the
-    search runs on your platform, as the scout's does.
-
-    Raises:
-        LookupError: your own account is not found.
+    Your own account comes first, from the book or `given_ids`, as it does in a scout, and this
+    raises what `your_account` raises.
     """
     given = {name.casefold(): riot_id for name, riot_id in given_ids.items()}
-    mine = book.resolve(client, me, given.get(me.casefold()), None)
-    if mine is None:
-        raise LookupError(f"no account matches {me!r}; pass --riot-id")
-    home, platform = REGION_OF_PLATFORM.get(mine.platform), mine.platform
-    on_home = (lambda name: search(platform, name)) if search else None
+    mine, home, on_home = your_account(client, me, given.get(me.casefold()), book, search)
     first_spelling: dict[str, str] = {}
     for name in players:
         first_spelling.setdefault(name.casefold(), name)

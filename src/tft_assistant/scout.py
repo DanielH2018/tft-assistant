@@ -201,6 +201,26 @@ class IdBook:
         self._path.write_text(json.dumps(self._entries, indent=1, ensure_ascii=False))
 
 
+def your_account(
+    client: RiotClient, me: str, given: str | None, book: IdBook, search: Callable[[str, str], str | None] | None,
+) -> tuple[Identity, str | None, Callable[[str], str | None] | None]:
+    """Your own account, its region, and `search` on its platform: what finding the other players starts from.
+
+    `given` is your Riot ID, or None to take the kept account or guess one. You are never
+    searched, because `search` needs the platform your account names. It is None when there is none.
+
+    Raises:
+        LookupError: nothing finds your account. Guessing the others without it would miss
+            players the search finds, and the book would keep each miss.
+        RiotError: Riot's API failed to look your account up.
+    """
+    mine = book.resolve(client, me, given, None)
+    if mine is None:
+        raise LookupError(f"no account matches {given or me!r}; pass your own with --riot-id")
+    on_home = (lambda name: search(mine.platform, name)) if search else None
+    return mine, REGION_OF_PLATFORM.get(mine.platform), on_home
+
+
 class MatchCache:
     """Match payloads on disk. A finished match never changes, so a later run reads it here."""
 
@@ -450,30 +470,29 @@ def scout(
     search: Callable[[str, str], str | None] | None = None,
     log: Callable[[str], None] = print,
 ) -> Report:
-    """Profile every player of a lobby. A player the scout cannot find or read keeps a seat with the reason.
+    """Profile every player of a lobby. An opponent the scout cannot find, and a player whose games
+    it cannot read, keeps a seat with the reason.
 
     `search` takes a platform and a name and returns a Riot ID, or None. The scout searches your
-    own platform, so it guesses no one until your own account is found.
+    own platform, so it looks for no one until `your_account` finds yours, and raises what that raises.
     """
     given = {name.casefold(): riot_id for name, riot_id in given_ids.items()}
     order = sorted(lobby.players, key=lambda name: name.casefold() != me.casefold())
-    seats, home, on_home = [], None, None
+    you = order[0]
+    mine, home, on_home = your_account(client, you, given.get(you.casefold()), book, search)
+    seats = []
     for display in order:
         try:
-            identity = book.resolve(client, display, given.get(display.casefold()), home, on_home)
+            identity = mine if display == you else book.resolve(client, display, given.get(display.casefold()), home, on_home)
             if identity is None:
                 seats.append(Seat(display, None, "no ranked account matches this name; pass --riot-id"))
                 log(f"{display}: no account found")
                 continue
-            if home is None:
-                home, platform = REGION_OF_PLATFORM.get(identity.platform), identity.platform
-                on_home = (lambda name: search(platform, name)) if search else None
             played = ranked_boards(client, identity, cache, game_set, games)
             seats.append(Seat(display, profile(identity, played, meta)))
             log(f"{display}: {identity.riot_id} on {identity.platform}, {len(played)} ranked games")
         except RiotError as error:
             seats.append(Seat(display, None, f"Riot's API failed: {error}"))
             log(f"{display}: {error}")
-    mine, others = seats[0], tuple(seats[1:])
     since = game_set.patches[0].starts
-    return Report(lobby, mine, others, tuple(contests(seats)), meta.label, since, games, datetime.now(UTC))
+    return Report(lobby, seats[0], tuple(seats[1:]), tuple(contests(seats)), meta.label, since, games, datetime.now(UTC))

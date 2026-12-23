@@ -106,9 +106,11 @@ uv run tft scout https://competetft.com/en-US/tournament/<id>/stage/<id> \
   one in your own region, then the highest ranked.
 - **A guess is marked.** A card marks a guessed ID and lists the other accounts the guess
   found. A player with no ranked game this set gets a card that says no one was found. To give
-  an ID, pass `--riot-id "<display name>=<name>#<tag>"`, once per player. Pass your own the
-  same way, because the search runs on your account's platform. An in-person lobby shows
-  every Riot ID once the first game loads, so a rerun between games can use them.
+  an ID, pass `--riot-id "<display name>=<name>#<tag>"`, once per player. An in-person lobby
+  shows every Riot ID once the first game loads, so a rerun between games can use them.
+- **The scout needs your own account first,** because the search runs on your account's
+  platform. Pass your own `--riot-id` too. When your account is not found, or its lookup fails,
+  the scout stops before it looks for anyone else, and a rerun with the right ID starts clean.
 - **A rerun is cheap.** The chosen accounts and every match read stay under
   `~/.cache/tft-assistant/scout`, or `$TFT_STATE_DIR/scout`, so a rerun reads only new players
   and new games. A kept account costs one request for its rank and one for its match list. A
