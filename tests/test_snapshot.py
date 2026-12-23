@@ -37,10 +37,10 @@ def snapshot(planted_boards, planted_static, tmp_path_factory):
 
 
 def test_a_snapshot_states_its_selection_and_its_sample(snapshot):
-    assert (snapshot["schema"], snapshot["label"], snapshot["boards"]) == (SCHEMA, "Patch 19.1", 200)
+    assert (snapshot["schema"], snapshot["label"], snapshot["boards"]) == (SCHEMA, "Patch 19.1", 210)
     assert snapshot["version"] == importlib.metadata.version("tft-assistant")
     assert snapshot["selection"] == {"set": 19, "since": NOW.isoformat(), "until": None, "platforms": []}
-    assert snapshot["unclassified"] == pytest.approx(0.10)
+    assert snapshot["unclassified"] == pytest.approx(20 / 210)
     assert snapshot == json.loads(json.dumps(snapshot))
 
 
@@ -49,6 +49,31 @@ def test_a_comp_is_named_by_trait_and_carry_tiered_by_placement_and_carries_its_
 
     assert named == [("Alpha A1", "S", "2-cost reroll"), ("Beta B1", "S", "Fast 9")]
     assert snapshot["comps"][0]["id"] != snapshot["comps"][1]["id"]
+
+
+@pytest.mark.parametrize(
+    ("placed_5th", "average", "tier"),
+    [(12, 4.15, "S"), (13, 4.1625, "A"), (28, 4.35, "A"), (29, 4.3625, "B"), (48, 4.6, "B"), (49, 4.6125, "C")],
+)
+def test_a_comp_at_a_tiers_limit_is_in_it_and_one_just_past_it_is_in_the_next(planted_boards, planted_static, tmp_path, placed_5th, average, tier):
+    """Comp B's 80 boards place 4th, and some of them 5th here."""
+    comp_b = [board for board in planted_boards if board.units[0].character_id == "B1"]
+    others = [board for board in planted_boards if board.units[0].character_id != "B1"]
+    worse = [dataclasses.replace(board, placement=5) for board in comp_b[:placed_5th]]
+
+    found = built([*others, *worse, *comp_b[placed_5th:]], planted_static, tmp_path / "ids.json")["comps"][1]
+
+    assert (found["name"], found["avg_placement"], found["tier"]) == ("Beta B1", pytest.approx(average), tier)
+
+
+def test_a_comps_tier_reads_the_average_of_every_board_and_not_of_the_full_ones(planted_boards, planted_static, tmp_path):
+    """Comp B's 80 full boards place 4th, and ten short ones place 8th here."""
+    full = next(board for board in planted_boards if board.units[0].character_id == "B1")
+    short = [dataclasses.replace(full, units=full.units[:6], placement=8)] * 10
+
+    comp_b = built([*planted_boards, *short], planted_static, tmp_path / "ids.json")["comps"][1]
+
+    assert (comp_b["full_avg"], comp_b["avg_placement"], comp_b["tier"]) == (4.0, pytest.approx(400 / 90), "B")
 
 
 def test_units_with_no_trait_show_in_the_core_and_leave_the_comps_ids_as_they_were(planted_boards, planted_static, tmp_path):
@@ -70,7 +95,7 @@ def test_units_with_no_trait_show_in_the_core_and_leave_the_comps_ids_as_they_we
 def test_a_comp_and_an_item_carry_a_level_adjusted_average_and_a_short_selection_has_no_trend(snapshot):
     comp_a = snapshot["comps"][0]
 
-    assert comp_a["avg_placement"] == pytest.approx(3.6) and comp_a["avg_adjusted"] != comp_a["avg_placement"]
+    assert comp_a["avg_placement"] == pytest.approx(4.0) and comp_a["avg_adjusted"] != comp_a["avg_placement"]
     assert comp_a["trend"] is None and snapshot["recent_days"] == 0
     assert all("avg_adjusted" in stat for stat in snapshot["item_stats"])
 

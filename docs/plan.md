@@ -224,7 +224,11 @@ condition                   an augment or an encounter
 
 ### How comps are derived
 
-1. Each final board becomes a vector over the set's units. A costly unit or a unit holding three
+Finding the comps and counting them are two steps. Steps 1 to 7 find them, from the full boards
+alone: the ones with 7 or more distinct units that have a trait in the data (`comps.MIN_UNITS`).
+Step 8 counts every board.
+
+1. Each full board becomes a vector over the set's units. A costly unit or a unit holding three
    items counts for more than a cheap trait filler.
 2. The job clusters the vectors. Slice 0 compares a rule (main carry plus its two largest traits)
    with density clustering, and the simpler one wins unless the other is visibly better.
@@ -249,10 +253,38 @@ condition                   an augment or an encounter
    among the leftover boards it is. A centre the second clustering finds that is alike a comp
    of the first is that comp's variant and is dropped. On 21,393 boards of patch 18.7 the second
    clustering takes the comps from 26 to 37 and the boards that fit none from 17.7% to 11.3%.
-7. A group whose boards share only two units is a comp when it holds 0.4% of the boards: two
+7. A group whose boards share only two units is a comp when it holds 0.4% of the full boards: two
    units that many boards are built around, with no third unit they agree on. A smaller group
    that shares two units is not a comp.
-8. The page shows the share of boards that fit no cluster.
+8. Every board then counts toward the comp it is most like, when it is at least as like that comp
+   as a full board must be. A short board joins by the same rule as a full one and fits no comp
+   otherwise. On patch 18.7, 975 of 22,368 boards are short: 752 join a comp and 223 join none.
+   The short boards that join none place better than the ones that join, 5.78 against 6.61 on 160,000
+   boards of patch 19.2, which is accepted: they are 1% of all boards, they hold too little of any comp
+   to be called one, and the unclassified share still counts them.
+9. The page shows the share of boards that fit no comp.
+
+Until 0.2.56 a short board counted nowhere. Most short boards lose, so a comp kept its wins and
+dropped its losses, and a reroll comp dropped the most: its players lose at level 6 or 7. A unit
+with no trait read for it is not one of the 7, so a board of 6 units and Seraphine is short. On
+those boards of patch 19.2, 38% of the short ones hold 7 units or more of any kind.
+
+What each figure counts:
+
+| Figure | Boards |
+|---|---|
+| a comp's boards, play rate, average placement, tier, top 4, win rate, level-adjusted average, trend | every board |
+| the selection's board count and unclassified share, risers and fallers, item stats, item groups, the explorer | every board |
+| everything else read from a comp's boards, from its core and its name to its subcomps and its categories | full boards |
+
+The figures of the last row say what the comp looks like, and a board that is not full does not
+show that. They also decide a comp's name and id, which a losing board must not move. Their
+placements compare with the average of the comp's full boards, the snapshot's `full_avg`, and the
+comp's page says so under its title. A subcomp's play rate is its full boards out of every board.
+
+A comp is tier S when it averages 4.15 or better, A to 4.35, B to 4.60 and C after that
+(`snapshot._TIERS`). S ended at 4.10 until every board counted, which left one S comp on patch 19.2.
+The operator loosened it on 2026-12-23.
 
 Density clustering was compared with k-means and with a Gaussian mixture fitted by EM, each
 told the number of comps density clustering found (26). Each method was fitted on two random
@@ -490,13 +522,13 @@ radiant.
 
 ### Key units and level-ups
 
-A carry holds 1.5 or more finished items on an average board of its comp. The tank is the most
+A carry holds 1.5 or more finished items on an average full board of its comp. The tank is the most
 itemised unit whose items are mostly defensive. The static data marks no item as defensive, so
 the set file names the defensive and the offensive components, and an item is defensive when its
 recipe has a defensive component and no offensive one. Counting an item with one defensive
 component as defensive labelled a carry holding Edge of Night and Quicksilver as a tank.
 
-Each key unit carries build notes from the comp's own boards. An item is critical when 70% of
+Each key unit carries build notes from the comp's full boards. An item is critical when 70% of
 the unit's builds hold it, or when 40% do and builds without it place 0.4 worse. An item needs a
 partner when it places 0.5 better beside that item than apart from it, and by 0.25 more than the
 partner helps without it. A critical item is never named as a partner: the unit builds it anyway,
@@ -505,9 +537,9 @@ was rejected, because it does not always hold; the data decides. Only builds of 
 size are compared: a build holding both of two items is otherwise a more finished build than one
 holding either, which made nearly every item appear to need a partner.
 
-A level-up compares the comp's boards that end one level above with the boards one level below:
+A level-up compares the comp's full boards that end at one level with those that end a level below:
 a unit whose share rises by 15 points comes in, and one whose share falls by 15 goes out. A level
-is reported once 20 boards and 5% of the comp end there. The placement at a higher level is
+is reported once 20 full boards and 5% of the comp's full boards end there. The placement at a higher level is
 better partly because only a winning player reaches it.
 
 ### Emblems and artifacts
@@ -515,11 +547,11 @@ better partly because only a winning player reaches it.
 The section is a grid with a line for each item, in five columns that line up down the
 section and are labelled once at the top: the item and how its boards place, the unit that
 holds it, the items beside it, and the units that come in and go out. The names switch hides the item's and
-the holder's names. A comp lists the emblems and the artifacts its boards hold: up to three emblems, then up to two
-artifacts, commonest first. An item is listed once 20 boards and 3% of the comp hold it. Each
+the holder's names. A comp lists the emblems and the artifacts its full boards hold: up to three emblems, then up to two
+artifacts, commonest first. An item is listed once 20 full boards and 3% of the comp's full boards hold it. Each
 row gives the unit that most often holds it, the finished items that unit builds beside it, and
-the units that come in and go out: those whose share differs by 15 points between the boards
-with the item and the boards without. A Fae Emblem on Kayle brings Lillia in and pushes Ornn
+the units that come in and go out: those whose share differs by 15 points between the full
+boards with the item and the full boards without. A Fae Emblem on Kayle brings Lillia in and pushes Ornn
 out. Each figure is a correlation, because a player who was offered an emblem made other choices
 too.
 
@@ -550,10 +582,10 @@ saved boards of slice 5.
 
 ### Least-used components
 
-The Items section ends with the two components a comp uses least and the items its boards
+The Items section ends with the two components a comp uses least and the items its full boards
 build with each: the two most built, of those the boards hold 0.05 times per board or more. A
 comp that uses few Rods shows Crownguard. The section names no holder. A component's use is
-counted over the recipes of every finished item on the comp's boards. A component more than
+counted over the recipes of every finished item on the comp's full boards. A component more than
 half of whose recipes make an emblem is never listed, which leaves out the Spatula and the
 Frying Pan: a player holds one by luck and does not choose where its like goes.
 
@@ -568,12 +600,12 @@ The level a comp's boards end at is not used, because a winning board levels pas
 which its comp was built: a comp carried by 4-cost units is a level 8 comp even when half its
 boards end at level 9.
 
-- A comp that takes a unit of cost 3 or less to three stars on 40% of its boards is a reroll
+- A comp that takes a unit of cost 3 or less to three stars on 40% of its full boards is a reroll
   comp: `1-cost reroll`. The cost is the main carry's when the carry is one of those units, and
   otherwise the costliest of them.
 - Any other comp plays at the level that finds its main carry: `Level 8` for a 4-cost carry and
   `Fast 9` for a 5-cost one.
-- A comp whose carry is cheap and not three-starred takes the level most of its boards end at.
+- A comp whose carry is cheap and not three-starred takes the level most of its full boards end at.
 
 A player finds a unit four levels above its cost, so a 1-cost reroll comp rolls at level 5 and a
 3-cost one at level 7. The snapshot carries that level as `roll_level`.
@@ -660,10 +692,12 @@ list leaves out, and the page opens on the first comp the list shows.
 **Expand all subcomps.** A subcomp is a whole board of a comp: its core and the units that fill
 the places the core leaves at the comp's level. A level 8 comp with a core of four has subcomps
 of four units. The level is the one the list shows, the level the comp rolls at. A reroll comp
-rolls below its core's size, so its board is the level its boards most often end at. The build
-counts every set of that many units on each of the comp's boards and keeps up to six, each on
-3% of the comp's boards and on ten boards or more (`comps._subcomps`). A board that fields one
+rolls below its core's size, so its board is the level its full boards most often end at. The build
+counts every set of that many units on each of the comp's full boards and keeps up to six, each on
+3% of the comp's full boards and on ten boards or more (`comps._subcomps`). A board that fields one
 unit more than the level counts toward several sets, so two subcomps of a comp can share boards.
+A subcomp counts full boards alone, so it usually places better than its comp, whose averages and
+rates count every board. A line under the switches says so while a comp is open to its subcomps.
 
 A subcomp's row sits under the comp's row, set in, with its units and its own average
 placement, top 4 rate, win rate and play rate. The switch opens every comp, and the mark before
@@ -790,7 +824,7 @@ each thing the comp's boards can say:
 - the components to take first, from the item priority;
 - the cheaper units of the main carry's item group, which hold its items until it arrives;
 - the level to roll at and the units to three-star, or the level to reach before rolling;
-- the levels its boards end at, for each level 15% of them or more end at.
+- the levels its full boards end at, for each level 15% of them or more end at.
 
 The derived lines need no server, so a page opened from a file shows them. With `tft serve`, a
 box above the list adds a line of the reader's own on Enter, at the top. Every line, derived or
@@ -813,14 +847,14 @@ lines say what the final boards imply, and the stages are the reader's to write.
 ### Comp categories
 
 A category groups comps that want the same thing from a game. `categories.py` derives each
-comp's categories from its boards, and the snapshot carries them as the comp's `categories`:
+comp's categories from its full boards, and the snapshot carries them as the comp's `categories`:
 
 | Category | The comp is in it when |
 |---|---|
-| `reroll` | its boards take a unit to three stars |
+| `reroll` | 40% of its full boards take the same unit to three stars |
 | `fast-9` | it takes no unit to three stars and rolls at level 9 or later |
 | `items` | its carry has an item marked critical |
-| `trait:<id>` | a trait with more than one breakpoint has 4 or more units on its usual board |
+| `trait:<id>` | a trait with more than one breakpoint has 4 or more units on its usual full board |
 
 The rules name no unit, trait or item of one set. On the 18.7 matches the 26 comps give 12
 `reroll`, 2 `fast-9`, 21 `items` and 9 traits. `items` holds four comps in five, so it separates

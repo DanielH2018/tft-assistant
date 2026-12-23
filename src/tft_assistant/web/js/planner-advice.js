@@ -116,7 +116,7 @@ export function suggestions(units, emblems, items, context) {
       built.length && `it builds ${built.map(itemName).join(" and ")}`,
     ].filter(Boolean);
     for (const id of comp.core) add(id, 2 * close, `In the core of ${nameOf(comp)}: ${why.join(", ")}.`);
-    for (const flexed of comp.flex.flat()) for (const id of flexed.units) add(id, close * flexed.share, `On ${pct(flexed.share)} of ${nameOf(comp)} boards.`);
+    for (const flexed of comp.flex.flat()) for (const id of flexed.units) add(id, close * flexed.share, `On ${pct(flexed.share)} of full ${nameOf(comp)} boards.`);
   }
   for (const item of items) {
     for (const group of snap().item_groups) {
@@ -189,7 +189,7 @@ export function suggestedGroups(units, items, context) {
     const sub = index < WHOLE_BOARDS && (comp.subcomps || [])[0];
     const whole = sub ? adding([...missing, ...sub.units]) : [];
     if (whole.length > add.length && (!context || whole.length <= context.room)) {
-      push({ add: whole, comp, note: "a whole board", why: `The core of ${nameOf(comp)} with the units on ${pct(sub.share)} of its boards, which place ${sub.avg_placement.toFixed(2)}.` });
+      push({ add: whole, comp, note: "a whole board", why: `The core of ${nameOf(comp)} with the units on ${pct(sub.share)} of its full boards, which place ${sub.avg_placement.toFixed(2)}.` });
     }
   });
   return rows;

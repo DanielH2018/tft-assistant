@@ -1,7 +1,20 @@
+import dataclasses
 import subprocess
 import sys
 
-from tft_assistant.cli import describe_match
+from tft_assistant.cli import comp_lines, describe_match
+from tft_assistant.comps import find_comps
+
+
+def test_the_comps_command_cuts_the_list_to_the_comps_most_boards_play_short_ones_too(planted_boards, planted_static):
+    """Comp A has 100 full boards of 110. Comp B has 80 of 120 here, so it is second by full boards and first by all."""
+    full = next(board for board in planted_boards if board.units[0].character_id == "B1")
+    short = [dataclasses.replace(full, units=full.units[:6])] * 40
+    report = find_comps([*planted_boards, *short], planted_static)
+
+    played = [line for line in comp_lines(report, planted_static, top=1) if "core:" in line]
+
+    assert [line.split()[0] for line in played] == ["48.0%"]
 
 
 def test_describe_match_reports_mechanic_fields_and_no_player_identity():

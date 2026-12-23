@@ -10,7 +10,7 @@ import { delta, placementGap, trendCell, trendLine, windowText } from "js/figure
 import { showTip } from "js/hover.js";
 import { el, esc, pct, tipOf } from "js/html.js";
 import { fitWidth, MAXIMIZE } from "js/layout.js";
-import { hasTeamCodes, holdersOf, itemName, openedComp, traitName, unitOf } from "js/lookups.js";
+import { fullBoardRule, fullBoards, hasTeamCodes, holdersOf, itemName, openedComp, traitName, unitOf } from "js/lookups.js";
 import { planHtml } from "js/notes.js";
 import { offeredItems } from "js/planner.js";
 import { openInPlanner } from "js/planner-board.js";
@@ -96,8 +96,9 @@ export function renderDetail() {
 function detailHtml(comp) {
   const threeStar = (id) => comp.three_stars.includes(id);
   const picked = pickedFlex(comp);
+  const full = fullBoards(comp);
   const packageHtml = (p, key) => `<div class="package ${picked.has(key) ? "picked" : ""}" data-flex="${key}">${p.units.map((id) => unitTile(id, "m", { threeStar: threeStar(id) })).join("")}
-        <div class="figures" ${tipOf(`On ${pct(p.share)} of boards. Those boards place ${p.avg_placement.toFixed(2)} on average.`)}><b>${pct(p.share)}</b><br>${delta(p.avg_placement, comp.avg_placement)}</div></div>`;
+        <div class="figures" ${tipOf(`On ${pct(p.share)} of the comp's full boards. Those boards place ${p.avg_placement.toFixed(2)} on average, and all its full boards ${full.avg.toFixed(2)}.`)}><b>${pct(p.share)}</b><br>${delta(p.avg_placement, full.avg)}</div></div>`;
   const cost = (p) => Math.max(...p.units.map((id) => unitOf(id).cost));
   const slotHtml = (options, slot) =>
     options
@@ -114,11 +115,11 @@ function detailHtml(comp) {
   const team = teamUnits(comp);
   const teamNote = team.length > TEAM_PLACES ? `the first ${TEAM_PLACES} of ${team.length} units` : `${team.length} units`;
   const sharedSlots = comp.flex.some((options) => options.length > 1);
-  const shift = (s) => unitTile(s.unit, "m", { note: `On ${pct(s.share)} of boards at this level, ${pct(s.share_below)} a level below.` });
+  const shift = (s) => unitTile(s.unit, "m", { note: `On ${pct(s.share)} of full boards at this level, ${pct(s.share_below)} a level below.` });
   const levelUps = comp.level_ups
     .map(
       (up) => `<div class="level-up">
-        <b data-tip="${pct(up.share)} of boards, avg ${up.avg_placement.toFixed(2)}">Level ${up.level}</b>
+        <b data-tip="${pct(up.share)} of full boards, avg ${up.avg_placement.toFixed(2)}">Level ${up.level}</b>
         ${up.adds.length ? `<div class="row">${up.adds.map(shift).join("")}</div>` : ""}
         ${up.drops.length ? `<div class="out"><span class="note">goes out</span><div class="row">${up.drops.map(shift).join("")}</div></div>` : ""}
         ${up.adds.length || up.drops.length ? "" : `<span class="note">same units</span>`}
@@ -152,19 +153,18 @@ function detailHtml(comp) {
       (found) => `<div class="row">${itemIcon(found.component)}<span class="joint">→</span>${found.uses.map((item) => `<span class="use">${itemIcon(item)} ${esc(itemName(item))}</span>`).join("")}</div>`,
     )
     .join("");
-  const smallTiles = (swaps) => swaps.map((swap) => unitTile(swap.unit, "s", { note: `On ${pct(swap.share_with)} of boards with it, ${pct(swap.share_without)} without.` })).join("");
-  const onBoards = (special) => `On ${pct(special.share)} of the comp's boards.`;
-  // The snapshot gives the placement of the boards that hold an emblem or artifact. The comp's own
-  // average is the mean of those boards and the rest, weighted by the share, so the rest follows.
-  const placementWithout = (special, comp) =>
-    special.share < 1 ? (comp.avg_placement - special.share * special.avg_placement) / (1 - special.share) : null;
+  const smallTiles = (swaps) => swaps.map((swap) => unitTile(swap.unit, "s", { note: `On ${pct(swap.share_with)} of full boards with it, ${pct(swap.share_without)} without.` })).join("");
+  const onBoards = (special) => `On ${pct(special.share)} of the comp's full boards.`;
+  // The snapshot gives the placement of the full boards that hold an emblem or artifact. The average of
+  // all the full boards is the mean of those and the rest, weighted by the share, so the rest follows.
+  const placementWithout = (special) => (special.share < 1 ? (full.avg - special.share * special.avg_placement) / (1 - special.share) : null);
   // A line for each item, in columns that line up down the section under labels written once:
   // the item and how its boards place, the unit that holds it, the items that unit also holds,
   // and the units its boards play more and less often.
   const specialRows = comp.specials
     .map(
       (special) => `<span class="part special-item" ${tipOf(onBoards(special))}>${itemIcon(special.item, { note: onBoards(special) })}<span class="row-name">${esc(itemName(special.item))}</span>
-          <span class="figures">${placementGap(special.avg_placement, placementWithout(special, comp))}</span></span>
+          <span class="figures">${placementGap(special.avg_placement, placementWithout(special))}</span></span>
         <span class="part">${unitTile(special.holder, "s")}<span class="row-name">${esc(unitOf(special.holder).name)}</span><span class="note">${pct(special.holder_share)}</span></span>
         <span class="part">${special.beside.map((item) => itemIcon(item)).join("")}</span>
         <span class="part">${smallTiles(special.adds)}</span>
@@ -172,21 +172,24 @@ function detailHtml(comp) {
     )
     .join("");
   const specials = specialRows ? `<div class="specials">${["Item", "On", "With", "In", "Out"].map((label) => `<span class="special-label">${label}</span>`).join("")}${specialRows}</div>` : "";
+  const boardsNote = fullBoardRule()
+    ? `<p class="note" id="full-boards" ${tipOf("Most of the other boards lose. They say how the comp does, not what it is.")}>The tier and these figures count every board. The style, and everything else read from the comp's boards, comes from its ${full.boards.toLocaleString()} full boards: ${fullBoardRule()}. Those place ${full.avg.toFixed(2)} on average.</p>`
+    : "";
   return `<div id="sheet">
     <header><div class="title">${MAXIMIZE}<h1><span class="tier t${comp.tier}">${comp.tier}</span>${nameHtml(comp)}</h1>${nameStateHtml(comp)}
       ${hasTeamCodes() ? `<button id="copy-team" ${tipOf(teamCode(comp), `${teamNote}: the core and the picked flex units`)}>Copy team code</button>` : ""}
       <button id="open-planner" ${tipOf("Put this board on the planner: the core and the picked flex units, where they stand here.", "It replaces the planner's working board.")}>Open in planner</button></div>
-      <p class="stats"><b>${esc(comp.style)}</b> · avg <b>${comp.avg_placement.toFixed(2)}</b>${comp.avg_adjusted == null ? "" : ` <span ${tipOf("Its average placement among boards that ended at the same levels.")}>(level-adjusted <b>${comp.avg_adjusted.toFixed(2)}</b>)</span>`} · top 4 <b>${pct(comp.top4)}</b> · win <b>${pct(comp.win_rate)}</b> · play <b>${(comp.share * 100).toFixed(1)}%</b> · ${comp.boards.toLocaleString()} boards${comp.trend ? ` · <span>last ${windowText(snap().recent_days)} ${trendCell(comp)} ${trendLine(comp.trend)}</span>` : ""}</p>${categoriesHtml(comp)}</header>
+      <p class="stats"><b>${esc(comp.style)}</b> · avg <b>${comp.avg_placement.toFixed(2)}</b>${comp.avg_adjusted == null ? "" : ` <span ${tipOf("Its average placement among boards that ended at the same levels.")}>(level-adjusted <b>${comp.avg_adjusted.toFixed(2)}</b>)</span>`} · top 4 <b>${pct(comp.top4)}</b> · win <b>${pct(comp.win_rate)}</b> · play <b>${(comp.share * 100).toFixed(1)}%</b> · ${comp.boards.toLocaleString()} boards${comp.trend ? ` · <span>last ${windowText(snap().recent_days)} ${trendCell(comp)} ${trendLine(comp.trend)}</span>` : ""}</p>${boardsNote}${categoriesHtml(comp)}</header>
     <div class="flow">
       ${section("Core", `<div class="row">${comp.core.map((id) => unitTile(id, "l", { threeStar: threeStar(id) })).join("")}</div>`)}
       ${section("Traits", `<div class="row">${traits}</div>`, { width: "wraps" })}
       ${section("Flex", `<div class="row">${packages || `<span class="note">no regular flex units</span>`}</div>`, {
-        info: `Units the comp's boards add to its core, with the share of boards that hold each and how those boards place. Click one to put it in the team code, or to take it out.${
+        info: `Units the comp's boards add to its core, with the share of full boards that hold each and how those boards place, in green where they place better than all the comp's full boards. Click one to put it in the team code, or to take it out.${
           sharedSlots ? "\nUnits in one outline take one slot: a board rarely holds both. An arrow points to the costlier unit, which the cheaper one is played until." : ""
         }`,
       })}
       ${section("Level up", `<div class="levels">${levelUps || `<span class="note">no level above the usual one has enough boards</span>`}</div>`, {
-        info: "The units that come in at each level above the comp's usual one. A unit comes in when its share of boards rises 15 points from the level below, and goes out when it falls 15.\nHover a level or a unit for its figures. A higher level places better partly because only a winning player reaches it.",
+        info: "The units that come in at each level above the comp's usual one. A unit comes in when its share of full boards rises 15 points from the level below, and goes out when it falls 15.\nHover a level or a unit for its figures. A higher level places better partly because only a winning player reaches it.",
       })}
     </div>
     <div class="flow">
@@ -201,14 +204,14 @@ function detailHtml(comp) {
         ${spare ? `<div class="spare"><div class="note">the components it uses least go into</div>${spare}</div>` : ""}</div>`,
         {
           width: "narrow",
-          info: "Priority: the components to take first.\nThe table lists the items the comp's boards hold most, the unit that holds each, and the share of boards.\navg: how boards with the item place against boards without it. Negative is better. A correlation, not an effect.\nThe last rows list the two components the comp uses least and the items built with them.",
+          info: "Priority: the components to take first.\nThe table lists the items the comp's units hold most, the unit that holds each, and the share of full boards where that unit has it.\navg: how full boards place where that unit has the item, against full boards where it plays without the item. Negative is better. A correlation, not an effect.\nThe last rows list the two components the comp uses least and the items built with them.",
         },
       )}
       ${
         specials
           ? section("Emblems, artifacts", `<div>${specials}</div>`, {
               width: "rest",
-              info: "An emblem or artifact on 3% of the comp's boards or more.\navg: how boards with it place against the comp's other boards. Negative is better. A correlation, not an effect.\nItem: the emblem or artifact, and how its boards place.\nOn: the unit that holds it most, and the share of those boards where it does.\nWith: items that unit also holds.\nIn, Out: units those boards play more or less often, by 15 points.\nHover a figure or a unit for its shares.",
+              info: "An emblem or artifact on 3% of the comp's full boards or more.\navg: how boards with it place against the comp's other full boards. Negative is better. A correlation, not an effect.\nItem: the emblem or artifact, and how its boards place.\nOn: the unit that holds it most, and the share of those boards where it does.\nWith: items that unit also holds.\nIn, Out: units those boards play more or less often, by 15 points.\nHover a figure or a unit for its shares.",
             })
           : ""
       }
@@ -217,7 +220,7 @@ function detailHtml(comp) {
     ${section("Positioning", `<div>${boardHtml(comp)}</div>`)}
     ${section("Early boards", `<div class="early-boards">${earlyBoardsHtml(comp)}</div>`, { info: EARLY_INFO })}
     ${compBoardsHtml(comp) ? section("Saved boards", `<div class="saved-cards">${compBoardsHtml(comp)}</div>`, { info: "Boards saved from the planner for this comp.\nClick one to open it in the planner." }) : ""}
-    ${section("Notes", planHtml(comp), { info: "The first lines are the advice of TFT Academy's guide for the comp, where it has one: its tips, a line for each stage, and the kinds of augment to take first.\nThe lines after them are derived from the comp's boards: its item priority, its carry's item group, what it three-stars and the levels its boards end at.\nWhen the page can save, type a line and press Enter to add it, and use a line's buttons to reword or remove it. A derived line you leave alone keeps following the data." })}
+    ${section("Notes", planHtml(comp), { info: "The first lines are the advice of TFT Academy's guide for the comp, where it has one: its tips, a line for each stage, and the kinds of augment to take first.\nThe lines after them come from the data. The comp's full boards say which components to take, when to roll and the levels they end at. The cheaper units that can hold its carry's items come from every board, not only this comp's.\nWhen the page can save, type a line and press Enter to add it, and use a line's buttons to reword or remove it. A derived line you leave alone keeps following the data." })}
     </div>`;
 }
 
