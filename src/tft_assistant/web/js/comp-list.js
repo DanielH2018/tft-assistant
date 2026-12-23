@@ -180,7 +180,8 @@ export function startCompList() {
       });
   });
   document.addEventListener("keydown", (event) => {
-    if (event.target.closest("#detail") && event.target.matches("input, textarea")) return;
+    // The arrow keys belong to a part of the page that used them, a menu, or a text the comp's page edits.
+    if (event.defaultPrevented || event.target.matches("select, #detail :is(input, textarea)")) return;
     if (state.view === "comps" && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
       event.preventDefault();
       move(event.key === "ArrowDown" ? 1 : -1);

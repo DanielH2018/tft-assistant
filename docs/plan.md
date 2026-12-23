@@ -452,7 +452,8 @@ filters leave holds it, so taking a suggestion never empties the list.
 
 The arrow keys move through the suggestions, Enter or Tab takes the marked one as a kept
 filter, a click takes any, and Escape closes them. Enter with none marked keeps the typed text,
-as before.
+as before. While names are suggested the arrow keys leave the comp list alone, and a focused menu,
+such as the patch menu, keeps them too.
 
 ### Filtering the item groups
 

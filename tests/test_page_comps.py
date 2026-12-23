@@ -121,6 +121,31 @@ def test_the_filter_box_suggests_names_and_takes_the_marked_one(app):
     shows(app, ["Grove Brindle"])
 
 
+def test_the_arrow_keys_move_through_the_suggestions_and_not_the_comps(app):
+    type_filter(app, "reef")
+    shows(app, ["Ember Cinder", "Tide Riptide"])
+
+    app.page.keyboard.press("ArrowDown")
+
+    expect(app.page.locator("#suggestions li.on .suggest-name")).to_have_text("Reef")
+    expect(app.detail.locator("h1")).to_contain_text("Ember Cinder")
+
+    app.page.keyboard.press("Escape")
+    app.page.keyboard.press("ArrowDown")
+    expect(app.detail.locator("h1")).to_contain_text("Tide Riptide")
+
+
+def test_the_arrow_keys_change_the_focused_patch_menu(app):
+    menu = app.page.locator("#selection")
+    menu.focus()
+
+    app.page.keyboard.press("ArrowDown")
+
+    expect(menu.locator("option:checked")).to_have_text("Patch 99.1")
+    expect(app.page.locator("#health")).to_contain_text("1,160 boards")
+    expect(app.detail.locator("h1")).to_contain_text("Ember Cinder")
+
+
 def test_a_comp_opens_to_its_subcomps_and_a_switch_opens_every_comp(app):
     tide = app.comp("Tide Riptide")
     subcomps = app.page.locator("#comps li.sub")
