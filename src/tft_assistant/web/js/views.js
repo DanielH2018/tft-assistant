@@ -1,7 +1,7 @@
 // The tabs, and what drawing the open one takes.
 
 import { renderAugments } from "js/augments-tab.js";
-import { renderComps, visibleComps } from "js/comp-list.js";
+import { isListed, renderComps, visibleComps } from "js/comp-list.js";
 import { renderExplorer } from "js/explorer.js";
 import { hoursAgo } from "js/figures.js";
 import { filterKeys, renderFilters } from "js/filter-box.js";
@@ -70,9 +70,10 @@ export function render() {
   el("health").textContent = `${s.boards.toLocaleString()} boards · ${pct(s.unclassified)} unclassified · ${age}${floor}`;
   el("health").title = ranks.length ? "The latest crawl found too few players in Master and above, so it read lower ranks too." : "";
   // Every view has an open comp, the one the comps tab shows: a click that opens a comp from
-  // another tab changes it and goes there.
+  // another tab changes it and goes there. A comp the list leaves out opens by itself only when a
+  // filter finds no other.
   const comps = visibleComps();
-  if (!comps.some((comp) => comp.id === state.comp)) state.comp = comps.length ? comps[0].id : null;
+  if (!comps.some((comp) => comp.id === state.comp)) state.comp = (comps.find(isListed) || comps[0])?.id ?? null;
   const views = { items: renderItems, planner: renderPlanner, explorer: renderExplorer, augments: renderAugments, meta: renderMeta };
   (views[state.view] || renderComps)();
 }

@@ -93,6 +93,7 @@ const showAdjusted = (shown) => {
   if (!shown && state.sort === "adj") Object.assign(state, { sort: "avg", column: "c-avg num" });
   if (!shown && state.statSort === "adj") state.statSort = "avg";
   if (!shown && state.exploreSort === "adj") state.exploreSort = "avg";
+  if (!shown && state.pairSort === "adj") state.pairSort = "avg";
 };
 const HIDE_NAMES = "tft-assistant.hide-names";
 const showNames = (shown) => {

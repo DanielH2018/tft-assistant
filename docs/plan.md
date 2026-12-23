@@ -278,7 +278,7 @@ its level (`context.py`). Adjusted, the five-cost units average 4.73 and the one
 figure in the browser, against the boards of its file.
 
 The header's "level-adjusted" switch adds a column, Adj, beside the Avg column of the comp
-list, the item stats and the explorer's tables. Avg is always the measured average, and each
+list, the item stats, the two-item table and the explorer's tables. Avg is always the measured average, and each
 table sorts by either. A comp's page shows both. The switch replaced the Avg column's figure
 for eight releases, until the owner asked to keep the measured average in view. Tiers, top 4 and win rates stay as measured. A subcomp, a flex package and an item of a
 comp's priority have no adjusted figure.
@@ -433,7 +433,8 @@ counts toward no item group, as before; it is only listed for the units that wea
 With two items picked, the pane lists the boards that hold both, from the explorer's board
 file, as a table. A row is a pair of holders: one unit that holds both items, or two units that
 hold one each, both drawn. Its columns are the pair's share of the boards with both items, its
-placement, the delta from all those boards, its top 4 and win rates and its boards. A column
+placement, the delta from all those boards, its top 4 and win rates and its boards. The
+"level-adjusted" switch adds Adj after the placement, as in the explorer's tables. A column
 sorts both ways, as the comp list's do, and the pane's filter box narrows the rows. A pair needs
 ten boards and 1% of the boards with both. The rows were cards until the owner asked for a table. The owner asked for both
 items on a board, not either, on 2026-11-28. A page opened from a file has no board file, so
@@ -452,7 +453,8 @@ filters leave holds it, so taking a suggestion never empties the list.
 
 The arrow keys move through the suggestions, Enter or Tab takes the marked one as a kept
 filter, a click takes any, and Escape closes them. Enter with none marked keeps the typed text,
-as before.
+as before. While names are suggested the arrow keys leave the comp list alone, and a focused menu,
+such as the patch menu, keeps them too.
 
 ### Filtering the item groups
 
@@ -642,7 +644,8 @@ Two switches sit under the filter box, and the browser keeps both.
 switch asks for it. On the 18.7 matches that is 6 of 26 comps, and the switch's label counts
 them. The smallest, 68 boards, read as an A tier comp on the default list. The switch changes
 the list only: a filter, the Items tab and the planner still read every comp, and a comp opened
-from another tab opens although the list leaves it out.
+from another tab opens although the list leaves it out. The arrow keys pass over the comps the
+list leaves out, and the page opens on the first comp the list shows.
 
 **Expand all subcomps.** A subcomp is a whole board of a comp: its core and the units that fill
 the places the core leaves at the comp's level. A level 8 comp with a core of four has subcomps
@@ -1080,7 +1083,9 @@ A filter is a unit, an item, a trait (`4 elderwood` asks for that count), `level
 `unit: item` for a unit that holds an item. A unit takes a star level, `3 star yunara` or
 `yunara 3*`, also before a colon. With one unit in the filters a fourth table lists that
 unit's star levels. There is no filter for boards without a thing: the owner declined one on
-2026-11-28. A filter that names nothing is struck through and
+2026-11-28. Two units can share a name, as Set 19's two Akalis do. The explorer then names each with
+a trait only it has, `Akali (True Damage)`, in its rows, its filters and its suggestions. The bare
+name still finds one of them. A filter that names nothing is struck through and
 ignored. The side panel shows the boards that pass, with their average placement, top 4 and win
 rates. The pane has three tables, Units, Items and Traits. A row gives its play rate under the
 filter, its placement, the difference from the average of the boards that pass, top 4 and win.

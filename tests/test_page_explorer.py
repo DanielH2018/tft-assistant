@@ -50,6 +50,7 @@ def holds(unit, item):
         ("level 9", lambda board: board.level == 9),
         ("cinder", lambda board: any(unit.character_id == "Cinder" for unit in board.units)),
         ("star staff", lambda board: any(holds(unit, "Star Staff") for unit in board.units)),
+        ("hunter's fang", lambda board: any(holds(unit, "Hunter's Fang") for unit in board.units)),
         ("cinder: longshot", lambda board: any(unit.character_id == "Cinder" and holds(unit, "Longshot") for unit in board.units)),
         ("3 star brindle", lambda board: any(unit.character_id == "Brindle" and unit.stars == 3 for unit in board.units)),
         ("brindle 2*", lambda board: any(unit.character_id == "Brindle" and unit.stars == 2 for unit in board.units)),
@@ -100,6 +101,41 @@ def test_a_click_on_a_row_adds_it_to_the_filters(explorer):
 
     expect(explorer.page.locator("#chips .filter-chip")).to_have_text([re.compile("Leviathan"), re.compile("4 Storm")])
     expect(row(explorer, "Units", "Leviathan")).to_have_count(0)
+
+
+def test_a_clicked_items_name_reads_as_it_does_in_its_row(explorer):
+    row(explorer, "Items", "Hunter's Fang").click()
+
+    expect(explorer.page.locator("#chips .filter-chip")).to_have_text([re.compile("^Hunter's Fang")])
+    expect_boards(explorer, [board for board in explorer.site.boards[0] if any(holds(unit, "Hunter's Fang") for unit in board.units)])
+
+
+def test_units_that_share_a_name_are_filters_of_their_own(app):
+    """Kelp takes Flint's name. Both are Duelists, so their origins tell them apart."""
+
+    def share_a_name(route):
+        reply = route.fetch()
+        page = reply.text().replace('"name":"Kelp"', '"name":"Flint"')
+        route.fulfill(response=reply, body=page)
+
+    app.page.route(f"{app.address}/", share_a_name)
+    app.load()
+    app.tab("Explorer")
+    fielding = lambda name: [board for board in app.site.boards[0] if any(unit.character_id == name for unit in board.units)]
+    chip = app.page.locator("#chips .filter-chip")
+
+    for unit, name in (("Kelp", "Flint (Tide)"), ("Flint", "Flint (Ember)")):
+        table(app, "Units").locator("tbody tr", has=app.page.locator(f'[data-unit="{unit}"]')).click()
+        expect_boards(app, fielding(unit))
+        expect(chip).to_have_text([re.compile(re.escape(name))])
+        expect(table(app, f"Items on {name}")).to_be_visible()
+        chip.get_by_role("button").click()
+
+    keep_filter(app, "2 star flint (tide)")
+    expect_boards(app, [board for board in fielding("Kelp") if any(unit.character_id == "Kelp" and unit.stars == 2 for unit in board.units)])
+
+    app.page.locator("#filter").press_sequentially("flint")
+    expect(app.page.locator("#suggestions .suggest-name")).to_have_text(["Flint (Ember)", "Flint (Tide)"])
 
 
 def test_a_column_sorts_the_tables_both_ways(explorer):

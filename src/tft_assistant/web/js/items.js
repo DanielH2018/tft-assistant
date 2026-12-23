@@ -91,8 +91,8 @@ function itemStatsHtml() {
     .filter((stat) => state.statKind !== "emblem" || state.emblemCraft === null || stat.has_recipe === state.emblemCraft)
     .sort((a, b) => (state.statAscending ? -1 : 1) * order(a, b))
     .map(
-      (stat) => `<tr data-slam="${esc(stat.item)}" data-name="${itemName(stat.item).toLowerCase()}" class="${state.items.includes(stat.item) ? "picked" : ""}" ${tipOf(`On ${stat.boards.toLocaleString()} boards. Click to list the units that hold it.`)}>
-        <td><span class="stat-item">${itemIcon(stat.item)} ${itemName(stat.item)}</span></td>
+      (stat) => `<tr data-slam="${esc(stat.item)}" data-name="${esc(itemName(stat.item).toLowerCase())}" class="${state.items.includes(stat.item) ? "picked" : ""}" ${tipOf(`On ${stat.boards.toLocaleString()} boards. Click to list the units that hold it.`)}>
+        <td><span class="stat-item">${itemIcon(stat.item)} ${esc(itemName(stat.item))}</span></td>
         <td><span class="stat-holders">${stat.kind === "other" ? "" : itemHolders(stat.item).slice(0, STAT_HOLDERS).map((id) => unitTile(id, "s")).join("")}</span></td>
         <td class="num">${stat.avg_placement.toFixed(2)}</td><td class="num adj">${adjusted(stat)}</td><td class="num">${pct(stat.top4)}</td>
         <td class="num">${pct(stat.win_rate)}</td><td class="num">${(stat.share * 100).toFixed(1)}%</td>

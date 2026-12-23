@@ -1,6 +1,5 @@
 // What the open snapshot says of a unit, an item, a trait, an augment or a comp, by its id.
 
-import { esc } from "js/html.js";
 import { snap, state } from "js/state.js";
 
 export const unitOf = (id) => snap().units[id] || { name: id, cost: 0, traits: [] };
@@ -17,7 +16,7 @@ export function itemHolders(item) {
   }
   return [...shares].sort((a, b) => b[1] - a[1]).slice(0, TIP_HOLDERS).map(([id]) => id);
 }
-export const itemName = (id) => esc((snap().items[id] || { name: id }).name);
+export const itemName = (id) => (snap().items[id] || { name: id }).name;
 export const augmentOf = (id) => (snap().augments || {})[id];
 export const compOf = (id) => snap().comps.find((comp) => comp.id === id);
 // The comp the reader has open, or undefined when the filters leave none.

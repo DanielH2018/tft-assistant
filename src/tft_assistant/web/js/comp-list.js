@@ -53,7 +53,7 @@ state.expandAll = localStorage.getItem(EXPAND_ALL) === "1";
 // The comps whose rows differ from what the second switch says: opened while it is off, or
 // closed while it is on.
 state.flipped = new Set();
-const isListed = (comp) => state.lowPlay || comp.share >= LOW_PLAY;
+export const isListed = (comp) => state.lowPlay || comp.share >= LOW_PLAY;
 
 // A subcomp is a whole board of the comp: its core and the units that fill the places the core
 // leaves at the comp's level. The snapshot lists the commonest, most played first. Two subcomps
@@ -135,8 +135,9 @@ const COLUMNS = [
   ["Trend", "trend", "c-trend num"],
 ];
 
+// The open comp keeps its place in the order when the list leaves it out, so a step goes to its neighbour.
 function move(step) {
-  const comps = visibleComps();
+  const comps = visibleComps().filter((comp) => isListed(comp) || comp.id === state.comp);
   const index = comps.findIndex((comp) => comp.id === state.comp);
   const next = comps[Math.min(comps.length - 1, Math.max(0, index + step))];
   if (next) {
@@ -179,7 +180,8 @@ export function startCompList() {
       });
   });
   document.addEventListener("keydown", (event) => {
-    if (event.target.closest("#detail") && event.target.matches("input, textarea")) return;
+    // The arrow keys belong to a part of the page that used them, a menu, or a text the comp's page edits.
+    if (event.defaultPrevented || event.target.matches("select, #detail :is(input, textarea)")) return;
     if (state.view === "comps" && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
       event.preventDefault();
       move(event.key === "ArrowDown" ? 1 : -1);

@@ -1,14 +1,13 @@
 // The Explorer tab: how units, items and traits do on the boards that pass its filters.
 
-import { EXPLORE_COLUMNS, explored, loadExplorer, tally } from "js/explorer-boards.js";
-import { boardPasses, exploreCondition } from "js/explorer-filters.js";
-import { ADJ_TIP, deltaCell } from "js/figures.js";
+import { columnCells, columnHeadings, columnOrder, explored, loadExplorer, tally } from "js/explorer-boards.js";
+import { boardPasses, exploreCondition, explorerName } from "js/explorer-filters.js";
 import { renderFilters } from "js/filter-box.js";
 import { showTip } from "js/hover.js";
 import { el, esc, pct, tipOf } from "js/html.js";
 import { KINDS } from "js/items.js";
 import { fitWidth, MAXIMIZE } from "js/layout.js";
-import { itemName, traitName, unitOf } from "js/lookups.js";
+import { itemName, traitName } from "js/lookups.js";
 import { snap, state } from "js/state.js";
 import { itemIcon, traitCard, unitTile } from "js/tiles.js";
 
@@ -38,29 +37,18 @@ function exploreStats(boards, holder, starred) {
 }
 // One table of the explorer. `show` gives a row's picture and name, and `ask` the filter a click adds.
 function exploreTable(title, counts, total, show, ask) {
-  const overall = total[1] / total[0];
-  // An adjusted average is a distance from the boards of the same level, shown from the average of every board.
-  const base = explored.get(snap().explorer).overall;
   const floor = Math.max(EXPLORE_BOARDS, EXPLORE_SHARE * total[0]);
-  const order = EXPLORE_COLUMNS.find(([key]) => key === state.exploreSort)[2];
+  const order = columnOrder(state.exploreSort);
   const rows = [...counts]
     .filter(([, row]) => row[0] >= floor)
     .sort((a, b) => (state.exploreAscending ? -1 : 1) * order(a, b))
     .slice(0, EXPLORE_ROWS)
-    .map(([key, row]) => {
-      const avg = row[1] / row[0];
-      const apart = avg - overall;
-      return `<tr data-explore="${esc(ask(key))}" ${tipOf(`On ${row[0].toLocaleString()} of these ${total[0].toLocaleString()} boards.`, "Click to add it to the filters.")}>
+    .map(
+      ([key, row]) => `<tr data-explore="${esc(ask(key))}" ${tipOf(`On ${row[0].toLocaleString()} of these ${total[0].toLocaleString()} boards.`, "Click to add it to the filters.")}>
         <td><span class="explore-name">${show(key)}</span></td>
-        <td>${pct(row[0] / total[0])}</td>
-        <td>${avg.toFixed(2)}</td><td class="adj">${(base + row[4] / row[0]).toFixed(2)}</td>${deltaCell(apart)}
-        <td>${pct(row[2] / row[0])}</td><td>${pct(row[3] / row[0])}</td></tr>`;
-    });
-  const head = EXPLORE_COLUMNS.map(([key, label]) => {
-    const arrow = key === state.exploreSort ? `<span class="arrow">${state.exploreAscending ? "▲" : "▼"}</span>` : "";
-    const tip = key === "delta" ? tipOf("The average placement less that of all these boards.") : key === "adj" ? tipOf(ADJ_TIP) : "";
-    return `<th class="${key === "adj" ? "adj" : ""} ${key === state.exploreSort ? "sorted" : ""}" ${tip}><button data-explore-sort="${key}">${label}${arrow}</button></th>`;
-  }).join("");
+        ${columnCells(row, total)}</tr>`,
+    );
+  const head = columnHeadings("data-explore-sort", state.exploreSort, state.exploreAscending, "all these boards");
   return `<table class="explore-table"><caption>${title}</caption><thead><tr><th></th>${head}</tr></thead>
     <tbody>${rows.join("") || `<tr><td colspan="7" class="note">Nothing is on ${Math.ceil(floor)} of these boards.</td></tr>`}</tbody></table>`;
 }
@@ -91,12 +79,12 @@ export function renderExplorer() {
   // A unit the filters name is on every board that passes, so its row would say nothing.
   for (const id of one) units.delete(id);
   const whose = one.length === 1
-    ? `<label class="switch" ${tipOf("On: only the items that unit holds. Off: the items any unit on the board holds.")}><input id="explore-holder" type="checkbox" ${state.exploreHolder ? "checked" : ""}><i></i>Items on ${esc(unitOf(one[0]).name)} only</label>`
+    ? `<label class="switch" ${tipOf("On: only the items that unit holds. Off: the items any unit on the board holds.")}><input id="explore-holder" type="checkbox" ${state.exploreHolder ? "checked" : ""}><i></i>Items on ${esc(explorerName(one[0]))} only</label>`
     : "";
   const traitOf = (key) => key.slice(key.indexOf(" ") + 1);
   // The two long tables fill the page. The short ones go under the figures in the list pane,
   // which is otherwise empty below them.
-  const short = `${one.length === 1 ? exploreTable(`${esc(unitOf(one[0]).name)} by stars`, levels, all, (stars) => `${unitTile(one[0], "s")}${"★".repeat(stars)}`, (stars) => `${stars} star ${unitOf(one[0]).name}`) : ""}
+  const short = `${one.length === 1 ? exploreTable(`${esc(explorerName(one[0]))} by stars`, levels, all, (stars) => `${unitTile(one[0], "s")}${"★".repeat(stars)}`, (stars) => `${stars} star ${explorerName(one[0])}`) : ""}
     ${exploreTable("Traits", traits, all, (key) => ((s.traits[traitOf(key)] || {}).icon ? `<img src="${esc(s.traits[traitOf(key)].icon)}" alt="" ${traitCard(traitOf(key), { count: parseInt(key, 10) })}>${parseInt(key, 10)} ${esc(traitName(traitOf(key)))}` : `${parseInt(key, 10)} ${esc(traitName(traitOf(key)))}`), (key) => `${parseInt(key, 10)} ${traitName(traitOf(key))}`)}`;
   el("explore").innerHTML = all[0]
     ? `<p class="big">${all[0].toLocaleString()} boards</p>
@@ -109,8 +97,8 @@ export function renderExplorer() {
   const kindButtons = `<span class="stat-kinds">${KINDS.map(([kind, label]) => `<button data-explore-kind="${kind || ""}" class="${kind === state.exploreKind ? "on" : ""}">${label}</button>`).join("")}</span>`;
   const tables = all[0]
     ? `<div class="explore-tables">
-        ${exploreTable("Units", units, all, (id) => `${unitTile(id, "s")}<span class="row-name">${esc(unitOf(id).name)}</span>`, (id) => unitOf(id).name)}
-        ${exploreTable(`${holder ? `Items on ${esc(unitOf(holder).name)}` : "Items"}${kindButtons}`, ofKind, all, (item) => `${itemIcon(item)}<span class="row-name">${itemName(item)}</span>`, (item) => (holder ? `${unitOf(holder).name}: ${itemName(item)}` : itemName(item)))}
+        ${exploreTable("Units", units, all, (id) => `${unitTile(id, "s")}<span class="row-name">${esc(explorerName(id))}</span>`, explorerName)}
+        ${exploreTable(`${holder ? `Items on ${esc(explorerName(holder))}` : "Items"}${kindButtons}`, ofKind, all, (item) => `${itemIcon(item)}<span class="row-name">${esc(itemName(item))}</span>`, (item) => (holder ? `${explorerName(holder)}: ${itemName(item)}` : itemName(item)))}
       </div>`
     : `<p class="empty">Remove a filter to see boards.</p>`;
   el("detail").innerHTML = shell(tables);

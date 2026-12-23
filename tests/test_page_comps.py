@@ -121,6 +121,31 @@ def test_the_filter_box_suggests_names_and_takes_the_marked_one(app):
     shows(app, ["Grove Brindle"])
 
 
+def test_the_arrow_keys_move_through_the_suggestions_and_not_the_comps(app):
+    type_filter(app, "reef")
+    shows(app, ["Ember Cinder", "Tide Riptide"])
+
+    app.page.keyboard.press("ArrowDown")
+
+    expect(app.page.locator("#suggestions li.on .suggest-name")).to_have_text("Reef")
+    expect(app.detail.locator("h1")).to_contain_text("Ember Cinder")
+
+    app.page.keyboard.press("Escape")
+    app.page.keyboard.press("ArrowDown")
+    expect(app.detail.locator("h1")).to_contain_text("Tide Riptide")
+
+
+def test_the_arrow_keys_change_the_focused_patch_menu(app):
+    menu = app.page.locator("#selection")
+    menu.focus()
+
+    app.page.keyboard.press("ArrowDown")
+
+    expect(menu.locator("option:checked")).to_have_text("Patch 99.1")
+    expect(app.page.locator("#health")).to_contain_text("1,160 boards")
+    expect(app.detail.locator("h1")).to_contain_text("Ember Cinder")
+
+
 def test_a_comp_opens_to_its_subcomps_and_a_switch_opens_every_comp(app):
     tide = app.comp("Tide Riptide")
     subcomps = app.page.locator("#comps li.sub")
@@ -142,6 +167,34 @@ def test_the_arrow_keys_open_the_next_comp_and_the_one_before(app):
 
     app.page.keyboard.press("ArrowUp")
     expect(app.detail.locator("h1")).to_contain_text("Ember Cinder")
+
+
+def test_the_page_opens_on_a_listed_comp(app):
+    """Mystic Elder places best, and under 1% of boards play it."""
+    expect(app.detail.locator("h1")).to_contain_text("Ember Cinder")
+
+
+def test_the_arrow_keys_pass_over_a_comp_the_list_leaves_out(app):
+    """Mystic Elder comes after Storm Monsoon by play rate."""
+    app.page.locator("#head").get_by_role("button", name="Play").click()
+    app.open_comp("Storm Monsoon")
+
+    app.page.keyboard.press("ArrowDown")
+
+    expect(app.page.locator("#comps li.selected")).to_contain_text("Storm Monsoon")
+    expect(app.detail.locator("h1")).to_contain_text("Storm Monsoon")
+
+
+def test_the_arrow_keys_step_from_a_comp_the_list_leaves_out_to_its_neighbour(app):
+    app.page.get_by_text("Show low play rate comps").click()
+    app.page.locator("#head").get_by_role("button", name="Play").click()
+    app.open_comp("Mystic Elder")
+    app.page.get_by_text("Show low play rate comps").click()
+    expect(app.detail.locator("h1")).to_contain_text("Mystic Elder")
+
+    app.page.keyboard.press("ArrowUp")
+
+    expect(app.detail.locator("h1")).to_contain_text("Storm Monsoon")
 
 
 def test_a_comps_page_gives_its_core_traits_key_units_items_and_level_ups(app):
