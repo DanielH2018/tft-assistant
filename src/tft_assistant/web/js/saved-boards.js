@@ -2,7 +2,7 @@
 
 import { miniBoardHtml } from "js/boards.js";
 import { EARLY_STAGES, ownEarly } from "js/early-boards.js";
-import { edits, putEdits } from "js/edits.js";
+import { edits, problemOf, putEdits } from "js/edits.js";
 import { el, esc, tipOf } from "js/html.js";
 import { compOf } from "js/lookups.js";
 import { openPlanner, plannerBoard, plannerEmblems } from "js/planner-board.js";
@@ -31,20 +31,19 @@ export function allSaved() {
     .sort((a, b) => Number(a === NO_COMP) - Number(b === NO_COMP))
     .flatMap((id) => savedBoards(id).map((board, place) => [id, place, board]));
 }
+let changed = NO_COMP;
+// Why the last change of the saved boards was not kept, for the line beside the Save button.
+export const boardsProblem = () => problemOf(changed, "boards");
 function putBoards(compId, boards) {
-  return putEdits(compId, { boards: boards.length ? JSON.stringify(boards) : "" })
-    .then(render)
-    .catch((error) => {
-      const shown = el("save-state");
-      if (shown) shown.textContent = `not saved: ${error.message}`;
-    });
+  changed = compId;
+  putEdits(compId, { boards: boards.length ? JSON.stringify(boards) : "" }, render);
 }
 function savePlanned() {
   // The form offers the comps of the open patch, so a comp only another patch has reads "no comp".
   const compId = compOf(state.saveComp) ? state.saveComp : NO_COMP;
   const entry = { name: state.saveName.trim() || "Board", stage: state.saveStage, units: plannerBoard(), emblems: plannerEmblems() };
   const boards = savedBoards(compId).filter((board) => board.name !== entry.name || board.stage !== entry.stage);
-  return putBoards(compId, [...boards, entry]);
+  putBoards(compId, [...boards, entry]);
 }
 function loadSaved(compId, place) {
   const board = savedBoards(compId)[place];

@@ -81,19 +81,17 @@ def test_two_quick_clicks_in_the_picker_leave_the_list_another_page_saved(app):
     app.page.on("request", lambda request: request.method == "PUT" and sent.append(request.post_data_json))
     app.edit_elsewhere("Ember Cinder", augments="Odd Relic")
 
-    # A slow network, so the third click comes while the page still answers the first two.
+    app.slow_network()
     app.page.evaluate("""() => {
-        const { fetch } = window;
-        window.fetch = (...asked) => new Promise((done) => setTimeout(done, 600)).then(() => fetch(...asked));
         for (const id of ["Second Dawn", "High Water"]) document.querySelector(`#picker-grid [data-picker-toggle="${id}"]`).click();
     }""")
 
     expect(chosen).to_have_text([re.compile("Odd Relic")])
-    # Saves run in order, so once this one is answered the two before it have ended.
+    expect(app.page.locator("#picker-chosen")).to_contain_text("not saved: another page changed this first")
     with app.page.expect_response(lambda reply: reply.request.method == "PUT"):
         app.page.locator('#picker-grid [data-picker-toggle="Kindling"]').click()
     expect(chosen).to_have_text([re.compile("Odd Relic"), re.compile("Kindling")])
-    assert sent == [{"augments": "Odd Relic,Kindling"}]
+    assert [save["augments"]["text"] for save in sent] == ["Kindling,Kelp Reef,Second Dawn", "Odd Relic,Kindling"]
     assert app.stored("Ember Cinder")["augments"] == "Odd Relic,Kindling"
 
 

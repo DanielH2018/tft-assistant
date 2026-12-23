@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import sqlite3
 import threading
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from tft_assistant.paths import state_path
@@ -34,6 +35,15 @@ CREATE TABLE IF NOT EXISTS edits (
 """
 
 
+class Conflict(Exception):
+    """The store holds a text that the writer has not seen, so nothing was written."""
+
+    def __init__(self, held: dict[str, str]) -> None:
+        super().__init__(f"the store holds other text in {sorted(held)}")
+        self.held = held
+        """What the store holds of each field the writer sent."""
+
+
 class Edits:
     def __init__(self, path: Path | str = DEFAULT_PATH) -> None:
         if path != ":memory:":
@@ -53,19 +63,34 @@ class Edits:
             found.setdefault(comp_id, {})[field] = value
         return found
 
-    def put(self, set_number: int, comp_id: str, field: str, value: str) -> None:
-        """Set one field of one comp's edit. An empty text removes the field.
+    def put(
+        self, set_number: int, comp_id: str, fields: Mapping[str, str], seen: Mapping[str, Sequence[str]] | None = None
+    ) -> None:
+        """Set fields of one comp's edit, all of them or none. An empty text removes its field.
+
+        `seen` is, for a field, the texts the writer knows the store may hold. The field is written
+        only over one of them or over the text being written, compared and written in one
+        transaction. A field `seen` lacks is written over any text.
 
         Raises:
-            ValueError: `field` is not one of `FIELDS`, or the text is longer than the field takes.
+            ValueError: a field is not one of `FIELDS`, or its text is longer than it takes.
+            Conflict: the store holds a text the writer has not seen.
         """
-        if field not in FIELDS:
-            raise ValueError(f"an edit has no field {field!r}; it has {sorted(FIELDS)}")
-        if len(value) > FIELDS[field]:
-            raise ValueError(f"{field} takes {FIELDS[field]} characters, and this text has {len(value)}")
-        key = [set_number, comp_id, field]
+        for field, text in fields.items():
+            if field not in FIELDS:
+                raise ValueError(f"an edit has no field {field!r}; it has {sorted(FIELDS)}")
+            if len(text) > FIELDS[field]:
+                raise ValueError(f"{field} takes {FIELDS[field]} characters, and this text has {len(text)}")
+        seen = seen or {}
         with self._lock, self._db:
-            if value:
-                self._db.execute("INSERT OR REPLACE INTO edits VALUES (?, ?, ?, ?)", [*key, value])
-            else:
-                self._db.execute("DELETE FROM edits WHERE set_number = ? AND comp_id = ? AND field = ?", key)
+            self._db.execute("BEGIN IMMEDIATE")
+            rows = self._db.execute("SELECT field, value FROM edits WHERE set_number = ? AND comp_id = ?", [set_number, comp_id])
+            stored = dict(rows.fetchall())
+            held = {field: stored.get(field, "") for field in fields}
+            if any(held[field] not in (*seen[field], text) for field, text in fields.items() if field in seen):
+                raise Conflict(held)
+            for field, text in fields.items():
+                if text:
+                    self._db.execute("INSERT OR REPLACE INTO edits VALUES (?, ?, ?, ?)", [set_number, comp_id, field, text])
+                else:
+                    self._db.execute("DELETE FROM edits WHERE set_number = ? AND comp_id = ? AND field = ?", [set_number, comp_id, field])

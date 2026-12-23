@@ -10,6 +10,8 @@ the icons of its own build, so a browser asks whether the page changed each time
 
     GET /api/edits/<set>              every edit of the set: {comp id: {field: text}}
     PUT /api/edits/<set>/<comp id>    {field: text, ...}; an empty text removes the field
+                                      {field: {"text": text, "seen": [text, ...]}} writes over the
+                                      texts in `seen` alone; over any other, 409 with {field: text held}
     GET /api/health                   200 once the site has a page, 503 before
 
 A probe asks `/api/health`, not the page. The page is megabytes, and a prober that reads the
@@ -39,13 +41,14 @@ import httpx
 
 from tft_assistant import build
 from tft_assistant.build import render_page, snapshots_of, web_stamp
-from tft_assistant.edits import Edits
+from tft_assistant.edits import Conflict, Edits
 from tft_assistant.explorer import EXPLORER_DIR
 from tft_assistant.icons import ICON_DIR
 
 _SET_EDITS = re.compile(r"/api/edits/(\d{1,4})")
 _COMP_EDITS = re.compile(r"/api/edits/(\d{1,4})/([0-9a-f]{10})")
-_LARGEST_BODY = 64 * 1024
+_LARGEST_BODY = 256 * 1024
+"""Room for the longest field and the texts a page has seen of it, at three bytes a character."""
 
 _LIVE_RELOAD = """<script>
 (() => {
@@ -66,6 +69,27 @@ _LIVE_RELOAD = """<script>
 })();
 </script>
 """
+
+
+def _sent_edit(body: bytes) -> tuple[dict[str, str], dict[str, list[str]]]:
+    """The texts of a PUT by field, and the texts the page has seen for each field that says.
+
+    A page of a release before 0.2.55 sends a text alone, and says nothing of what it has seen.
+
+    Raises:
+        ValueError: the body is not an edit.
+    """
+    sent = json.loads(body)
+    if not isinstance(sent, dict):
+        raise ValueError("send one object of field names and texts")
+    told = {field: value for field, value in sent.items() if isinstance(value, dict)}
+    texts = {**sent, **{field: value.get("text") for field, value in told.items()}}
+    seen = {field: value.get("seen") for field, value in told.items()}
+    if not all(isinstance(text, str) for text in texts.values()):
+        raise ValueError("send one object of field names and texts")
+    if not all(isinstance(known, list) and all(isinstance(text, str) for text in known) for known in seen.values()):
+        raise ValueError("send the texts a page has seen as a list")
+    return texts, seen
 
 
 class _Handler(SimpleHTTPRequestHandler):
@@ -121,11 +145,10 @@ class _Handler(SimpleHTTPRequestHandler):
             self._reply(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"error": f"a body is {_LARGEST_BODY} bytes at most"})
             return
         try:
-            fields = json.loads(self.rfile.read(length))
-            if not isinstance(fields, dict) or not all(isinstance(text, str) for text in fields.values()):
-                raise ValueError("send one object of field names and texts")
-            for field, text in fields.items():
-                self._edits.put(int(asked[1]), asked[2], field, text)
+            self._edits.put(int(asked[1]), asked[2], *_sent_edit(self.rfile.read(length)))
+        except Conflict as conflict:
+            self._reply(HTTPStatus.CONFLICT, conflict.held)
+            return
         except ValueError as error:
             self._reply(HTTPStatus.BAD_REQUEST, {"error": str(error)})
             return

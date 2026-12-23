@@ -1,6 +1,6 @@
 // The categories a comp is in.
 
-import { edits, putEdit } from "js/edits.js";
+import { edits, problemOf, putEdit } from "js/edits.js";
 import { capitalised, el, esc, tipOf } from "js/html.js";
 import { openedComp, traitName } from "js/lookups.js";
 import { snap } from "js/state.js";
@@ -47,12 +47,17 @@ function categoryNamed(text) {
   return [...Object.keys(CATEGORY_NAMES), ...traits].find((category) => categoryName(category).toLowerCase() === wanted) || wanted;
 }
 
+// What the reader typed for a category that was not saved, by comp id. It stays in the box.
+const unsaved = new Map();
+
 // Puts the comp in the category or takes it out, as the smallest change to the reader's list.
-function setCategory(comp, category, member) {
+function changeCategory(category, member, typed = "") {
+  const comp = openedComp();
   const derived = comp.categories.includes(category);
   const own = ownCategories(comp).filter((entry) => entry !== category && entry !== `-${category}`);
   if (member !== derived) own.push(member ? category : `-${category}`);
-  return putEdit(comp.id, "categories", own.join(",")).then(render);
+  unsaved.delete(comp.id);
+  putEdit(comp.id, "categories", own.join(","), render, () => unsaved.set(comp.id, typed));
 }
 
 export function categoriesHtml(comp) {
@@ -64,19 +69,10 @@ export function categoriesHtml(comp) {
   });
   const known = categoryCounts().filter(([category]) => !mine.includes(category));
   const add = edits
-    ? `<input id="add-category" list="known-categories" maxlength="40" placeholder="add a category" ${tipOf("Enter puts this comp in the category. A name no category has starts one.")}>
+    ? `<input id="add-category" list="known-categories" maxlength="40" placeholder="add a category" value="${esc(unsaved.get(comp.id) || "")}" ${tipOf("Enter puts this comp in the category. A name no category has starts one.")}>
        <datalist id="known-categories">${known.map(([category]) => `<option value="${esc(categoryName(category))}">`).join("")}</datalist>`
     : "";
-  return `<p class="categories">${chips.join("")}${add}<span class="note edit-state"></span></p>`;
-}
-
-// A category change draws the comp's page again, so a failure shows where the page says "saved".
-function changeCategory(category, member) {
-  const comp = openedComp();
-  setCategory(comp, category, member).catch((error) => {
-    const shown = el("detail").querySelector(".categories .edit-state");
-    if (shown) shown.textContent = `not saved: ${error.message}`;
-  });
+  return `<p class="categories">${chips.join("")}${add}<span class="note edit-state">${esc(problemOf(comp.id, "categories"))}</span></p>`;
 }
 
 export function startCategories() {
@@ -86,6 +82,6 @@ export function startCategories() {
   });
   el("detail").addEventListener("keydown", (event) => {
     const named = event.target.id === "add-category" && event.key === "Enter" && categoryNamed(event.target.value);
-    if (named) changeCategory(named, true);
+    if (named) changeCategory(named, true, event.target.value);
   });
 }

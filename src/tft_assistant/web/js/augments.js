@@ -1,7 +1,7 @@
 // A comp's augments, and what every list of augments on the page shares.
 
 import { drawPicker } from "js/augment-picker.js";
-import { edits, putEdit } from "js/edits.js";
+import { edits, nameOf, problemOf, putEdit } from "js/edits.js";
 import { el, esc, tipOf } from "js/html.js";
 import { augmentOf, compOf, traitName } from "js/lookups.js";
 import { state } from "js/state.js";
@@ -16,23 +16,23 @@ export const STAGE_NAMES = { 1: "2-1", 2: "3-2", 3: "4-2" };
 const ownAugments = (comp) => ((edits && edits[comp.id] && edits[comp.id].augments) || "").split(",").filter(augmentOf);
 // A comp's augments: the reader's own, or else the ones of the guide the build found for it.
 export const augmentsOf = (comp) => (ownAugments(comp).length ? ownAugments(comp) : ((comp.guide && comp.guide.augments) || []).filter(augmentOf));
-// The page's own copy changes at once, and the save follows: a second click made before the server
-// answers the first then builds on the first, and does not undo it. A save that fails puts back what
-// the server holds.
+// Why a comp's augments were not saved, as a line; nothing when they were.
+export const augmentsProblemHtml = (comp) => (comp && problemOf(comp.id, "augments") ? `<span class="note edit-state">${esc(problemOf(comp.id, "augments"))}</span>` : "");
+let changed = null;
+// The same for the comp whose augments changed last, with its name, for the Augments tab.
+export const lastAugmentsProblemHtml = () => (augmentsProblemHtml(changed) ? `<span class="note">${esc(nameOf(changed))}</span> ${augmentsProblemHtml(changed)}` : "");
 function saveAugments(comp, augments) {
-  const draw = () => {
+  changed = comp;
+  putEdit(comp.id, "augments", augments, () => {
     render();
     if (state.picker) drawPicker();
-  };
-  edits[comp.id] = { ...edits[comp.id], augments };
-  draw();
-  return putEdit(comp.id, "augments", augments).catch(draw);
+  });
 }
 // Drops the reader's own augments for a comp, so the guide's show again.
 const useGuideAugments = (comp) => saveAugments(comp, "");
 export function setAugment(comp, id, member) {
   const others = augmentsOf(comp).filter((other) => other !== id);
-  return saveAugments(comp, (member ? [...others, id] : others).join(","));
+  saveAugments(comp, (member ? [...others, id] : others).join(","));
 }
 // Whether an augment is of the tier and the pick asked for and holds every phrase in its name,
 // its text, its tier or a trait it is tied to. An augment the data marks no pick for passes only
@@ -75,7 +75,7 @@ export function augmentsHtml(comp) {
     edits && comp.guide && ownAugments(comp).length
       ? `<button class="pick-augments" data-guide-augments="${comp.id}" ${tipOf("These are your own augments for this comp.", "Click to drop them and show the guide's.")}>Use the guide's</button>`
       : "";
-  return `<div class="augment-row">${chips.join("")}${add}${back}</div>`;
+  return `<div class="augment-row">${chips.join("")}${add}${back}${augmentsProblemHtml(comp)}</div>`;
 }
 export const AUGMENTS_INFO = "The augments for this comp. No match records augments, so they come from TFT Academy's guide for the comp, where it has one, until you choose your own.\nThe guide's advice is in the comp's notes.\nThe button opens every augment with its picture: click one to put it on the comp, and again to take it off. An augment's × takes it off too.";
 

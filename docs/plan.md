@@ -756,12 +756,17 @@ read: its name, its notes, its categories and its board. Each change is saved at
 answer, such as one opened from a file or served by a plain file server, shows nothing to
 change, so the page still works as a static file.
 
-A page can stay open while the reader edits on another device. So a page reads the set's edits
-again before each save. When the field it is about to write changed since it last read or wrote
-it, the page shows the server's copy and says "not saved: another page changed this first".
-Saves run one at a time, and a save that waited behind such a conflict is dropped with it. The
-page does not merge the two texts, because a note and a saved board are named by their place in
-a list.
+A page can stay open while the reader edits on another device. So a save sends, with each text,
+the texts of that field the page has seen, and the server writes only over one of those, comparing
+and writing in one transaction (`Edits.put`). Over any other text it answers 409 with what it
+holds. The page then shows that, says "not saved: another page changed this first", and keeps
+what the reader typed in its box. It does not merge the two texts, because a note and a saved
+board are named by their place in a list. A page of a release before 0.2.55 sends the text alone,
+and the server writes that over any text.
+
+A change shows at once and is saved behind that. The saves of one comp run one at a time. A save
+that waited behind a conflict is dropped when it writes the same field. A page that closes sends
+what still waits, and a request with no answer ends after 15 seconds.
 
 A click on the name in a comp's heading turns it into a box. Enter or leaving the box keeps the
 name, Escape drops the change, and an empty box goes back to the derived name.

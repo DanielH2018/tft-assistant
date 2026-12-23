@@ -1,7 +1,7 @@
 // Where a comp's units stand on its page, and the places the reader gave them.
 
 import { CORNER_IN, HEXES, standing } from "js/boards.js";
-import { edits, putEdit } from "js/edits.js";
+import { edits, problemOf, putEdit } from "js/edits.js";
 import { el, esc, tipOf } from "js/html.js";
 import { openedComp, unitOf } from "js/lookups.js";
 import { state } from "js/state.js";
@@ -60,7 +60,7 @@ export function boardHtml(comp) {
     : "The core and the picked flex units, each in the row of its attack range.";
   const reset = mine ? `<button id="reset-board" ${tipOf("Forget your places for this comp and show the derived ones.")}>Derived positions</button>` : "";
   return `<div class="board-box"><div class="board" ${tipOf(about, "The front row is at the top.", how)}>${lines.join("")}</div>
-    <p class="note">${mine ? "your positions" : "derived positions"} ${reset}<span class="edit-state"></span></p></div>`;
+    <p class="note">${mine ? "your positions" : "derived positions"} ${reset}<span class="edit-state">${esc(problemOf(comp.id, "board"))}</span></p></div>`;
 }
 
 // Moves the unit on one hex to another, swaps with a unit already there, and saves every unit's
@@ -75,15 +75,10 @@ export function moveUnit(comp, from, to) {
 }
 
 function saveBoard(comp, text) {
-  putEdit(comp.id, "board", text)
-    .then(() => {
-      const box = el("detail").querySelector(".board-box");
-      if (box && state.comp === comp.id) box.outerHTML = boardHtml(comp);
-    })
-    .catch((error) => {
-      const shown = el("detail").querySelector(".board-box .edit-state");
-      if (shown) shown.textContent = `not saved: ${error.message}`;
-    });
+  putEdit(comp.id, "board", text, () => {
+    const box = el("detail").querySelector(".board-box");
+    if (box && state.view === "comps" && state.comp === comp.id) box.outerHTML = boardHtml(comp);
+  });
 }
 
 export function startPositions() {

@@ -267,6 +267,20 @@ def test_a_saved_board_is_listed_loads_again_and_is_deleted(planner):
     expect(planner.section("Saved boards")).to_contain_text("No saved board yet.")
 
 
+def test_two_boards_saved_in_quick_succession_are_both_kept(planner):
+    add(planner, "Moss")
+    planner.slow_network()
+
+    save_as(planner, "Opener")
+    save_as(planner, "Closer")
+    planner.settle()
+
+    planner.load()
+    read_boards(planner)
+    planner.tab("Planner")
+    expect(planner.section("Saved boards").locator(".saved-name")).to_have_text(["Opener", "Closer"])
+
+
 def test_a_board_saved_under_the_name_and_stage_of_another_replaces_it(planner):
     saved = planner.section("Saved boards").locator(".saved-row")
     add(planner, "Moss")
