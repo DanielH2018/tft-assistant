@@ -642,7 +642,8 @@ Two switches sit under the filter box, and the browser keeps both.
 switch asks for it. On the 18.7 matches that is 6 of 26 comps, and the switch's label counts
 them. The smallest, 68 boards, read as an A tier comp on the default list. The switch changes
 the list only: a filter, the Items tab and the planner still read every comp, and a comp opened
-from another tab opens although the list leaves it out.
+from another tab opens although the list leaves it out. The arrow keys pass over the comps the
+list leaves out, and the page opens on the first comp the list shows.
 
 **Expand all subcomps.** A subcomp is a whole board of a comp: its core and the units that fill
 the places the core leaves at the comp's level. A level 8 comp with a core of four has subcomps
