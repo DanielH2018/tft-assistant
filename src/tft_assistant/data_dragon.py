@@ -170,7 +170,6 @@ def roster(
         api_name: Trait(api_name, record.get("name") or api_name, observed.breakpoints(api_name), _image(version, record))
         for api_name, record in files["tft-trait"]["data"].items()
     }
-    trait_by_name = {trait.name: trait.api_name for trait in traits.values()}
     placed = _range_and_role(community)
     units = {}
     for api_name, record in files["tft-champion"]["data"].items():
@@ -200,7 +199,7 @@ def roster(
     items = {}
     for api_name, record in records.items():
         recipe = tuple(record.get("composition") or ())
-        emblem = _emblem_trait(record, trait_by_name)
+        emblem = _emblem_trait(record, traits.values())
         items[api_name] = Item(
             api_name,
             record["name"],

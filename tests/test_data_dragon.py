@@ -51,7 +51,7 @@ FILES = {
             "I_Stone": {"name": "Stoneplate"},
             "I_Vest": {"name": "Chain Vest"},
             "I_Sword": {"name": "B.F. Sword"},
-            "I_MageEmblem": {"name": "Mage Emblem"},
+            "I_MageEmblem": {"name": "MAGE Emblem"},
         }
     },
     "tft-augments": {"data": {"A_Gold": {"name": "Gold", "description": "Gain 10 gold.", "image": {"full": "A_Gold.png", "group": "tft-augment"}}}},
@@ -79,3 +79,9 @@ def test_a_data_dragon_roster_takes_recipes_from_community_dragon_and_traits_and
     stone = static.items["I_Stone"]
     assert (stone.components, stone.description, stone.stats) == (("I_Vest", "I_Vest"), "Blocks.", "+50 Armor")
     assert (static.augments["A_Gold"].description, static.mutator) == ("Gain 10 gold.", "TFTSet19")
+
+
+def test_an_emblem_belongs_to_the_trait_of_its_name_whatever_the_capitals():
+    static = roster("16.23.1", FILES, COMMUNITY, Observed(), "TFTSet19")
+
+    assert static.items["I_MageEmblem"].emblem_of == "T_Mage"
