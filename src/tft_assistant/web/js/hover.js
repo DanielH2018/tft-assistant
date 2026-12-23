@@ -3,6 +3,7 @@
 import { STAGE_NAMES, TIER_NAMES } from "js/augments.js";
 import { esc } from "js/html.js";
 import { augmentOf, itemHolders, rosterUnits, traitName, unitOf } from "js/lookups.js";
+import { onPhone } from "js/phone.js";
 import { snap } from "js/state.js";
 
 export const tintedHtml = (text) => esc(text).replace(STAT_WORDS, (word) => `<b class="stat-${STAT_TINTS.find(([name]) => name === word)[1]}">${word}</b>`);
@@ -220,9 +221,14 @@ export function showTip(target) {
   drawTip(marked, [marked.dataset.tip]);
 }
 export function startHover() {
-  document.addEventListener("mouseover", (event) => showTip(event.target));
-  document.addEventListener("focusin", (event) => showTip(event.target));
+  // A touch sends these two before its click, so on a phone the card would open under the finger and take the click.
+  const point = (event) => onPhone() || showTip(event.target);
+  document.addEventListener("mouseover", point);
+  document.addEventListener("focusin", point);
   document.addEventListener("focusout", () => showTip(null));
-  document.addEventListener("scroll", () => showTip(null), true);
+  document.addEventListener("scroll", (event) => event.target !== tip && showTip(null), true);
+  // A phone has no pointer to rest on a thing, so a tap shows its card, unless the tap
+  // took the thing off the screen. A tap elsewhere closes it.
+  document.addEventListener("click", (event) => onPhone() && showTip(event.target.checkVisibility() ? event.target : null));
   document.documentElement.addEventListener("mouseleave", () => showTip(null));
 }

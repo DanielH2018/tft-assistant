@@ -177,6 +177,6 @@ def app(site, page, running, tmp_path, monkeypatch):
     page.clock.set_fixed_time(NOW)
     opened = App(page, site, address)
     opened.load()
-    expect(page.locator("#comp-name")).to_be_visible()
+    expect(page.locator("#comp-name")).to_be_attached()
     yield opened
     assert faults == []

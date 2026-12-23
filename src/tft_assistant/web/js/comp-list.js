@@ -8,6 +8,7 @@ import { ADJ_TIP, adjusted, trendCell, trendOf, windowText } from "js/figures.js
 import { el, esc, pct, tipOf } from "js/html.js";
 import { fitNames } from "js/layout.js";
 import { augmentOf, traitName, unitOf } from "js/lookups.js";
+import { openPage } from "js/phone.js";
 import { snap, state } from "js/state.js";
 import { unitTile } from "js/tiles.js";
 import { render } from "js/views.js";
@@ -171,10 +172,11 @@ export function startCompList() {
       return;
     }
     const row = event.target.closest("li");
-    if (row) {
-      state.comp = row.dataset.id;
-      render();
-    }
+    if (row)
+      openPage(() => {
+        state.comp = row.dataset.id;
+        render();
+      });
   });
   document.addEventListener("keydown", (event) => {
     if (event.target.closest("#detail") && event.target.matches("input, textarea")) return;

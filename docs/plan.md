@@ -586,6 +586,15 @@ pane scrolls down when the content is taller. Nothing reaches past the pane's ri
 row wraps, and only a pane too narrow for the widest thing that cannot wrap draws the content
 smaller.
 
+A phone gets its own layout, for looking something up. The page scrolls as one, and its text
+keeps its size. Comps and Augments show the list, then the page of the one that was tapped, with
+a Back button that the phone's back gesture matches. The other tabs stack their two panes. A tap
+opens a hover card at the bottom of the screen, but a tap on a thing that acts, such as a unit of
+the planner's roster, acts and opens no card. The planner's board takes no drag from a finger.
+The Comps list leaves out the level, win and trend columns, and the item table leaves out the
+holders, which the item's card names. `js/phone.js` holds the size that counts as a phone, and
+the last block of `style.css` holds the same one.
+
 Sections share a row while their widths fit it, then start the next row. A section is as wide as
 its content laid on one line, so a section with little content leaves room for its neighbour,
 and one with a lot takes a row and wraps inside it. Four sections wrap by nature and ask for a
