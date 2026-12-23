@@ -2,7 +2,7 @@
 
 import { augmentsOf } from "js/augments.js";
 import { visibleComps } from "js/comp-list.js";
-import { exploreCondition } from "js/explorer-filters.js";
+import { exploreCondition, explorerName } from "js/explorer-filters.js";
 import { el, esc } from "js/html.js";
 import { unitOf } from "js/lookups.js";
 import { snap, state } from "js/state.js";
@@ -29,7 +29,7 @@ const SUGGEST_KINDS = ["unit", "trait", "item", "augment"];
 function completable() {
   const s = snap();
   const of = {
-    unit: (id) => s.units[id] && { kind: "unit", name: s.units[id].name, icon: s.units[id].icon },
+    unit: (id) => s.units[id] && { kind: "unit", name: state.view === "explorer" ? explorerName(id) : s.units[id].name, icon: s.units[id].icon },
     trait: (id) => s.traits[id] && { kind: "trait", name: s.traits[id].name, icon: s.traits[id].icon },
     item: (id) => s.items[id] && { kind: "item", name: s.items[id].name, icon: s.items[id].icon },
     augment: (id) => s.augments[id] && { kind: "augment", name: s.augments[id].name, icon: s.augments[id].icon, tier: s.augments[id].tier },

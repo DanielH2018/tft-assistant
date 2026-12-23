@@ -12,11 +12,21 @@ function named(table, text, nameOf_) {
     .sort((a, b) => Number(b[1] === text) - Number(a[1] === text) || Number(b[1].startsWith(text)) - Number(a[1].startsWith(text)) || a[1].length - b[1].length);
   return found.length ? found[0][0] : null;
 }
+// A unit's name in the Explorer. Two units of a set can share a name, so such a unit's name carries
+// a trait that only it has, as in "Lux (Fae)", or its id when no trait tells them apart.
+export function explorerName(id) {
+  const { name, traits } = unitOf(id);
+  const others = Object.keys(snap().units).filter((other) => other !== id && unitOf(other).name === name);
+  if (!others.length) return name;
+  const own = traits.filter((trait) => !others.some((other) => unitOf(other).traits.includes(trait)));
+  const told = own.find((trait) => (snap().traits[trait] || {}).origin) || own[0];
+  return `${name} (${told ? traitName(told) : id})`;
+}
 // A unit as a filter names it: its name, with a star level before or after it or none.
 const STARRED = /^(?:(\d)\s*(?:\*|★|-?\s*stars?)\s+(.+)|(.+?)\s+(\d)\s*(?:\*|★|-?\s*stars?))$/;
 function namedUnit(text) {
   const starred = text.match(STARRED);
-  const unit = named(explorableUnits(), (starred ? starred[2] || starred[3] : text).trim(), (id) => unitOf(id).name);
+  const unit = named(explorableUnits(), (starred ? starred[2] || starred[3] : text).trim(), explorerName);
   return unit ? { unit, stars: starred ? Number(starred[1] || starred[4]) : null } : null;
 }
 const starsPass = (unit, condition) => unit.id === condition.unit && (!condition.stars || unit.stars === condition.stars);
