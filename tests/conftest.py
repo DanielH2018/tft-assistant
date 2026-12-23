@@ -158,6 +158,14 @@ class App:
         with self.page.expect_response("**/api/edits/*"):
             self.page.goto(self.address)
 
+    def edit_elsewhere(self, comp: str, /, **fields: str) -> None:
+        """Saves fields of a comp's edit as a page open on another device does."""
+        assert self.page.request.put(f"{self.address}/api/edits/99/{self.comp(comp)['id']}", data=fields).ok
+
+    def stored(self, name: str) -> dict:
+        """What the server holds of a comp's edit."""
+        return self.page.request.get(f"{self.address}/api/edits/99").json()[self.comp(name)["id"]]
+
     def open_comp(self, name: str) -> None:
         self.rows.filter(has_text=name).click()
         expect(self.detail.locator("h1")).to_contain_text(name)

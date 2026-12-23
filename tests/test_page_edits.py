@@ -1,5 +1,6 @@
 """What a reader writes on a comp's page: its name, notes, categories and positions."""
 
+import json
 import re
 
 import pytest
@@ -125,3 +126,33 @@ def test_a_note_the_server_refuses_says_it_is_not_saved(ember):
     ember.page.keyboard.press("Enter")
 
     expect(ember.section("Notes")).to_contain_text("not saved: the server answered 500")
+
+
+def test_a_note_added_on_a_stale_page_leaves_the_notes_another_page_saved(ember):
+    theirs = json.dumps({"own": ["From the phone."], "hidden": [], "changed": {}})
+    ember.edit_elsewhere("Ember Cinder", plan=theirs)
+
+    ember.page.locator("#plan-entry").fill("From the desk.")
+    ember.page.keyboard.press("Enter")
+
+    expect(ember.section("Notes")).to_contain_text("not saved: another page changed this first")
+    expect(notes(ember).first).to_contain_text("From the phone.")
+    assert ember.stored("Ember Cinder")["plan"] == theirs
+
+    ember.page.locator("#plan-entry").fill("From the desk.")
+    ember.page.keyboard.press("Enter")
+    expect(notes(ember).first).to_contain_text("From the desk.")
+    assert json.loads(ember.stored("Ember Cinder")["plan"])["own"] == ["From the desk.", "From the phone."]
+
+
+def test_saving_one_field_does_not_let_the_next_save_overwrite_another_pages_change_to_a_second(ember):
+    ember.edit_elsewhere("Ember Cinder", name="Phone name")
+    ember.page.locator("#plan-entry").fill("From the desk.")
+    ember.page.keyboard.press("Enter")
+    expect(notes(ember).first).to_contain_text("From the desk.")
+
+    rename(ember, "Desk name")
+    ember.page.keyboard.press("Enter")
+
+    expect(ember.page.locator("#comp-name")).to_have_text("Phone name")
+    assert ember.stored("Ember Cinder")["name"] == "Phone name"

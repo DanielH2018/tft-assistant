@@ -751,6 +751,13 @@ read: its name, its notes, its categories and its board. Each change is saved at
 answer, such as one opened from a file or served by a plain file server, shows nothing to
 change, so the page still works as a static file.
 
+A page can stay open while the reader edits on another device. So a page reads the set's edits
+again before each save. When the field it is about to write changed since it last read or wrote
+it, the page shows the server's copy and says "not saved: another page changed this first".
+Saves run one at a time, and a save that waited behind such a conflict is dropped with it. The
+page does not merge the two texts, because a note and a saved board are named by their place in
+a list.
+
 A click on the name in a comp's heading turns it into a box. Enter or leaving the box keeps the
 name, Escape drops the change, and an empty box goes back to the derived name.
 

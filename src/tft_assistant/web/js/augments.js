@@ -1,7 +1,7 @@
 // A comp's augments, and what every list of augments on the page shares.
 
 import { drawPicker } from "js/augment-picker.js";
-import { edits, loadEdits, putEdit } from "js/edits.js";
+import { edits, putEdit } from "js/edits.js";
 import { el, esc, tipOf } from "js/html.js";
 import { augmentOf, compOf, traitName } from "js/lookups.js";
 import { state } from "js/state.js";
@@ -13,28 +13,26 @@ import { render } from "js/views.js";
 export const TIER_NAMES = { 1: "Silver", 2: "Gold", 3: "Prismatic" };
 // A game offers augments at three picks. The data marks which of them offer an augment.
 export const STAGE_NAMES = { 1: "2-1", 2: "3-2", 3: "4-2" };
-let augmentSaves = Promise.resolve();
 const ownAugments = (comp) => ((edits && edits[comp.id] && edits[comp.id].augments) || "").split(",").filter(augmentOf);
 // A comp's augments: the reader's own, or else the ones of the guide the build found for it.
 export const augmentsOf = (comp) => (ownAugments(comp).length ? ownAugments(comp) : ((comp.guide && comp.guide.augments) || []).filter(augmentOf));
-// Drops the reader's own augments for a comp, so the guide's show again.
-function useGuideAugments(comp) {
-  edits[comp.id] = { ...edits[comp.id], augments: "" };
-  render();
-  augmentSaves = augmentSaves.then(() => putEdit(comp.id, "augments", "")).catch(loadEdits);
-  return augmentSaves;
-}
-// The page's own copy changes at once, and the request follows, each after the one before it: a second click made before the
-// server answers the first then builds on the first, and does not undo it. A request the server
-// refuses is followed by a fresh read of what it holds.
-export function setAugment(comp, id, member) {
-  const kept = augmentsOf(comp).filter((other) => other !== id);
-  const augments = (member ? [...kept, id] : kept).join(",");
+// The page's own copy changes at once, and the save follows: a second click made before the server
+// answers the first then builds on the first, and does not undo it. A save that fails puts back what
+// the server holds.
+function saveAugments(comp, augments) {
+  const draw = () => {
+    render();
+    if (state.picker) drawPicker();
+  };
   edits[comp.id] = { ...edits[comp.id], augments };
-  render();
-  if (state.picker) drawPicker();
-  augmentSaves = augmentSaves.then(() => putEdit(comp.id, "augments", augments)).catch(loadEdits);
-  return augmentSaves;
+  draw();
+  return putEdit(comp.id, "augments", augments).catch(draw);
+}
+// Drops the reader's own augments for a comp, so the guide's show again.
+const useGuideAugments = (comp) => saveAugments(comp, "");
+export function setAugment(comp, id, member) {
+  const others = augmentsOf(comp).filter((other) => other !== id);
+  return saveAugments(comp, (member ? [...others, id] : others).join(","));
 }
 // Whether an augment is of the tier and the pick asked for and holds every phrase in its name,
 // its text, its tier or a trait it is tied to. An augment the data marks no pick for passes only
