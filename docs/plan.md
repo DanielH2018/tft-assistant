@@ -1089,7 +1089,8 @@ A filter is a unit, an item, a trait (`4 elderwood` asks for that count), `level
 unit's star levels. There is no filter for boards without a thing: the owner declined one on
 2026-11-28. Two units can share a name, as Set 19's two Akalis do. The explorer then names each with
 a trait only it has, `Akali (True Damage)`, in its rows, its filters and its suggestions. The bare
-name still finds one of them. A filter that names nothing is struck through and
+name still finds one of them. A text that is a trait's whole name finds the trait, though a unit
+or an emblem holds the name too. A filter that names nothing is struck through and
 ignored. The side panel shows the boards that pass, with their average placement, top 4 and win
 rates. The pane has three tables, Units, Items and Traits. A row gives its play rate under the
 filter, its placement, the difference from the average of the boards that pass, top 4 and win.

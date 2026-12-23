@@ -44,6 +44,12 @@ def holds(unit, item):
     return any(held.removeprefix("Radiant ") == item for held in unit.items)
 
 
+def ember_is_active(board):
+    """Two Ember units turn the trait on, and the page counts an emblem's holder as one."""
+    tally = board.riot_traits.get("Ember")
+    return (tally.units if tally else 0) + sum("Ember Emblem" in unit.items for unit in board.units) >= 2
+
+
 @pytest.mark.parametrize(
     ("typed", "passes"),
     [
@@ -54,6 +60,7 @@ def holds(unit, item):
         ("cinder: longshot", lambda board: any(unit.character_id == "Cinder" and holds(unit, "Longshot") for unit in board.units)),
         ("3 star brindle", lambda board: any(unit.character_id == "Brindle" and unit.stars == 3 for unit in board.units)),
         ("brindle 2*", lambda board: any(unit.character_id == "Brindle" and unit.stars == 2 for unit in board.units)),
+        ("ember", ember_is_active),
         ("4 storm", lambda board: board.riot_traits.get("Storm") and board.riot_traits["Storm"].units >= 4),
     ],
 )
@@ -63,6 +70,14 @@ def test_a_filter_keeps_the_boards_it_names(explorer, typed, passes):
     keep_filter(explorer, typed)
 
     expect_boards(explorer, [board for board in explorer.site.boards[0] if passes(board)])
+
+
+def test_a_trait_taken_from_the_suggestions_filters_by_the_trait(explorer):
+    explorer.page.locator("#filter").press_sequentially("ember")
+    explorer.page.locator("#suggestions li", has=explorer.page.locator(".note", has_text="trait")).click()
+
+    expect(explorer.page.locator("#chips .filter-chip")).to_have_text([re.compile("^1 Ember")])
+    expect_boards(explorer, [board for board in explorer.site.boards[0] if ember_is_active(board)])
 
 
 def test_every_filter_has_to_pass_and_one_that_names_nothing_is_marked_and_ignored(explorer):

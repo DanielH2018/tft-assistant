@@ -39,6 +39,8 @@ const explorableUnits = () => Object.fromEntries(Object.entries(snap().units).fi
 //   "unit: item"           boards where that unit holds that item
 //   "3 star unit"          boards that field the unit at that star level; "unit 3*" too, and
 //                          "3 star unit: item" for the unit at that level holding the item
+// A text that is the whole name of a unit, an item or a trait names that one. Any other text names
+// the first of the three, in that order, whose name holds it.
 export function exploreCondition(phrase) {
   const s = snap();
   const text = phrase.toLowerCase().trim();
@@ -61,11 +63,15 @@ export function exploreCondition(phrase) {
     return trait ? { kind: "trait", trait, at: Number(counted[1]) } : null;
   }
   const unit = namedUnit(text);
-  if (unit) return { kind: "unit", ...unit };
   const item = named(s.items, text, itemName);
-  if (item) return { kind: "item", item };
   const trait = named(s.traits, text, traitName);
-  return trait ? { kind: "trait", trait, at: 1 } : null;
+  const found = [
+    unit && [explorerName(unit.unit), { kind: "unit", ...unit }],
+    item && [itemName(item), { kind: "item", item }],
+    trait && [traitName(trait), { kind: "trait", trait, at: 1 }],
+  ].filter(Boolean);
+  const [, condition] = found.find(([name]) => name.toLowerCase() === text) || found[0] || [];
+  return condition || null;
 }
 export function boardPasses(board, condition) {
   if (condition.kind === "level") return board.level === condition.level;
