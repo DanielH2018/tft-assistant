@@ -149,7 +149,7 @@ function detailHtml(comp) {
     .join("");
   const spare = comp.spare
     .map(
-      (found) => `<div class="row">${itemIcon(found.component)}<span class="joint">→</span>${found.uses.map((item) => `<span class="use">${itemIcon(item)} ${itemName(item)}</span>`).join("")}</div>`,
+      (found) => `<div class="row">${itemIcon(found.component)}<span class="joint">→</span>${found.uses.map((item) => `<span class="use">${itemIcon(item)} ${esc(itemName(item))}</span>`).join("")}</div>`,
     )
     .join("");
   const smallTiles = (swaps) => swaps.map((swap) => unitTile(swap.unit, "s", { note: `On ${pct(swap.share_with)} of boards with it, ${pct(swap.share_without)} without.` })).join("");
@@ -163,7 +163,7 @@ function detailHtml(comp) {
   // and the units its boards play more and less often.
   const specialRows = comp.specials
     .map(
-      (special) => `<span class="part special-item" ${tipOf(onBoards(special))}>${itemIcon(special.item, { note: onBoards(special) })}<span class="row-name">${itemName(special.item)}</span>
+      (special) => `<span class="part special-item" ${tipOf(onBoards(special))}>${itemIcon(special.item, { note: onBoards(special) })}<span class="row-name">${esc(itemName(special.item))}</span>
           <span class="figures">${placementGap(special.avg_placement, placementWithout(special, comp))}</span></span>
         <span class="part">${unitTile(special.holder, "s")}<span class="row-name">${esc(unitOf(special.holder).name)}</span><span class="note">${pct(special.holder_share)}</span></span>
         <span class="part">${special.beside.map((item) => itemIcon(item)).join("")}</span>

@@ -105,6 +105,14 @@ def test_a_unit_drags_to_another_hex_and_swaps_with_the_unit_there(planner):
     expect(hex_at("1,1")).to_have_attribute("data-unit", "Cinder")
 
 
+def test_a_suggested_units_card_names_the_picked_item_it_holds(planner):
+    planner.detail.locator('[data-select-item="Hunter\'s Fang"]').click()
+
+    planner.detail.locator(".offer .unit").first.hover()
+
+    expect(planner.page.locator("#tip")).to_contain_text("Holds Hunter's Fang on")
+
+
 def test_the_traits_count_the_units_and_an_emblem_adds_one(planner):
     traits = planner.section("Traits").locator(".trait")
     add(planner, "Coal", "Moss", "Reef")

@@ -98,7 +98,7 @@ export function renderExplorer() {
   const tables = all[0]
     ? `<div class="explore-tables">
         ${exploreTable("Units", units, all, (id) => `${unitTile(id, "s")}<span class="row-name">${esc(unitOf(id).name)}</span>`, (id) => unitOf(id).name)}
-        ${exploreTable(`${holder ? `Items on ${esc(unitOf(holder).name)}` : "Items"}${kindButtons}`, ofKind, all, (item) => `${itemIcon(item)}<span class="row-name">${itemName(item)}</span>`, (item) => (holder ? `${unitOf(holder).name}: ${itemName(item)}` : itemName(item)))}
+        ${exploreTable(`${holder ? `Items on ${esc(unitOf(holder).name)}` : "Items"}${kindButtons}`, ofKind, all, (item) => `${itemIcon(item)}<span class="row-name">${esc(itemName(item))}</span>`, (item) => (holder ? `${unitOf(holder).name}: ${itemName(item)}` : itemName(item)))}
       </div>`
     : `<p class="empty">Remove a filter to see boards.</p>`;
   el("detail").innerHTML = shell(tables);
