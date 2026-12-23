@@ -1,7 +1,9 @@
+import json
 from datetime import UTC, datetime
 
 import pytest
 
+from tft_assistant import tactics_tools
 from tft_assistant.boards import Board, BoardUnit, RiotTrait
 from tft_assistant.competetft import Lobby
 from tft_assistant.riot import Account, NotFound, Rank, RiotError, Unreachable
@@ -204,6 +206,32 @@ def test_a_network_failure_during_a_guess_is_not_kept_as_a_name_nothing_found(tm
 
     riot.offline = False
     assert IdBook(path).resolve(riot, "Rival", None, None).riot_id == "Rival#NA1"
+
+
+def test_a_miss_an_earlier_release_kept_is_looked_up_again(tmp_path):
+    path = tmp_path / "ids.json"
+    path.write_text(json.dumps({"rival": {"missing": True}}))
+
+    found = IdBook(path).resolve(FakeRiot([("Rival#NA1", "rival", "na1", gold(1))]), "Rival", None, None)
+
+    assert found.riot_id == "Rival#NA1"
+
+
+def test_a_name_is_not_kept_as_not_found_when_its_search_or_a_guess_failed(tmp_path):
+    riot = FakeRiot([("LOI Rival#XYZ", "rival", "na1", gold(1)), ("Send#001", "send", "500", None)])
+    path = tmp_path / "ids.json"
+
+    def failing(name):
+        raise tactics_tools.SearchFailed("the search failed: down")
+
+    with pytest.raises(RiotError, match="the search failed"):
+        IdBook(path).resolve(riot, "Rival", None, None, failing)
+    with pytest.raises(RiotError, match="Send#001"):
+        IdBook(path).resolve(riot, "Send", None, None)
+
+    assert IdBook(path).resolve(riot, "Rival", None, None, {"Rival": "LOI Rival#XYZ"}.get).riot_id == "LOI Rival#XYZ"
+    riot.accounts["send#001"] = ("send", "Send#001", "na1", gold(1))
+    assert IdBook(path).resolve(riot, "Send", None, None).riot_id == "Send#001"
 
 
 def test_ranked_boards_skip_other_queues_and_sets_stop_at_the_limit_and_read_a_match_once(tmp_path):

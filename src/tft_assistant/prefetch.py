@@ -60,7 +60,7 @@ class Field:
     missing: tuple[str, ...]
     """The display names nothing found: each needs its Riot ID passed by hand."""
     failed: tuple[tuple[str, str], ...]
-    """Each display name whose requests Riot's API failed, with the error. A rerun tries them again."""
+    """Each display name whose lookups or games failed to load, with the error. A rerun tries them again."""
 
 
 def prefetch(
@@ -122,7 +122,7 @@ def prefetch(
     log(f"{len(found)} accounts found; {len(unfound)} names left to guess: {', '.join(unfound)}")
     read(min(FIRST_GAMES, games))
     for display in unfound:
-        attempt(display, lambda: book.resolve(client, display, None, home))
+        attempt(display, lambda: book.resolve(client, display, None, home, on_home))
     read(games)
     missing = tuple(name for name in others if name not in found and name not in failed)
     read_whole = tuple(identity for display, identity in found.items() if display not in failed)

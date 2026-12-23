@@ -100,7 +100,7 @@ uv run tft scout https://competetft.com/en-US/tournament/<id>/stage/<id> \
   two or more games. The report lists every comp in more than one pool, and every comp in yours.
 - **The site shows display names, not Riot IDs, so the scout guesses.** It first asks
   tactics.tools' player search, which finds a name without its tag on your own platform. The
-  search matches loosely, and its API is undocumented, so a failed search counts as no answer.
+  search matches loosely, and its API is undocumented, so the scout goes on without a failed one.
   When the search finds no ranked account, the scout tries each name, and the name without a
   leading team tag, with common tags. It passes over accounts unranked this set, then keeps the
   one in your own region, then the highest ranked.
@@ -114,7 +114,8 @@ uv run tft scout https://competetft.com/en-US/tournament/<id>/stage/<id> \
 - **A rerun is cheap.** The chosen accounts and every match read stay under
   `~/.cache/tft-assistant/scout`, or `$TFT_STATE_DIR/scout`, so a rerun reads only new players
   and new games. A kept account costs one request for its rank and one for its match list. A
-  name nothing found stays not found until you pass its `--riot-id`. A first run on a personal
+  name nothing found stays not found until you pass its `--riot-id`. When a lookup failed on the
+  way, the name is not kept as not found, and the next run looks again. A first run on a personal
   key takes several minutes: each player costs about 15 account lookups and up to 60 match reads.
 - **The report names real players.** It runs on a personal key, which Riot's terms bar from
   public use, so keep the report private, as the page is.
@@ -137,7 +138,8 @@ uv run tft prefetch https://competetft.com/en-US/tournament/<id>/stage/<id> \
 - **A stopped run resumes.** Run the same command again, and it skips every account, match list
   and match the cache holds.
 - **It ends with two lists.** The first names each player nothing found, whose `--riot-id` the
-  scout then needs. The second names each player Riot's API failed for, which a rerun retries.
+  scout then needs. The second names each player whose name search, account or matches failed to
+  load, which a rerun retries.
 - **Stop it before you scout.** Two processes on one key push each other into 429 responses.
 
 ## Run it unattended

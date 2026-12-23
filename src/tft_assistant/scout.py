@@ -18,6 +18,7 @@ from collections import Counter, defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
+from functools import cache as remembered
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -25,6 +26,7 @@ from tft_assistant.boards import Board, boards
 from tft_assistant.competetft import Lobby
 from tft_assistant.paths import state_path
 from tft_assistant.riot import REGION_OF_PLATFORM, NotFound, Rank, RiotClient, RiotError, Unreachable
+from tft_assistant.tactics_tools import SearchFailed
 
 if TYPE_CHECKING:
     from tft_assistant.sets import GameSet
@@ -86,17 +88,25 @@ def _game_names(display: str) -> list[str]:
     return [display, rest] if rest and team.isupper() and len(team) <= 5 else [display]
 
 
+class Unsure(RiotError):
+    """Nothing was found, and a lookup failed, so the name may have an account all the same."""
+
+
 def _best(client: RiotClient, display: str, riot_ids: Sequence[str], home: str | None, *, given: bool) -> Identity | None:
     """The likeliest account of those the Riot IDs name: in the `home` region first, then the highest ranked.
 
     A guess passes over an account that has never played TFT, and one unranked this set: a
     common name matches many idle accounts, and an unranked one has no games to scout. A guess
     also passes over an account whose platform Riot's API cannot name: it answers 500 on every
-    try for some accounts, and one such account would otherwise fail every guess beside it. A
-    network failure still raises: it says nothing about the account.
+    try for some accounts, and one such account would otherwise fail every guess beside it.
+
+    Raises:
+        Unsure: a guess finds no account, and passed over one that Riot's API could not name.
+        RiotError: Riot's API failed on a given ID, or did not answer at all.
     """
     found = [client.account(*riot_id.rsplit("#", 1)) for riot_id in riot_ids]
     candidates = []
+    unread: list[str] = []
     for account in {a.puuid: a for a in found if a}.values():
         try:
             platform = client.tft_platform(account.puuid)
@@ -107,10 +117,13 @@ def _best(client: RiotClient, display: str, riot_ids: Sequence[str], home: str |
         except RiotError:
             if given:
                 raise
+            unread.append(account.riot_id)
             continue
         rank = client.rank(platform, account.puuid)
         if rank or given:
             candidates.append((account, platform, rank))
+    if not candidates and unread:
+        raise Unsure(f"no ranked account matches this name, and Riot's API failed for {', '.join(unread)}; run it again or pass --riot-id")
     if not candidates:
         return None
     candidates.sort(key=lambda c: (REGION_OF_PLATFORM.get(c[1]) == home, rank_strength(c[2])), reverse=True)
@@ -135,31 +148,49 @@ def resolve(
     answer stands even when the player is still in placements and unranked. Otherwise every
     name and common tag pair is tried, unless `guess` is false: a guess costs a Riot request per
     pair, about twenty-six, where a search costs none.
+
+    Raises:
+        Unsure: the search or Riot's API failed on the way to finding no one.
+        RiotError: Riot's API failed on an account that was named, or did not answer at all.
     """
     if riot_id:
         return _best(client, display, [riot_id], home, given=True)
+    failure = None
     for name in _game_names(display) if search else ():
-        hint = search(name)
+        try:
+            hint = search(name)
+        except SearchFailed as error:
+            failure = error
+            continue
         found = _best(client, display, [hint], home, given=True) if hint else None
         if found:
             return replace(found, guessed=True)
     if not guess:
         return None
     guesses = [f"{name}#{tag}" for name in _game_names(display) for tag in GUESSED_TAGS]
-    return _best(client, display, guesses, home, given=False)
+    found = _best(client, display, guesses, home, given=False)
+    if found is None and failure:
+        raise Unsure(f"no ranked account matches this name, and {failure}; run it again or pass --riot-id")
+    return found
+
+
+_MISS = {"missing": 2}
+"""The entry of a name nothing found. Releases before 0.2.55 wrote {"missing": True}, and wrote it
+for a name whose lookups had failed too, so an entry of that form says nothing."""
 
 
 class IdBook:
     """The account chosen for each display name, kept between runs so a later round guesses no one twice.
 
     An ID the reader passed replaces a guess and stays. A kept account is read again only for
-    its rank. A name that nothing found is kept as not found, so a later run guesses it again
-    only when the reader passes its ID.
+    its rank. A name that nothing found is kept as not found when every lookup answered, so a
+    later run guesses it again only when the reader passes its ID.
     """
 
     def __init__(self, path: Path = CACHE_DIR / "riot-ids.json") -> None:
         self._path = path
-        self._entries: dict[str, dict[str, Any]] = json.loads(path.read_text()) if path.exists() else {}
+        entries = json.loads(path.read_text()) if path.exists() else {}
+        self._entries: dict[str, dict[str, Any]] = {name: entry for name, entry in entries.items() if entry != {"missing": True}}
 
     def resolve(
         self,
@@ -192,7 +223,7 @@ class IdBook:
                 "guessed": identity.guessed, "others": list(identity.others),
             })
         elif guess and not given:
-            self._keep(display, {"missing": True})
+            self._keep(display, _MISS)
         return identity
 
     def _keep(self, display: str, entry: dict[str, Any]) -> None:
@@ -208,6 +239,7 @@ def your_account(
 
     `given` is your Riot ID, or None to take the kept account or guess one. You are never
     searched, because `search` needs the platform your account names. It is None when there is none.
+    An answer is remembered and a failure is not, so asking again costs a request only after a failure.
 
     Raises:
         LookupError: nothing finds your account. Guessing the others without it would miss
@@ -217,7 +249,7 @@ def your_account(
     mine = book.resolve(client, me, given, None)
     if mine is None:
         raise LookupError(f"no account matches {given or me!r}; pass your own with --riot-id")
-    on_home = (lambda name: search(mine.platform, name)) if search else None
+    on_home = remembered(lambda name: search(mine.platform, name)) if search else None
     return mine, REGION_OF_PLATFORM.get(mine.platform), on_home
 
 
@@ -473,8 +505,9 @@ def scout(
     """Profile every player of a lobby. An opponent the scout cannot find, and a player whose games
     it cannot read, keeps a seat with the reason.
 
-    `search` takes a platform and a name and returns a Riot ID, or None. The scout searches your
-    own platform, so it looks for no one until `your_account` finds yours, and raises what that raises.
+    `search` takes a platform and a name and returns a Riot ID, or None, or raises `SearchFailed`.
+    The scout searches your own platform, so it looks for no one until `your_account` finds yours,
+    and raises what that raises.
     """
     given = {name.casefold(): riot_id for name, riot_id in given_ids.items()}
     order = sorted(lobby.players, key=lambda name: name.casefold() != me.casefold())
@@ -492,7 +525,7 @@ def scout(
             seats.append(Seat(display, profile(identity, played, meta)))
             log(f"{display}: {identity.riot_id} on {identity.platform}, {len(played)} ranked games")
         except RiotError as error:
-            seats.append(Seat(display, None, f"Riot's API failed: {error}"))
+            seats.append(Seat(display, None, str(error) if isinstance(error, Unsure) else f"Riot's API failed: {error}"))
             log(f"{display}: {error}")
     since = game_set.patches[0].starts
     return Report(lobby, seats[0], tuple(seats[1:]), tuple(contests(seats)), meta.label, since, games, datetime.now(UTC))

@@ -1,4 +1,5 @@
 from tft_assistant import prefetch as prefetch_module
+from tft_assistant import tactics_tools
 from tft_assistant.competetft import Lobby
 from tft_assistant.prefetch import Windows, prefetch
 from tft_assistant.riot import Rank
@@ -56,6 +57,25 @@ def test_prefetch_reads_the_first_games_highest_ranked_first_then_guesses_tags_t
     run(riot, tmp_path, ["Self", "Rival", "Tagged"], [], games=2)
 
     assert riot.fetched == ["R1", "M1", "R2", "T1", "M2"]
+
+
+def test_a_name_whose_search_fails_is_searched_again_before_it_counts_as_missing(tmp_path):
+    asked = []
+
+    def search(platform, name):
+        asked.append(name)
+        if name == "Rival" and asked.count(name) == 1:
+            raise tactics_tools.SearchFailed("down")
+        return {"Rival": "LOI Rival#XYZ"}.get(name)
+
+    field = prefetch(
+        field_riot(), ["Self", "Rival", "Ghost"], "Self", game_set=SET, games=1, given_ids={"SELF": "Self#HOME"},
+        search=search, log=lambda line: None, **caches(tmp_path),
+    )
+
+    assert "LOI Rival#XYZ" in [identity.riot_id for identity in field.found]
+    assert field.missing == ("Ghost",)
+    assert asked == ["Rival", "Ghost", "Rival"]
 
 
 def test_a_rerun_and_a_lobby_scout_after_the_prefetch_fetch_no_match_and_guess_no_tag(tmp_path):

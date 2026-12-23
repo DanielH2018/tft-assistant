@@ -1,5 +1,7 @@
 import httpx
+import pytest
 
+from tft_assistant import tactics_tools
 from tft_assistant.tactics_tools import riot_id
 
 
@@ -21,11 +23,25 @@ def test_a_name_becomes_the_riot_id_of_the_first_game_found_for_the_set():
     assert requests[0].url.raw_path == b"/player/stats/na1/tm%20player/190/1"
 
 
-def test_no_player_a_broken_answer_or_no_games_is_no_answer():
+def test_no_player_or_no_games_is_no_one():
     for response in (
         httpx.Response(404, json={"status": 404, "message": "Not found"}),
-        httpx.Response(200, text="<html>"),
         httpx.Response(200, json={"matches": []}),
     ):
         transport, _ = answering(response)
         assert riot_id("na1", "Nobody", 19, transport=transport) is None
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [httpx.Response(503), httpx.Response(200, text="<html>"), httpx.Response(200, json=[]), httpx.ConnectError("down")],
+    ids=["server error", "not json", "another shape", "no network"],
+)
+def test_a_search_that_gives_no_answer_is_not_no_one(answer):
+    def handler(request):
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    with pytest.raises(tactics_tools.SearchFailed):
+        riot_id("na1", "Somebody", 19, transport=httpx.MockTransport(handler))
