@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from tft_assistant.comp_ids import same_comps
 from tft_assistant.context import direction
 from tft_assistant.sets import Patch
 
@@ -29,21 +30,35 @@ def _move(comp_id: str, share: float, share_before: float, avg: float | None, av
     }
 
 
+def _earlier(live: list[dict[str, Any]], previous: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """The previous patch's comp of each live comp that has one, by the live comp's id.
+
+    A comp can hold two ids: its core drifts until the clustering finds it as a comp of its own. So
+    the comps whose ids find no partner are then paired by their units.
+    """
+    before = {comp["id"]: comp for comp in previous}
+    found = {comp["id"]: before.pop(comp["id"]) for comp in live if comp["id"] in before}
+    left = [comp for comp in live if comp["id"] not in found]
+    pairs = same_comps([comp["core"] for comp in left], {comp_id: comp["core"] for comp_id, comp in before.items()})
+    return found | {left[position]["id"]: before[comp_id] for position, comp_id in pairs.items()}
+
+
 def meta_read(live: dict[str, Any], previous: dict[str, Any] | None, patch: Patch) -> dict[str, Any]:
     """The read of `live`, the live patch's snapshot, against `previous`, the previous patch's or None.
 
     Against a previous patch, a comp in both snapshots moves when its play rate clearly changed,
-    by the rule the trend uses, and a comp only `live` has is new. Without one, a comp moves when
-    its trend names a direction, and its change is the trend's. The baseline's kind is "patch",
+    by the rule the trend uses, and a comp only `live` has is new. A comp is in both when its id is,
+    or else when its units are nearly another's. Without a previous patch, a comp moves when its
+    trend names a direction, and its change is the trend's. The baseline's kind is "patch",
     "trend", or "none" when no comp of `live` has a trend to move by.
     """
     strongest = sorted((comp for comp in live["comps"] if comp["tier"] in _STRONG), key=lambda comp: comp["avg_placement"])
     moves: list[tuple[int, dict[str, Any]]] = []
     new: list[str] = []
     if previous is not None:
-        before = {comp["id"]: comp for comp in previous["comps"]}
+        earlier = _earlier(live["comps"], previous["comps"])
         for comp in live["comps"]:
-            old = before.get(comp["id"])
+            old = earlier.get(comp["id"])
             if old is None:
                 new.append(comp["id"])
                 continue

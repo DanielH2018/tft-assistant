@@ -316,7 +316,10 @@ the list selects, and a click on a comp opens that comp on the live patch.
 - **Rising and falling comps** list at most 5 comps each, by the change in play rate. Against
   the previous patch, a comp in both snapshots moves when its play rate changed by the same
   2-standard-error rule the trend uses (`context.direction`), and a comp only the live patch
-  has is new. The two snapshots share one comp-id file, so one id means one comp in both.
+  has is new. The two snapshots share one comp-id file, so one id means one comp in both. A
+  comp can still hold two ids, one in each patch, so the comps left over are paired by their
+  cores, closest first and one to one, with the likeness the ids use (`comp_ids.same_comps`).
+  The ids themselves stay as they are, because the reader's notes and boards are keyed by them.
 - **Without a previous patch** in the set's calendar, or when its snapshot has too few boards,
   a comp moves by its trend. When no comp has a trend either, the tab says so rather
   than calling every change noise.
