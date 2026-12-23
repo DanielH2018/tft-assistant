@@ -16,7 +16,7 @@ from tft_assistant.categories import TRAIT, categories_of
 from tft_assistant.comp_detail import TANK, ItemPick, Swap
 from tft_assistant.comp_ids import CompIds
 from tft_assistant.academy import GUIDE_URL, Guide, guide_for
-from tft_assistant.comps import Comp, find_comps, recognised_by
+from tft_assistant.comps import MIN_UNITS, Comp, find_comps, recognised_by
 from tft_assistant.context import Trend, recent_days
 from tft_assistant.item_groups import ItemGroup, find_item_groups
 from tft_assistant.item_stats import find_item_stats
@@ -241,6 +241,8 @@ def _comp(comp: Comp, comp_id: str, name: str, static: StaticData, guides: Seque
         "trend": _trend(comp.trend),
         "top4": comp.top4,
         "win_rate": comp.win_rate,
+        "full_boards": comp.full_boards,
+        "full_avg": comp.full_avg,
         "core": list(comp.core),
         "carries": list(comp.carries),
         "key_units": [
@@ -402,6 +404,7 @@ def build_snapshot(
         "below_master": below_master(floors, selection),
         "boards": report.boards,
         "unclassified": report.unclassified,
+        "full_board_units": MIN_UNITS,
         "recent_days": round(recent_days(boards), 3),
         "comps": comps,
         "item_groups": [_group(group) for group in groups],

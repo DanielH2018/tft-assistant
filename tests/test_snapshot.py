@@ -37,10 +37,10 @@ def snapshot(planted_boards, planted_static, tmp_path_factory):
 
 
 def test_a_snapshot_states_its_selection_and_its_sample(snapshot):
-    assert (snapshot["schema"], snapshot["label"], snapshot["boards"]) == (SCHEMA, "Patch 19.1", 200)
+    assert (snapshot["schema"], snapshot["label"], snapshot["boards"]) == (SCHEMA, "Patch 19.1", 210)
     assert snapshot["version"] == importlib.metadata.version("tft-assistant")
     assert snapshot["selection"] == {"set": 19, "since": NOW.isoformat(), "until": None, "platforms": []}
-    assert snapshot["unclassified"] == pytest.approx(0.10)
+    assert snapshot["unclassified"] == pytest.approx(20 / 210)
     assert snapshot == json.loads(json.dumps(snapshot))
 
 
@@ -70,7 +70,7 @@ def test_units_with_no_trait_show_in_the_core_and_leave_the_comps_ids_as_they_we
 def test_a_comp_and_an_item_carry_a_level_adjusted_average_and_a_short_selection_has_no_trend(snapshot):
     comp_a = snapshot["comps"][0]
 
-    assert comp_a["avg_placement"] == pytest.approx(3.6) and comp_a["avg_adjusted"] != comp_a["avg_placement"]
+    assert comp_a["avg_placement"] == pytest.approx(4.0) and comp_a["avg_adjusted"] != comp_a["avg_placement"]
     assert comp_a["trend"] is None and snapshot["recent_days"] == 0
     assert all("avg_adjusted" in stat for stat in snapshot["item_stats"])
 

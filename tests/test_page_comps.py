@@ -158,6 +158,38 @@ def test_a_comp_opens_to_its_subcomps_and_a_switch_opens_every_comp(app):
     expect(subcomps).to_have_count(sum(len(comp["subcomps"]) for comp in listed))
 
 
+def test_a_comps_row_counts_every_board_and_its_subcomps_count_full_boards_as_the_list_says(app):
+    ember = app.comp("Ember Cinder")
+    note = app.page.locator("#subcomp-note")
+    sub = app.page.locator("#comps li.sub")
+    expect(note).to_be_hidden()
+
+    app.rows.filter(has_text="Ember Cinder").locator(".expand").click()
+
+    expect(note).to_have_text("A comp's own row counts every board. Its subcomps count only full boards, of 7 units or more.")
+    expect(app.rows.filter(has_text="Ember Cinder").locator(".c-play")).to_have_text(f"{ember['boards'] / app.live['boards']:.1%}")
+    expect(sub.locator(".c-play")).to_have_text([f"{found['share'] * ember['full_boards'] / app.live['boards']:.1%}" for found in ember["subcomps"]])
+
+
+def test_a_comps_page_compares_an_item_and_a_flex_unit_with_its_full_boards(app):
+    """Ember's short boards all lose, so its own average is worse than that of its full boards."""
+    ember = app.comp("Ember Cinder")
+    app.open_comp("Ember Cinder")
+    assert ember["avg_placement"] - ember["full_avg"] > 0.1
+
+    expect(app.detail.locator("#full-boards")).to_have_text(
+        f"These figures count every board. The sections below read the {ember['full_boards']:,} full boards, of 7 units or more, which place {ember['full_avg']:.2f} on average."
+    )
+    special = ember["specials"][0]
+    without = (ember["full_avg"] - special["share"] * special["avg_placement"]) / (1 - special["share"])
+    expect(app.section("Emblems, artifacts").locator(".special-item .figures > span").first).to_have_attribute(
+        "data-tip", f"Average placement {special['avg_placement']:.2f} with it, {without:.2f} without"
+    )
+    package = ember["flex"][0][0]
+    gap = package["avg_placement"] - ember["full_avg"]
+    expect(app.section("Flex").locator(".package .figures > span").first).to_have_class("good" if gap < -0.05 else "bad" if gap > 0.05 else "")
+
+
 def test_the_arrow_keys_open_the_next_comp_and_the_one_before(app):
     app.open_comp("Ember Cinder")
 

@@ -6,7 +6,7 @@ the page reads what `tft build` writes for a real set.
 
 Five comps are planted. Ember, Tide and Grove are played on both patches and carry the figures
 most tests read. Storm is on the live patch alone. Mystic is on under 1% of boards, so the comp
-list hides it until its switch is on.
+list hides it until its switch is on. Ember has short boards too, which all lose.
 """
 
 from __future__ import annotations
@@ -169,6 +169,7 @@ _PLANS = {
 _LIVE_BOARDS = {"Ember": (380, 620), "Tide": (520, 300), "Grove": (260, 250), "Storm": (100, 100), "Mystic": (8, 8)}
 _PREVIOUS_BOARDS = {"Ember": (200, 200), "Tide": (240, 240), "Grove": (110, 110)}
 _NOISE = 60
+_SHORT_EMBER = 40
 
 
 def static_data() -> StaticData:
@@ -305,6 +306,10 @@ class _Dealer:
         names = self._random.sample(list(_ROSTER), 8)
         return self._board([BoardUnit(unit, 1, ()) for unit in names] + [BoardUnit("Dummy", 1, ())], 8, 6.0, played)
 
+    def short(self, plan: _Plan, played: datetime) -> Board:
+        """The board of a player who lost with the comp's core and nothing else."""
+        return self._board([BoardUnit(unit, 2, ()) for unit in plan.core], 6, 9.0, played)
+
     def patch(self, counts: dict[str, tuple[int, int]], ends: datetime) -> list[Board]:
         """A patch's boards over `_DAYS` days, each comp with the boards of its first half and of its last."""
         half = timedelta(days=_DAYS / 2)
@@ -344,6 +349,10 @@ def write_site(out: Path, scratch: Path) -> Site:
     snapshots, dealt = [], []
     for label, counts, ends in ((LIVE, _LIVE_BOARDS, NOW), (PREVIOUS, _PREVIOUS_BOARDS, NOW - timedelta(days=_DAYS))):
         boards = dealer.patch(counts, ends)
+        if label == LIVE:
+            # Dealt by a dealer of its own, so the boards above and the other patch stay as they were.
+            losing = _Dealer(seed=7)
+            boards += [losing.short(_PLANS["Ember"], ends - timedelta(days=_DAYS * (at + 0.5) / _SHORT_EMBER)) for at in range(_SHORT_EMBER)]
         dealt.append(boards)
         snapshot = build_snapshot(
             label,

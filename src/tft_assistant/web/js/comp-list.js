@@ -7,7 +7,7 @@ import { nameOf } from "js/edits.js";
 import { ADJ_TIP, adjusted, trendCell, trendOf, windowText } from "js/figures.js";
 import { el, esc, pct, tipOf } from "js/html.js";
 import { fitNames } from "js/layout.js";
-import { augmentOf, traitName, unitOf } from "js/lookups.js";
+import { augmentOf, fullBoards, traitName, unitOf } from "js/lookups.js";
 import { openPage } from "js/phone.js";
 import { snap, state } from "js/state.js";
 import { unitTile } from "js/tiles.js";
@@ -57,12 +57,14 @@ export const isListed = (comp) => state.lowPlay || comp.share >= LOW_PLAY;
 
 // A subcomp is a whole board of the comp: its core and the units that fill the places the core
 // leaves at the comp's level. The snapshot lists the commonest, most played first. Two subcomps
-// of a comp can share boards, since a board can field more units than the level.
+// of a comp can share boards, since a board can field more units than the level. A subcomp counts
+// full boards alone, because a short board fills no level.
 const subcompsOf = (comp) => comp.subcomps || [];
 const isExpanded = (comp) => state.expandAll !== state.flipped.has(comp.id);
 function subcompRow(comp, sub) {
   const names = sub.units.map((id) => unitOf(id).name).join(", ");
-  return `<li data-id="${comp.id}" class="comp-row sub" ${tipOf(`${nameOf(comp)} with ${names}: ${pct(sub.share)} of its boards`)}>
+  const played = (fullBoards(comp).boards * sub.share) / snap().boards;
+  return `<li data-id="${comp.id}" class="comp-row sub" ${tipOf(`${nameOf(comp)} with ${names}: ${pct(sub.share)} of its full boards`)}>
     <span class="c-tier"></span>
     <span class="c-name">+ ${esc(names)}</span>
     <span class="c-level"></span>
@@ -71,7 +73,7 @@ function subcompRow(comp, sub) {
     <span class="c-adj num"></span>
     <span class="c-top4 num">${pct(sub.top4)}</span>
     <span class="c-win num">${pct(sub.win_rate)}</span>
-    <span class="c-play num">${(comp.share * sub.share * 100).toFixed(1)}%</span>
+    <span class="c-play num">${(played * 100).toFixed(1)}%</span>
   </li>`;
 }
 
@@ -89,6 +91,9 @@ export function renderComps() {
   el("expand-all").checked = state.expandAll;
   const low = comps.filter((comp) => comp.share < LOW_PLAY).length;
   el("low-play-label").textContent = `Show low play rate comps${low ? ` (${low})` : ""}`;
+  const { full_board_units: units } = snap();
+  el("subcomp-note").textContent = units ? `A comp's own row counts every board. Its subcomps count only full boards, of ${units} units or more.` : "";
+  el("subcomp-note").hidden = !comps.some((comp) => isListed(comp) && isExpanded(comp) && subcompsOf(comp).length);
   el("comps").innerHTML = comps
     .filter(isListed)
     .map(

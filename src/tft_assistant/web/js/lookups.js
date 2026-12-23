@@ -19,6 +19,10 @@ export function itemHolders(item) {
 export const itemName = (id) => (snap().items[id] || { name: id }).name;
 export const augmentOf = (id) => (snap().augments || {})[id];
 export const compOf = (id) => snap().comps.find((comp) => comp.id === id);
+// How many of a comp's boards are full, and their average placement. What a comp is, from its core
+// to its subcomps, is read from its full boards, so the shares and placements there compare with
+// these and not with the comp's own figures. A build before 0.2.56 counted full boards alone.
+export const fullBoards = (comp) => ({ boards: comp.full_boards ?? comp.boards, avg: comp.full_avg ?? comp.avg_placement });
 // The comp the reader has open, or undefined when the filters leave none.
 export const openedComp = () => compOf(state.comp);
 

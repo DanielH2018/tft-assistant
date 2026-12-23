@@ -110,6 +110,7 @@ def comp_lines(report: CompReport, static: StaticData, top: int) -> list[str]:
             f"{comp.share:5.1%}  avg {comp.avg_placement:.2f}  top4 {comp.top4:.0%}  win {comp.win_rate:.0%}"
             f"  {trait} / {names(comp.carries) or '?'}  core: {names(comp.core)}"
         )
+        lines.append(f"        full    {comp.full_boards} of {comp.boards} boards, avg {comp.full_avg:.2f}; the lines below read these")
         lines += [
             "        flex "
             + "  |  ".join(f"{p.share:4.0%}  avg {p.avg_placement:.2f}  {names(p.units)}" for p in slot.options)

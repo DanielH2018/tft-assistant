@@ -224,7 +224,10 @@ condition                   an augment or an encounter
 
 ### How comps are derived
 
-1. Each final board becomes a vector over the set's units. A costly unit or a unit holding three
+Finding the comps and counting them are two steps. Steps 1 to 7 find them, from the full boards
+alone: the ones with 7 units or more (`comps.MIN_UNITS`). Step 8 counts every board.
+
+1. Each full board becomes a vector over the set's units. A costly unit or a unit holding three
    items counts for more than a cheap trait filler.
 2. The job clusters the vectors. Slice 0 compares a rule (main carry plus its two largest traits)
    with density clustering, and the simpler one wins unless the other is visibly better.
@@ -249,10 +252,31 @@ condition                   an augment or an encounter
    among the leftover boards it is. A centre the second clustering finds that is alike a comp
    of the first is that comp's variant and is dropped. On 21,393 boards of patch 18.7 the second
    clustering takes the comps from 26 to 37 and the boards that fit none from 17.7% to 11.3%.
-7. A group whose boards share only two units is a comp when it holds 0.4% of the boards: two
+7. A group whose boards share only two units is a comp when it holds 0.4% of the full boards: two
    units that many boards are built around, with no third unit they agree on. A smaller group
    that shares two units is not a comp.
-8. The page shows the share of boards that fit no cluster.
+8. Every board then counts toward the comp it is most like, when it is at least as like that comp
+   as a full board must be. A short board joins by the same rule as a full one and fits no comp
+   otherwise. On patch 18.7, 975 of 22,368 boards are short: 752 join a comp and 223 join none.
+9. The page shows the share of boards that fit no comp.
+
+Until 0.2.56 a short board counted nowhere. Most belong to a player who lost early, so a comp kept
+its wins and dropped its losses, and a reroll comp dropped the most: its players lose at level 6 or
+7. A unit with no trait read for it is not one of the 7, so some boards of 7 units are short too.
+
+What each figure counts:
+
+| Figure | Boards |
+|---|---|
+| a comp's boards, play rate, average placement, tier, top 4, win rate, level-adjusted average, trend | every board |
+| the selection's board count and unclassified share, risers and fallers, item stats, item groups, the explorer | every board |
+| a comp's core, name, traits, key units, items, emblems, flex units, levels, level-ups, style | full boards |
+| a comp's subcomps | full boards |
+
+The figures of the last two rows say what the comp looks like, and a board that is not full does not
+show that. They also decide a comp's name and id, which a losing board must not move. Their
+placements compare with the average of the comp's full boards, the snapshot's `full_avg`, and the
+comp's page says so under its title. A subcomp's play rate is its full boards out of every board.
 
 Density clustering was compared with k-means and with a Gaussian mixture fitted by EM, each
 told the number of comps density clustering found (26). Each method was fitted on two random
@@ -662,8 +686,10 @@ the places the core leaves at the comp's level. A level 8 comp with a core of fo
 of four units. The level is the one the list shows, the level the comp rolls at. A reroll comp
 rolls below its core's size, so its board is the level its boards most often end at. The build
 counts every set of that many units on each of the comp's boards and keeps up to six, each on
-3% of the comp's boards and on ten boards or more (`comps._subcomps`). A board that fields one
+3% of the comp's full boards and on ten boards or more (`comps._subcomps`). A board that fields one
 unit more than the level counts toward several sets, so two subcomps of a comp can share boards.
+A subcomp counts full boards alone, so it places better than its comp's own row, which counts
+every board. A line under the switches says so while a comp is open to its subcomps.
 
 A subcomp's row sits under the comp's row, set in, with its units and its own average
 placement, top 4 rate, win rate and play rate. The switch opens every comp, and the mark before

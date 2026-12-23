@@ -61,18 +61,39 @@ def test_a_unit_with_no_trait_joins_its_comp_and_does_not_change_what_makes_a_co
     before = find_comps([*planted_boards, *short], static)
     after = find_comps([*joined, *(dataclasses.replace(board, units=(*board.units, placed)) for board in short)], static)
 
-    assert [(comp.core, comp.boards) for comp in after.comps] == [(comp.core, comp.boards) for comp in before.comps]
+    assert [(comp.core, comp.full_boards) for comp in after.comps] == [(comp.core, comp.full_boards) for comp in before.comps]
     assert ("Lone",) in [package.units for slot in after.comps[1].flex for package in slot.options]
 
 
 def test_a_comp_reports_its_share_placement_carry_and_main_trait(report):
     comp_a, comp_b = report.comps
 
-    assert (comp_a.boards, comp_a.share) == (100, 0.5)
-    assert comp_a.avg_placement == pytest.approx(3.6)
-    assert (comp_a.top4, comp_b.top4) == (0.6, 1.0)
-    assert (comp_a.win_rate, comp_b.win_rate) == (0.1, 0.0)
+    assert (comp_b.boards, comp_b.share) == (80, 80 / 210)
+    assert (comp_b.avg_placement, comp_b.top4, comp_b.win_rate) == (4.0, 1.0, 0.0)
     assert (comp_a.carries, comp_a.main_trait) == (("A1",), "T_A")
+
+
+def test_a_comps_short_boards_count_in_its_figures_and_change_nothing_else_about_it(report, planted_boards, planted_static):
+    """Comp A's ten short boards all place 8th."""
+    full = [board for board in planted_boards if len(board.units) >= comps.MIN_UNITS]
+    comp_a, before = report.comps[0], find_comps(full, planted_static).comps[0]
+    counted = ("boards", "share", "avg_placement", "top4", "win_rate", "avg_adjusted")
+
+    assert (before.boards, before.avg_placement) == (100, pytest.approx(3.6))
+    assert (comp_a.boards, comp_a.share, comp_a.avg_placement) == (110, 110 / 210, pytest.approx(4.0))
+    assert (comp_a.top4, comp_a.win_rate) == (60 / 110, 10 / 110)
+    assert (comp_a.full_boards, comp_a.full_avg) == (100, pytest.approx(3.6))
+    assert dataclasses.replace(comp_a, **{name: getattr(before, name) for name in counted}) == before
+
+
+def test_a_short_board_that_is_like_no_comp_is_in_none(report, planted_boards, planted_static):
+    """One holds fillers and one holds nothing the set's data knows."""
+    odd = [Board("NA1_1", 8, 5, 20, tuple(BoardUnit(unit, 1, ()) for unit in units), {}) for units in (FILLERS[:5], ["Unheard of"])]
+
+    after = find_comps([*planted_boards, *odd], planted_static)
+
+    assert [comp.boards for comp in after.comps] == [comp.boards for comp in report.comps]
+    assert (after.boards, after.unclassified) == (212, pytest.approx(22 / 212))
 
 
 def test_flex_units_played_together_are_a_package_and_packages_never_played_together_share_a_slot(report):
@@ -82,9 +103,9 @@ def test_flex_units_played_together_are_a_package_and_packages_never_played_toge
     assert comp_b.flex == (FlexSlot((FlexPackage(("Z1",), 0.5, 4.0, 1.0, 0.0),)), FlexSlot((FlexPackage(("Z2",), 0.5, 4.0, 1.0, 0.0),)))
 
 
-def test_boards_that_resemble_no_comp_are_unclassified_and_short_boards_are_left_out(report):
-    assert report.boards == 200
-    assert report.unclassified == pytest.approx(0.10)
+def test_boards_that_resemble_no_comp_are_unclassified(report):
+    assert report.boards == 210
+    assert report.unclassified == pytest.approx(20 / 210)
 
 
 def test_a_comp_shows_the_traits_riot_counts_as_active_on_most_of_its_boards(report):
@@ -387,5 +408,9 @@ def test_two_units_are_a_comp_only_when_enough_boards_are_built_around_them(plan
     pair = [_built_around(["X1", "Y1"], rng.sample(FILLERS, 7)) for _ in range(100)]
 
     assert {"X1", "Y1"} in [set(comp.core) for comp in find_comps([*planted_boards, *pair], planted_static).comps]
+    # A third of the full boards hold the pair, and a tenth of all the boards once the short ones count too.
+    monkeypatch.setattr(comps, "PAIR_SHARE", 0.3)
+    short = [Board("NA1_1", 8, 5, 20, tuple(BoardUnit(unit, 1, ()) for unit in FILLERS[:5]), {})] * 700
+    assert {"X1", "Y1"} in [set(comp.core) for comp in find_comps([*planted_boards, *pair, *short], planted_static).comps]
     monkeypatch.setattr(comps, "PAIR_SHARE", 0.9)
     assert {"X1", "Y1"} not in [set(comp.core) for comp in find_comps([*planted_boards, *pair], planted_static).comps]

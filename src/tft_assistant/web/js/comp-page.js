@@ -10,7 +10,7 @@ import { delta, placementGap, trendCell, trendLine, windowText } from "js/figure
 import { showTip } from "js/hover.js";
 import { el, esc, pct, tipOf } from "js/html.js";
 import { fitWidth, MAXIMIZE } from "js/layout.js";
-import { hasTeamCodes, holdersOf, itemName, openedComp, traitName, unitOf } from "js/lookups.js";
+import { fullBoards, hasTeamCodes, holdersOf, itemName, openedComp, traitName, unitOf } from "js/lookups.js";
 import { planHtml } from "js/notes.js";
 import { offeredItems } from "js/planner.js";
 import { openInPlanner } from "js/planner-board.js";
@@ -96,8 +96,9 @@ export function renderDetail() {
 function detailHtml(comp) {
   const threeStar = (id) => comp.three_stars.includes(id);
   const picked = pickedFlex(comp);
+  const full = fullBoards(comp);
   const packageHtml = (p, key) => `<div class="package ${picked.has(key) ? "picked" : ""}" data-flex="${key}">${p.units.map((id) => unitTile(id, "m", { threeStar: threeStar(id) })).join("")}
-        <div class="figures" ${tipOf(`On ${pct(p.share)} of boards. Those boards place ${p.avg_placement.toFixed(2)} on average.`)}><b>${pct(p.share)}</b><br>${delta(p.avg_placement, comp.avg_placement)}</div></div>`;
+        <div class="figures" ${tipOf(`On ${pct(p.share)} of the comp's full boards. Those boards place ${p.avg_placement.toFixed(2)} on average, and all its full boards ${full.avg.toFixed(2)}.`)}><b>${pct(p.share)}</b><br>${delta(p.avg_placement, full.avg)}</div></div>`;
   const cost = (p) => Math.max(...p.units.map((id) => unitOf(id).cost));
   const slotHtml = (options, slot) =>
     options
@@ -118,7 +119,7 @@ function detailHtml(comp) {
   const levelUps = comp.level_ups
     .map(
       (up) => `<div class="level-up">
-        <b data-tip="${pct(up.share)} of boards, avg ${up.avg_placement.toFixed(2)}">Level ${up.level}</b>
+        <b data-tip="${pct(up.share)} of full boards, avg ${up.avg_placement.toFixed(2)}">Level ${up.level}</b>
         ${up.adds.length ? `<div class="row">${up.adds.map(shift).join("")}</div>` : ""}
         ${up.drops.length ? `<div class="out"><span class="note">goes out</span><div class="row">${up.drops.map(shift).join("")}</div></div>` : ""}
         ${up.adds.length || up.drops.length ? "" : `<span class="note">same units</span>`}
@@ -153,18 +154,17 @@ function detailHtml(comp) {
     )
     .join("");
   const smallTiles = (swaps) => swaps.map((swap) => unitTile(swap.unit, "s", { note: `On ${pct(swap.share_with)} of boards with it, ${pct(swap.share_without)} without.` })).join("");
-  const onBoards = (special) => `On ${pct(special.share)} of the comp's boards.`;
-  // The snapshot gives the placement of the boards that hold an emblem or artifact. The comp's own
-  // average is the mean of those boards and the rest, weighted by the share, so the rest follows.
-  const placementWithout = (special, comp) =>
-    special.share < 1 ? (comp.avg_placement - special.share * special.avg_placement) / (1 - special.share) : null;
+  const onBoards = (special) => `On ${pct(special.share)} of the comp's full boards.`;
+  // The snapshot gives the placement of the full boards that hold an emblem or artifact. The average of
+  // all the full boards is the mean of those and the rest, weighted by the share, so the rest follows.
+  const placementWithout = (special) => (special.share < 1 ? (full.avg - special.share * special.avg_placement) / (1 - special.share) : null);
   // A line for each item, in columns that line up down the section under labels written once:
   // the item and how its boards place, the unit that holds it, the items that unit also holds,
   // and the units its boards play more and less often.
   const specialRows = comp.specials
     .map(
       (special) => `<span class="part special-item" ${tipOf(onBoards(special))}>${itemIcon(special.item, { note: onBoards(special) })}<span class="row-name">${esc(itemName(special.item))}</span>
-          <span class="figures">${placementGap(special.avg_placement, placementWithout(special, comp))}</span></span>
+          <span class="figures">${placementGap(special.avg_placement, placementWithout(special))}</span></span>
         <span class="part">${unitTile(special.holder, "s")}<span class="row-name">${esc(unitOf(special.holder).name)}</span><span class="note">${pct(special.holder_share)}</span></span>
         <span class="part">${special.beside.map((item) => itemIcon(item)).join("")}</span>
         <span class="part">${smallTiles(special.adds)}</span>
@@ -172,16 +172,20 @@ function detailHtml(comp) {
     )
     .join("");
   const specials = specialRows ? `<div class="specials">${["Item", "On", "With", "In", "Out"].map((label) => `<span class="special-label">${label}</span>`).join("")}${specialRows}</div>` : "";
+  const { full_board_units: units } = snap();
+  const boardsNote = units
+    ? `<p class="note" id="full-boards" ${tipOf("A short board is mostly a player who lost before the board was full, so it says how the comp does and not what the comp is.", `A unit whose traits the data does not give is not one of the ${units}.`)}>These figures count every board. The sections below read the ${full.boards.toLocaleString()} full boards, of ${units} units or more, which place ${full.avg.toFixed(2)} on average.</p>`
+    : "";
   return `<div id="sheet">
     <header><div class="title">${MAXIMIZE}<h1><span class="tier t${comp.tier}">${comp.tier}</span>${nameHtml(comp)}</h1>${nameStateHtml(comp)}
       ${hasTeamCodes() ? `<button id="copy-team" ${tipOf(teamCode(comp), `${teamNote}: the core and the picked flex units`)}>Copy team code</button>` : ""}
       <button id="open-planner" ${tipOf("Put this board on the planner: the core and the picked flex units, where they stand here.", "It replaces the planner's working board.")}>Open in planner</button></div>
-      <p class="stats"><b>${esc(comp.style)}</b> · avg <b>${comp.avg_placement.toFixed(2)}</b>${comp.avg_adjusted == null ? "" : ` <span ${tipOf("Its average placement among boards that ended at the same levels.")}>(level-adjusted <b>${comp.avg_adjusted.toFixed(2)}</b>)</span>`} · top 4 <b>${pct(comp.top4)}</b> · win <b>${pct(comp.win_rate)}</b> · play <b>${(comp.share * 100).toFixed(1)}%</b> · ${comp.boards.toLocaleString()} boards${comp.trend ? ` · <span>last ${windowText(snap().recent_days)} ${trendCell(comp)} ${trendLine(comp.trend)}</span>` : ""}</p>${categoriesHtml(comp)}</header>
+      <p class="stats"><b>${esc(comp.style)}</b> · avg <b>${comp.avg_placement.toFixed(2)}</b>${comp.avg_adjusted == null ? "" : ` <span ${tipOf("Its average placement among boards that ended at the same levels.")}>(level-adjusted <b>${comp.avg_adjusted.toFixed(2)}</b>)</span>`} · top 4 <b>${pct(comp.top4)}</b> · win <b>${pct(comp.win_rate)}</b> · play <b>${(comp.share * 100).toFixed(1)}%</b> · ${comp.boards.toLocaleString()} boards${comp.trend ? ` · <span>last ${windowText(snap().recent_days)} ${trendCell(comp)} ${trendLine(comp.trend)}</span>` : ""}</p>${boardsNote}${categoriesHtml(comp)}</header>
     <div class="flow">
       ${section("Core", `<div class="row">${comp.core.map((id) => unitTile(id, "l", { threeStar: threeStar(id) })).join("")}</div>`)}
       ${section("Traits", `<div class="row">${traits}</div>`, { width: "wraps" })}
       ${section("Flex", `<div class="row">${packages || `<span class="note">no regular flex units</span>`}</div>`, {
-        info: `Units the comp's boards add to its core, with the share of boards that hold each and how those boards place. Click one to put it in the team code, or to take it out.${
+        info: `Units the comp's boards add to its core, with the share of full boards that hold each and how those boards place, in green where they place better than all the comp's full boards. Click one to put it in the team code, or to take it out.${
           sharedSlots ? "\nUnits in one outline take one slot: a board rarely holds both. An arrow points to the costlier unit, which the cheaper one is played until." : ""
         }`,
       })}
@@ -208,7 +212,7 @@ function detailHtml(comp) {
         specials
           ? section("Emblems, artifacts", `<div>${specials}</div>`, {
               width: "rest",
-              info: "An emblem or artifact on 3% of the comp's boards or more.\navg: how boards with it place against the comp's other boards. Negative is better. A correlation, not an effect.\nItem: the emblem or artifact, and how its boards place.\nOn: the unit that holds it most, and the share of those boards where it does.\nWith: items that unit also holds.\nIn, Out: units those boards play more or less often, by 15 points.\nHover a figure or a unit for its shares.",
+              info: "An emblem or artifact on 3% of the comp's full boards or more.\navg: how boards with it place against the comp's other full boards. Negative is better. A correlation, not an effect.\nItem: the emblem or artifact, and how its boards place.\nOn: the unit that holds it most, and the share of those boards where it does.\nWith: items that unit also holds.\nIn, Out: units those boards play more or less often, by 15 points.\nHover a figure or a unit for its shares.",
             })
           : ""
       }

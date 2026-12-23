@@ -1,10 +1,15 @@
 """Derive comps from final boards: a core of units, and the flex packages played around it.
 
-Density clustering finds the comps on a sample of boards. Every board is then assigned to the
-nearest comp it resembles closely enough, so the clustering's own "noise" label does not decide
-how many boards count. A second clustering, of the boards that resemble none of those comps,
-finds the comps the first one left inside a larger neighbour. A board that resembles no comp
-of either stays unclassified, and that share is the health check on the method.
+Finding the comps and counting them are two steps. The full boards find them: density clustering
+runs on a sample of the boards with `MIN_UNITS` units or more. Every full board is then assigned
+to the nearest comp it resembles closely enough, so the clustering's own "noise" label does not
+decide how many boards count. A second clustering, of the full boards that resemble none of those
+comps, finds the comps the first one left inside a larger neighbour. What a comp is, from its core
+to its subcomps, is read from its full boards.
+
+Every board then counts. A short board joins the nearest comp by the same rule, so a comp's
+placement, its rates and its trend hold the players who lost with it before their board was full.
+A board that resembles no comp stays unclassified, and that share is the health check on the method.
 """
 
 from __future__ import annotations
@@ -42,7 +47,10 @@ from tft_assistant.context import Context, Trend
 from tft_assistant.static_data import StaticData
 
 MIN_UNITS = 7
-"""A board with fewer distinct units belongs to a player eliminated early; it describes no comp."""
+"""A board with this many distinct units is full, and the full boards say what a comp is.
+
+A shorter board mostly belongs to a player eliminated early. It says how a comp does, not what it is.
+"""
 
 MIN_CORE = 3
 """A group of boards that share fewer units than this is not a comp, unless it is a common pair."""
@@ -106,11 +114,16 @@ class Comp:
     carry_trait: str | None
     """A trait the carry and the second carry share, which names the comp when its main trait cannot."""
     boards: int
+    """How many boards play it, short ones too. The four figures after it are over these boards."""
     share: float
     avg_placement: float
     top4: float
     win_rate: float
     """The share of its boards that place first."""
+    full_boards: int
+    """How many of its boards are full. Every field that says what the comp is reads these alone."""
+    full_avg: float
+    """The average placement of its full boards, which the placements in those fields compare with."""
     flex: tuple[FlexSlot, ...]
     """The flex slots, the one whose commonest option is played most first."""
     traits: tuple[CompTrait, ...]
@@ -127,14 +140,16 @@ class Comp:
     subcomps: tuple[Subcomp, ...] = ()
     """The commonest ways its boards fill the places its core leaves, most played first."""
     avg_adjusted: float = 0.0
-    """Its average placement among boards that ended at the same levels."""
+    """The average placement of all its boards among boards that ended at the same levels."""
     trend: Trend | None = None
 
 
 @dataclass(frozen=True)
 class CompReport:
     comps: tuple[Comp, ...]
+    """The comp with the most full boards first. The ids are given in this order."""
     boards: int
+    """Every board, short ones too."""
     unclassified: float
 
 
@@ -153,7 +168,10 @@ def _unit_ids(board: Board, static: StaticData) -> set[str]:
 
 
 def _vectors(boards: Sequence[Board], columns: dict[str, int], static: StaticData) -> np.ndarray:
-    """One unit-length row per board. A costly unit or an itemised unit weighs more than a filler."""
+    """One unit-length row per board. A costly unit or an itemised unit weighs more than a filler.
+
+    A board that holds no unit of `columns` is a row of zeros, which is like no comp.
+    """
     rows = np.zeros((len(boards), len(columns)), dtype=np.float32)
     for row, board in zip(rows, boards):
         for unit in board.units:
@@ -161,7 +179,8 @@ def _vectors(boards: Sequence[Board], columns: dict[str, int], static: StaticDat
             if column is not None:
                 weight = (1 + 0.25 * min(static.units[unit.character_id].cost, 5)) * (1 + 0.5 * len(unit.items))
                 row[column] = max(row[column], weight)
-    return rows / np.linalg.norm(rows, axis=1, keepdims=True)
+    lengths = np.linalg.norm(rows, axis=1, keepdims=True)
+    return rows / np.where(lengths, lengths, 1)
 
 
 def _centroid(rows: np.ndarray) -> np.ndarray:
@@ -203,6 +222,15 @@ def _placed(vectors: np.ndarray, centroids: list[np.ndarray], floors: list[float
     likeness = vectors @ np.array(centroids).T
     nearest = likeness.argmax(axis=1)
     return nearest, likeness[np.arange(len(vectors)), nearest] >= np.array(floors)[nearest]
+
+
+def _members(boards: Sequence[Board], vectors: np.ndarray, centroids: list[np.ndarray], floors: list[float]) -> list[list[Board]]:
+    """The boards that belong to each centre, in the centres' order."""
+    members: list[list[Board]] = [[] for _ in centroids]
+    for board, near, fits in zip(boards, *_placed(vectors, centroids, floors)):
+        if fits:
+            members[near].append(board)
+    return members
 
 
 def _flex(members: list[Board], core: set[str], static: StaticData) -> tuple[FlexSlot, ...]:
@@ -300,7 +328,8 @@ def _subcomps(members: list[Board], core: set[str], level: int, static: StaticDa
     )
 
 
-def _comp(members: list[Board], context: Context, total: int, core_share: float, static: StaticData) -> Comp:
+def _comp(members: list[Board], short: list[Board], context: Context, total: int, core_share: float, static: StaticData) -> Comp:
+    """The comp whose full boards are `members`, counted over those and its `short` boards."""
     seen = Counter(unit for board in members for unit in _unit_ids(board, static))
     core = [unit for unit, count in seen.items() if count / len(members) >= core_share]
     core.sort(key=lambda unit: (-static.units[unit].cost, unit))
@@ -309,7 +338,8 @@ def _comp(members: list[Board], context: Context, total: int, core_share: float,
     carries = [unit.unit for unit in key if unit.role != TANK]
 
     traits = typical_traits(members)
-    placements = [board.placement for board in members]
+    every = [*members, *short]
+    placements = [board.placement for board in every]
     picks = item_priority(members, static)
     pace = tempo(members, carries[0] if carries else None, static)
     return Comp(
@@ -317,11 +347,13 @@ def _comp(members: list[Board], context: Context, total: int, core_share: float,
         tuple(carries),
         main_trait(traits, carries, static),
         carry_trait(traits, carries, static),
-        len(members),
-        len(members) / total,
+        len(every),
+        len(every) / total,
         float(np.mean(placements)),
-        sum(1 for placement in placements if placement <= 4) / len(members),
-        placements.count(1) / len(members),
+        sum(1 for placement in placements if placement <= 4) / len(every),
+        placements.count(1) / len(every),
+        len(members),
+        float(np.mean([board.placement for board in members])),
         _flex(members, set(core), static),
         traits,
         pace,
@@ -332,8 +364,8 @@ def _comp(members: list[Board], context: Context, total: int, core_share: float,
         level_ups(members, static),
         key,
         _subcomps(members, set(core), _board_size(pace, len(core)), static),
-        context.adjusted(members),
-        context.trend(members),
+        context.adjusted(every),
+        context.trend(every),
     )
 
 
@@ -347,12 +379,20 @@ def find_comps(
     min_cluster: int | None = None,
     seed: int = 0,
 ) -> CompReport:
-    """Comps among the boards, largest first, and the share of boards that fit none."""
-    eligible = [board for board in boards if len(recognised_by((unit.character_id for unit in board.units), static)) >= MIN_UNITS]
+    """Comps among the boards, and the share of boards that fit none.
+
+    The full boards alone decide which comps there are, so a comp's core, its name and its id do
+    not depend on the short ones.
+    """
+    full: list[Board] = []
+    short: list[Board] = []
+    for board in boards:
+        size = len(recognised_by((unit.character_id for unit in board.units), static))
+        (full if size >= MIN_UNITS else short).append(board)
     # Every unit has a column, a traitless one too. Without those columns the boards group another way:
     # a replay of a live page on 2026-12-23 kept 49 of its 55 comp ids in place of 52.
     columns = {unit: index for index, unit in enumerate(sorted(static.units))}
-    vectors = _vectors(eligible, columns, static)
+    vectors = _vectors(full, columns, static)
 
     def sampled(rows: np.ndarray) -> np.ndarray:
         if len(rows) <= _FIT_SAMPLE:
@@ -362,8 +402,8 @@ def find_comps(
     sample = sampled(vectors)
     centroids, floors = _dense(sample, min_cluster or max(10, len(sample) // 400), merge_likeness, fit_likeness)
     if not centroids:
-        return CompReport((), len(eligible), 1.0 if eligible else 0.0)
-    nearest, fits = _placed(vectors, centroids, floors)
+        return CompReport((), len(boards), 1.0 if boards else 0.0)
+    _, fits = _placed(vectors, centroids, floors)
 
     rest = sampled(vectors[~fits])
     if len(rest) >= _SECOND_PASS:
@@ -373,16 +413,16 @@ def find_comps(
             if (known @ centroid).max() < merge_likeness:
                 centroids.append(centroid)
                 floors.append(floor)
-        nearest, fits = _placed(vectors, centroids, floors)
 
-    context = Context(eligible)
+    context = Context(boards)
     comps = []
-    for index in range(len(centroids)):
-        members = [board for board, near, fit in zip(eligible, nearest, fits) if fit and near == index]
+    for members, joining in zip(
+        _members(full, vectors, centroids, floors), _members(short, _vectors(short, columns, static), centroids, floors)
+    ):
         if members:
-            comp = _comp(members, context, len(eligible), core_share, static)
+            comp = _comp(members, joining, context, len(boards), core_share, static)
             shared = len(recognised_by(comp.core, static))
-            if shared >= MIN_CORE or shared == PAIR_CORE and comp.share >= PAIR_SHARE:
+            if shared >= MIN_CORE or shared == PAIR_CORE and comp.full_boards / len(full) >= PAIR_SHARE:
                 comps.append(comp)
-    comps.sort(key=lambda comp: -comp.boards)
-    return CompReport(tuple(comps), len(eligible), 1 - sum(comp.boards for comp in comps) / len(eligible))
+    comps.sort(key=lambda comp: -comp.full_boards)
+    return CompReport(tuple(comps), len(boards), 1 - sum(comp.boards for comp in comps) / len(boards))
