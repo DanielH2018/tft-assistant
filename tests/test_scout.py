@@ -4,7 +4,7 @@ import pytest
 
 from tft_assistant.boards import Board, BoardUnit, RiotTrait
 from tft_assistant.competetft import Lobby
-from tft_assistant.riot import Account, NotFound, Rank, RiotError
+from tft_assistant.riot import Account, NotFound, Rank, RiotError, Unreachable
 from tft_assistant.scout import (
     IdBook,
     MatchCache,
@@ -60,6 +60,7 @@ class FakeRiot:
         self.accounts = {riot_id.casefold(): (puuid, riot_id, platform, rank) for riot_id, puuid, platform, rank in accounts}
         self.matches = matches or {}
         self.broken = set(broken)
+        self.offline = False
         self.fetched = []
         self.looked_up = []
 
@@ -69,6 +70,8 @@ class FakeRiot:
         return Account(found[0], found[1]) if found else None
 
     def tft_platform(self, puuid):
+        if self.offline:
+            raise Unreachable("active-region on americas still failed after 6 attempts: ConnectTimeout('')")
         for found_puuid, _, platform, _ in self.accounts.values():
             if found_puuid == puuid:
                 if platform is None:
@@ -189,6 +192,18 @@ def test_the_id_book_keeps_a_name_no_guess_found_until_its_id_is_given(tmp_path)
     assert IdBook(path).resolve(riot, "Ghost", None, None) is None
     assert riot.looked_up == []
     assert IdBook(path).resolve(riot, "Ghost", "Walk#2222", None).riot_id == "Walk#2222"
+
+
+def test_a_network_failure_during_a_guess_is_not_kept_as_a_name_nothing_found(tmp_path):
+    riot = FakeRiot([("Rival#NA1", "rival", "na1", gold(1))])
+    path = tmp_path / "ids.json"
+    riot.offline = True
+
+    with pytest.raises(Unreachable):
+        IdBook(path).resolve(riot, "Rival", None, None)
+
+    riot.offline = False
+    assert IdBook(path).resolve(riot, "Rival", None, None).riot_id == "Rival#NA1"
 
 
 def test_ranked_boards_skip_other_queues_and_sets_stop_at_the_limit_and_read_a_match_once(tmp_path):

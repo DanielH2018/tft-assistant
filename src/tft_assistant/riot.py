@@ -65,6 +65,10 @@ class NotFound(RiotError):
     pass
 
 
+class Unreachable(RiotError):
+    """The network failed on every attempt, so nothing is known about what was asked for."""
+
+
 def load_key(path: Path = KEY_FILE) -> str:
     key = os.environ.get("RIOT_API_KEY")
     if key:
@@ -246,9 +250,16 @@ class RiotClient:
         app, per_method = f"{route} app", f"{route} {method}"
         if app not in self.limits_seen:
             self._limiter.learn(app, PERSONAL_KEY_LIMITS)
+        failure: httpx.TransportError | None = None
         for attempt in range(_ATTEMPTS):
             self._limiter.acquire(app, per_method)
-            response = self._http.get(f"https://{route}.api.riotgames.com{path}", params=params)
+            try:
+                response = self._http.get(f"https://{route}.api.riotgames.com{path}", params=params)
+            except httpx.TransportError as error:
+                failure = error
+                self._limiter.block(per_method, 2.0**attempt)
+                continue
+            failure = None
             for bucket, header in ((app, "X-App-Rate-Limit"), (per_method, "X-Method-Rate-Limit")):
                 if header in response.headers:
                     self.limits_seen[bucket] = response.headers[header]
@@ -264,4 +275,7 @@ class RiotClient:
                 raise NotFound(f"{method} on {route} found nothing at {path}")
             else:
                 raise RiotError(f"{method} on {route} returned {response.status_code}: {response.text[:200]}")
-        raise RiotError(f"{method} on {route} still failed after {_ATTEMPTS} attempts")
+        message = f"{method} on {route} still failed after {_ATTEMPTS} attempts"
+        if failure:
+            raise Unreachable(f"{message}: {failure!r}") from failure
+        raise RiotError(message)

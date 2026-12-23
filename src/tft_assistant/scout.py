@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING, Any
 from tft_assistant.boards import Board, boards
 from tft_assistant.competetft import Lobby
 from tft_assistant.paths import state_path
-from tft_assistant.riot import REGION_OF_PLATFORM, NotFound, Rank, RiotClient, RiotError
+from tft_assistant.riot import REGION_OF_PLATFORM, NotFound, Rank, RiotClient, RiotError, Unreachable
 
 if TYPE_CHECKING:
     from tft_assistant.sets import GameSet
@@ -92,7 +92,8 @@ def _best(client: RiotClient, display: str, riot_ids: Sequence[str], home: str |
     A guess passes over an account that has never played TFT, and one unranked this set: a
     common name matches many idle accounts, and an unranked one has no games to scout. A guess
     also passes over an account whose platform Riot's API cannot name: it answers 500 on every
-    try for some accounts, and one such account would otherwise fail every guess beside it.
+    try for some accounts, and one such account would otherwise fail every guess beside it. A
+    network failure still raises: it says nothing about the account.
     """
     found = [client.account(*riot_id.rsplit("#", 1)) for riot_id in riot_ids]
     candidates = []
@@ -101,6 +102,8 @@ def _best(client: RiotClient, display: str, riot_ids: Sequence[str], home: str |
             platform = client.tft_platform(account.puuid)
         except NotFound:
             continue
+        except Unreachable:
+            raise
         except RiotError:
             if given:
                 raise
