@@ -278,7 +278,7 @@ its level (`context.py`). Adjusted, the five-cost units average 4.73 and the one
 figure in the browser, against the boards of its file.
 
 The header's "level-adjusted" switch adds a column, Adj, beside the Avg column of the comp
-list, the item stats and the explorer's tables. Avg is always the measured average, and each
+list, the item stats, the two-item table and the explorer's tables. Avg is always the measured average, and each
 table sorts by either. A comp's page shows both. The switch replaced the Avg column's figure
 for eight releases, until the owner asked to keep the measured average in view. Tiers, top 4 and win rates stay as measured. A subcomp, a flex package and an item of a
 comp's priority have no adjusted figure.
@@ -433,7 +433,8 @@ counts toward no item group, as before; it is only listed for the units that wea
 With two items picked, the pane lists the boards that hold both, from the explorer's board
 file, as a table. A row is a pair of holders: one unit that holds both items, or two units that
 hold one each, both drawn. Its columns are the pair's share of the boards with both items, its
-placement, the delta from all those boards, its top 4 and win rates and its boards. A column
+placement, the delta from all those boards, its top 4 and win rates and its boards. The
+"level-adjusted" switch adds Adj after the placement, as in the explorer's tables. A column
 sorts both ways, as the comp list's do, and the pane's filter box narrows the rows. A pair needs
 ten boards and 1% of the boards with both. The rows were cards until the owner asked for a table. The owner asked for both
 items on a board, not either, on 2026-11-28. A page opened from a file has no board file, so

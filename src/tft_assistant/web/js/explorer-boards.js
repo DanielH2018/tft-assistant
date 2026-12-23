@@ -1,5 +1,7 @@
 // Every board of the open snapshot, from the file beside the page, and tallies over them.
 
+import { ADJ_TIP, deltaCell } from "js/figures.js";
+import { pct, tipOf } from "js/html.js";
 import { renderPlanner } from "js/planner.js";
 import { snap, state } from "js/state.js";
 import { render } from "js/views.js";
@@ -86,7 +88,8 @@ export function tally(counts, key, board) {
   counts.set(key, row);
 }
 
-export const EXPLORE_COLUMNS = [
+// The columns of figures of a table of tallies: each one's key, its heading and its order.
+const EXPLORE_COLUMNS = [
   ["play", "Play", (a, b) => b[1][0] - a[1][0]],
   ["avg", "Avg", (a, b) => a[1][1] / a[1][0] - b[1][1] / b[1][0]],
   // A row holds how far its boards place from the boards of their levels, which orders the adjusted averages.
@@ -96,3 +99,20 @@ export const EXPLORE_COLUMNS = [
   ["top4", "Top 4", (a, b) => b[1][2] / b[1][0] - a[1][2] / a[1][0]],
   ["win", "Win", (a, b) => b[1][3] / b[1][0] - a[1][3] / a[1][0]],
 ];
+export const columnOrder = (column) => EXPLORE_COLUMNS.find(([key]) => key === column)[2];
+// The headings of those columns, each a button that sorts by it. `attribute` is the one the
+// table's click listener reads, and `against` says what the delta compares with.
+export const columnHeadings = (attribute, sorted, ascending, against) =>
+  EXPLORE_COLUMNS.map(([key, label]) => {
+    const arrow = key === sorted ? `<span class="arrow">${ascending ? "▲" : "▼"}</span>` : "";
+    const tip = key === "delta" ? tipOf(`The average placement less that of ${against}.`) : key === "adj" ? tipOf(ADJ_TIP) : "";
+    return `<th class="${key === "adj" ? "adj" : ""} ${key === sorted ? "sorted" : ""}" ${tip}><button ${attribute}="${key}">${label}${arrow}</button></th>`;
+  }).join("");
+// A row's cells under those headings. `total` is the tally of the boards the table reads.
+export function columnCells(row, total) {
+  const avg = row[1] / row[0];
+  // An adjusted average is a distance from the boards of the same level, shown from the average of every board.
+  const base = explored.get(snap().explorer).overall;
+  return `<td>${pct(row[0] / total[0])}</td><td>${avg.toFixed(2)}</td><td class="adj">${(base + row[4] / row[0]).toFixed(2)}</td>
+    ${deltaCell(avg - total[1] / total[0])}<td>${pct(row[2] / row[0])}</td><td>${pct(row[3] / row[0])}</td>`;
+}

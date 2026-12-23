@@ -122,6 +122,42 @@ def test_two_picked_items_list_the_pairs_of_units_that_hold_both(items):
     expect(boards.first).to_have_text(str(counts[-1]))
 
 
+def test_the_headings_of_the_two_item_table_stand_over_their_own_figures(items):
+    boards = items.site.boards[0]
+    both = [board for board in boards if all(any(item in unit.items for unit in board.units) for item in ("Night Blade", "Heartwood"))]
+    pair = [
+        board
+        for board in both
+        if any(unit.character_id == "Cinder" and "Night Blade" in unit.items for unit in board.units)
+        and any(unit.character_id == "Coal" and "Heartwood" in unit.items for unit in board.units)
+    ]
+    average = lambda some: sum(board.placement for board in some) / len(some)
+    at_level = {level: average([board for board in boards if board.level == level]) for level in {board.level for board in pair}}
+    apart = sum(board.placement - at_level[board.level] for board in pair) / len(pair)
+    figures = {
+        "Play": f"{len(pair) / len(both):.0%}",
+        "Avg": f"{average(pair):.2f}",
+        "Delta": f"{average(pair) - average(both):+.2f}",
+        "Top 4": f"{sum(board.placement <= 4 for board in pair) / len(pair):.0%}",
+        "Win": f"{sum(board.placement == 1 for board in pair) / len(pair):.0%}",
+        "Boards": str(len(pair)),
+    }
+    table = items.detail.locator(".pair-table")
+    row = table.locator("tbody tr", has=items.page.locator('[data-unit="Cinder"]')).filter(has=items.page.locator('[data-unit="Coal"]'))
+
+    def shown():
+        headings = [heading.rstrip("▲▼").strip().lower() for heading in table.locator("th:visible").all_inner_texts()]
+        return dict(zip(headings[1:], row.locator("> td:visible").all_inner_texts()[1:], strict=True))
+
+    recipe(items, "Night Blade").click()
+    recipe(items, "Heartwood").click()
+    expect(row).to_be_visible()
+    assert shown() == {heading.lower(): figure for heading, figure in figures.items()}
+
+    items.page.get_by_label("level-adjusted").check()
+    assert shown() == {heading.lower(): figure for heading, figure in (figures | {"Adj": f"{average(boards) + apart:.2f}"}).items()}
+
+
 def test_a_unit_of_a_group_lists_the_comps_that_field_it(items):
     groups(items).locator('[data-filter="Eddy"]').click()
 

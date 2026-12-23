@@ -1,8 +1,7 @@
 // The Explorer tab: how units, items and traits do on the boards that pass its filters.
 
-import { EXPLORE_COLUMNS, explored, loadExplorer, tally } from "js/explorer-boards.js";
+import { columnCells, columnHeadings, columnOrder, explored, loadExplorer, tally } from "js/explorer-boards.js";
 import { boardPasses, exploreCondition } from "js/explorer-filters.js";
-import { ADJ_TIP, deltaCell } from "js/figures.js";
 import { renderFilters } from "js/filter-box.js";
 import { showTip } from "js/hover.js";
 import { el, esc, pct, tipOf } from "js/html.js";
@@ -38,29 +37,18 @@ function exploreStats(boards, holder, starred) {
 }
 // One table of the explorer. `show` gives a row's picture and name, and `ask` the filter a click adds.
 function exploreTable(title, counts, total, show, ask) {
-  const overall = total[1] / total[0];
-  // An adjusted average is a distance from the boards of the same level, shown from the average of every board.
-  const base = explored.get(snap().explorer).overall;
   const floor = Math.max(EXPLORE_BOARDS, EXPLORE_SHARE * total[0]);
-  const order = EXPLORE_COLUMNS.find(([key]) => key === state.exploreSort)[2];
+  const order = columnOrder(state.exploreSort);
   const rows = [...counts]
     .filter(([, row]) => row[0] >= floor)
     .sort((a, b) => (state.exploreAscending ? -1 : 1) * order(a, b))
     .slice(0, EXPLORE_ROWS)
-    .map(([key, row]) => {
-      const avg = row[1] / row[0];
-      const apart = avg - overall;
-      return `<tr data-explore="${esc(ask(key))}" ${tipOf(`On ${row[0].toLocaleString()} of these ${total[0].toLocaleString()} boards.`, "Click to add it to the filters.")}>
+    .map(
+      ([key, row]) => `<tr data-explore="${esc(ask(key))}" ${tipOf(`On ${row[0].toLocaleString()} of these ${total[0].toLocaleString()} boards.`, "Click to add it to the filters.")}>
         <td><span class="explore-name">${show(key)}</span></td>
-        <td>${pct(row[0] / total[0])}</td>
-        <td>${avg.toFixed(2)}</td><td class="adj">${(base + row[4] / row[0]).toFixed(2)}</td>${deltaCell(apart)}
-        <td>${pct(row[2] / row[0])}</td><td>${pct(row[3] / row[0])}</td></tr>`;
-    });
-  const head = EXPLORE_COLUMNS.map(([key, label]) => {
-    const arrow = key === state.exploreSort ? `<span class="arrow">${state.exploreAscending ? "▲" : "▼"}</span>` : "";
-    const tip = key === "delta" ? tipOf("The average placement less that of all these boards.") : key === "adj" ? tipOf(ADJ_TIP) : "";
-    return `<th class="${key === "adj" ? "adj" : ""} ${key === state.exploreSort ? "sorted" : ""}" ${tip}><button data-explore-sort="${key}">${label}${arrow}</button></th>`;
-  }).join("");
+        ${columnCells(row, total)}</tr>`,
+    );
+  const head = columnHeadings("data-explore-sort", state.exploreSort, state.exploreAscending, "all these boards");
   return `<table class="explore-table"><caption>${title}</caption><thead><tr><th></th>${head}</tr></thead>
     <tbody>${rows.join("") || `<tr><td colspan="7" class="note">Nothing is on ${Math.ceil(floor)} of these boards.</td></tr>`}</tbody></table>`;
 }

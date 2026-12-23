@@ -2,8 +2,7 @@
 
 import { SORTS } from "js/comp-list.js";
 import { nameOf } from "js/edits.js";
-import { EXPLORE_COLUMNS, explored, loadExplorer, tally } from "js/explorer-boards.js";
-import { deltaCell } from "js/figures.js";
+import { columnCells, columnHeadings, columnOrder, explored, loadExplorer, tally } from "js/explorer-boards.js";
 import { el, esc, pct, tipOf } from "js/html.js";
 import { renderItems } from "js/items.js";
 import { MAXIMIZE } from "js/layout.js";
@@ -45,21 +44,20 @@ function bothItemsHtml([first, second], phrases) {
   if (boards === "loading") return `<p class="empty">Loading the boards…</p>`;
   if (!Array.isArray(boards)) return null;
   const pairs = new Map();
-  let holding = 0;
-  let placed = 0;
+  const both = new Map();
   for (const board of boards) {
     const firsts = [...new Set(board.units.filter((unit) => unit.items.includes(first)).map((unit) => unit.id))];
     const seconds = [...new Set(board.units.filter((unit) => unit.items.includes(second)).map((unit) => unit.id))];
     if (!firsts.length || !seconds.length) continue;
-    holding += 1;
-    placed += board.placement;
+    tally(both, "all", board);
     for (const a of firsts) for (const b of seconds) tally(pairs, `${a}|${b}`, board);
   }
-  if (!holding) return `<p class="empty">No board holds both items.</p>`;
+  if (!both.size) return `<p class="empty">No board holds both items.</p>`;
+  const total = both.get("all");
+  const [holding, placed] = total;
   const floor = Math.max(PAIR_BOARDS, PAIR_SHARE * holding);
   const holder = (id, items) => `<span class="pair-unit to-filter" data-filter="${esc(unitOf(id).name)}" ${tipOf("Click to list the comps that field it.")}>${unitTile(id, "s")}<span class="pair-name row-name">${esc(unitOf(id).name)}</span><span class="pair-items">${items.map((item) => itemIcon(item)).join("")}</span></span>`;
-  const overall = placed / holding;
-  const order = EXPLORE_COLUMNS.find(([key]) => key === state.pairSort)[2];
+  const order = columnOrder(state.pairSort);
   const rows = [...pairs]
     .map(([key, row]) => [key.split("|"), row])
     .filter(([units, row]) => row[0] >= floor && phrases.every((phrase) => units.some((id) => unitPasses(id, phrase))))
@@ -67,21 +65,13 @@ function bothItemsHtml([first, second], phrases) {
     .slice(0, PAIRS_SHOWN)
     .map(([[a, b], row]) => {
       const units = a === b ? holder(a, [first, second]) : `${holder(a, [first])}<span class="joint">+</span>${holder(b, [second])}`;
-      const avg = row[1] / row[0];
-      const apart = avg - overall;
       return `<tr ${tipOf(`${row[0].toLocaleString()} of the ${holding.toLocaleString()} boards that hold both items.`)}>
         <td><span class="pair-holders">${units}</span></td>
-        <td>${pct(row[0] / holding)}</td><td>${avg.toFixed(2)}</td>
-        ${deltaCell(apart)}
-        <td>${pct(row[2] / row[0])}</td><td>${pct(row[3] / row[0])}</td><td class="note">${row[0].toLocaleString()}</td></tr>`;
+        ${columnCells(row, total)}<td class="note">${row[0].toLocaleString()}</td></tr>`;
     });
-  const head = EXPLORE_COLUMNS.map(([key, label]) => {
-    const arrow = key === state.pairSort ? `<span class="arrow">${state.pairAscending ? "▲" : "▼"}</span>` : "";
-    const tip = key === "delta" ? tipOf("The average placement less that of all the boards with both items.") : "";
-    return `<th class="${key === state.pairSort ? "sorted" : ""}" ${tip}><button data-pair-sort="${key}">${label}${arrow}</button></th>`;
-  }).join("");
-  const summary = `<p class="note">${holding.toLocaleString()} boards hold both · ${overall.toFixed(2)} avg</p>`;
-  const none = `<tr><td colspan="7" class="note">No pair of holders is on ${Math.ceil(floor)} of them${phrases.length ? " and passes the filters" : ""}.</td></tr>`;
+  const head = columnHeadings("data-pair-sort", state.pairSort, state.pairAscending, "all the boards with both items");
+  const summary = `<p class="note">${holding.toLocaleString()} boards hold both · ${(placed / holding).toFixed(2)} avg</p>`;
+  const none = `<tr><td colspan="8" class="note">No pair of holders is on ${Math.ceil(floor)} of them${phrases.length ? " and passes the filters" : ""}.</td></tr>`;
   return `${summary}<table class="explore-table pair-table"><thead><tr><th>Holders</th>${head}<th>Boards</th></tr></thead><tbody>${rows.join("") || none}</tbody></table>`;
 }
 
