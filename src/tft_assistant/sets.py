@@ -3,6 +3,10 @@
 A match payload carries no patch number, so the calendar here is what turns a patch name into
 the time window a Selection filters on. The set file's calendar opens the set, and Riot's
 published patch notes add each patch after its first entry (`patch_notes`).
+
+The regions get a patch hours apart, and no match says which patch it was played on. So the
+notes end the patch before, and the new patch starts once every region has it. The matches
+between the two moments belong to neither patch.
 """
 
 from __future__ import annotations
@@ -21,6 +25,9 @@ SETS_DIR = Path(__file__).parent / "data" / "sets"
 ROSTER_MATCHES = 20_000
 """The newest matches whose boards give a Data Dragon set its traits and breakpoints."""
 
+ROLLOUT = timedelta(hours=17.5)
+"""How long after its notes come out a patch starts: by then every region has it."""
+
 
 def latest_set_number(sets_dir: Path = SETS_DIR) -> int:
     return max(int(entry.name) for entry in sets_dir.iterdir() if entry.is_dir())
@@ -32,6 +39,8 @@ class Patch:
     starts: datetime
     notes: str | None = None
     """The address of Riot's notes for the patch, when the calendar names one."""
+    announced: datetime | None = None
+    """When the notes came out, which ends the patch before. Without it, this patch's start does."""
 
 
 @dataclass(frozen=True)
@@ -58,13 +67,13 @@ class GameSet:
         """A set's facts, its calendar extended by the patches Riot published notes for since it opens.
 
         An entry of the set file wins over a published patch of the same name, and a published
-        patch that starts before the file's first entry is not this set's.
+        patch announced before the file's first entry is not this set's.
         """
         with (sets_dir / str(number) / "set.toml").open("rb") as file:
             facts = tomllib.load(file)
         written = {p["name"]: Patch(p["name"], p["starts"], p.get("notes")) for p in facts["patches"]}
         opens = min(patch.starts for patch in written.values())
-        derived = {name: Patch(name, starts, notes) for name, starts, notes in published(number) if starts > opens}
+        derived = {name: Patch(name, out + ROLLOUT, notes, out) for name, out, notes in published(number) if out > opens}
         patches = sorted((derived | written).values(), key=lambda p: p.starts)
         return cls(
             number,
@@ -112,29 +121,46 @@ class GameSet:
         return replace(static, traits={name: replace(trait, origin=name in self.origins) for name, trait in static.traits.items()})
 
     def window(self, patch: str) -> tuple[datetime, datetime | None]:
-        """When a patch was live: from its start to the next patch's start, or open-ended."""
+        """The matches that are a patch's: from its start until the next patch's notes come out, or open-ended."""
         for index, candidate in enumerate(self.patches):
             if candidate.name == patch:
                 following = self.patches[index + 1 :]
-                return candidate.starts, following[0].starts if following else None
+                return candidate.starts, following[0].announced or following[0].starts if following else None
         raise KeyError(f"set {self.number} has no patch {patch!r}; it has {[p.name for p in self.patches]}")
 
     def patch_at(self, moment: datetime) -> str | None:
-        """The patch live at a moment, or None before the calendar's first entry."""
+        """The latest patch that has started at a moment, or None before the calendar's first entry."""
         live = [patch.name for patch in self.patches if patch.starts <= moment]
         return live[-1] if live else None
 
-    def standing_selections(self, now: datetime) -> list[tuple[str, Selection]]:
-        """The selections a build always produces, each with the label the page shows for it."""
-        live = self.patches[-1].name
+    def live_patch(self, now: datetime, enough: Callable[[Selection], bool]) -> Patch:
+        """The patch a page built at `now` is about: the latest one that has started and has `enough` matches.
+
+        A patch that has just started has few matches, and the page stays on the one before it
+        until it has enough. When no patch has, it is the latest that has started.
+        """
+        begun = [patch.name for patch in self.patches].index(self.patch_at(now) or self.patches[0].name)
+        candidates = self.patches[begun::-1]
+        return next((patch for patch in candidates if enough(self.selection(patch=patch.name))), candidates[0])
+
+    def patch_before(self, patch: Patch) -> Patch | None:
+        at = self.patches.index(patch)
+        return self.patches[at - 1] if at else None
+
+    def standing_selections(self, now: datetime, live: Patch) -> list[tuple[str, Selection]]:
+        """The selections a build always produces, each with the label the page shows for it.
+
+        The last days of a `live` patch that has ended are the days before its end.
+        """
+        _, ends = self.window(live.name)
+        latest = min(now, ends) if ends else now
         standing = [
-            (f"Patch {live}", self.selection(patch=live)),
-            (f"Patch {live}, last 3 days", self.selection(patch=live, since=now - timedelta(days=3))),
-            (f"Patch {live}, last 24 hours", self.selection(patch=live, since=now - timedelta(days=1))),
+            (f"Patch {live.name}", self.selection(patch=live.name)),
+            (f"Patch {live.name}, last 3 days", self.selection(patch=live.name, since=latest - timedelta(days=3))),
+            (f"Patch {live.name}, last 24 hours", self.selection(patch=live.name, since=latest - timedelta(days=1))),
         ]
-        if len(self.patches) > 1:
-            previous = self.patches[-2].name
-            standing.append((f"Patch {previous}", self.selection(patch=previous)))
+        if previous := self.patch_before(live):
+            standing.append((f"Patch {previous.name}", self.selection(patch=previous.name)))
         standing.append((f"Set {self.number}, every stored match", self.selection()))
         return standing
 

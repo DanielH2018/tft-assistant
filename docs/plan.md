@@ -166,14 +166,26 @@ Two bounds keep a run that never stops inside a fixed budget:
 
 CI builds and proves the image on every commit and publishes it when a version tag is pushed.
 A deployment follows releases, so it moves when a release is cut and not on every merge. A
-set's calendar opens in the image, and each later patch reaches a deployment within six hours
-of Riot publishing its notes, without a release (`patch_notes`).
+set's calendar opens in the image, and the notes of each later patch reach a deployment within six
+hours of Riot publishing them, without a release (`patch_notes`).
 
 ## Selecting data
 
 A `Selection` names a set, a time window, regions and a queue. It is the only way an analysis
 reads boards, so every number on a page comes from a stated selection. A patch resolves to a
 time window through the set's calendar, because a payload names no patch.
+
+A patch ends when the next one's notes come out, and the next one starts 17.5 hours later
+(`sets.ROLLOUT`). The regions get a patch hours apart, North America last, about 36 hours after
+midnight UTC of the day the notes come out. The matches between the two moments mix both patches,
+so they count toward neither. They stay in the store and in the selection of every stored match.
+
+The page moves to a new patch once that patch has started and has 1,000 boards
+(`sets.GameSet.live_patch`). Until then the live patch is the old one: the menu, the Meta tab and
+every figure name it, and its last 24 hours and 3 days are the ones before its end. Until 0.2.56
+a patch started at midnight UTC of the day of its notes. In a replay of patch 19.2, 98% of the
+boards counted as the new patch were the old one's at first, and 43% a day after North America
+got it.
 
 - The store indexes each match by set, start time, region and queue.
 - A snapshot records its selection, its board count and the age of its newest match.
@@ -341,7 +353,7 @@ by day, for each day with 200 boards.
 
 ### The Meta tab
 
-The Meta tab is a read of the live patch, the latest entry of the set's calendar
+The Meta tab is a read of the live patch, as *Selecting data* defines it
 (`meta.py`). The build puts it on the live patch's snapshot, so the tab shows it whatever
 the list selects, and a click on a comp opens that comp on the live patch.
 
@@ -350,12 +362,15 @@ the list selects, and a click on a comp opens that comp on the live patch.
   played" divider and in the same order. It fills the list pane, and the movers fill the detail
   pane.
 - **Rising and falling comps** list at most 5 comps each, by the change in play rate. Against
-  the previous patch, a comp in both snapshots moves when its play rate changed by the same
-  2-standard-error rule the trend uses (`context.direction`), and a comp only the live patch
-  has is new. The two snapshots share one comp-id file, so one id means one comp in both. A
-  comp can still hold two ids, one in each patch, so the comps left over are paired by their
-  cores, closest first and one to one, with the likeness the ids use (`comp_ids.same_comps`).
-  The ids themselves stay as they are, because the reader's notes and boards are keyed by them.
+  the previous patch, a comp moves when its play rate changed by the same 2-standard-error rule
+  the trend uses (`context.direction`). Its earlier play rate is the share of the previous
+  patch's boards that join it, by the rule of step 8 above (`comps.CompReport.count`). A build
+  counts them when it analyses the previous patch, and keeps nothing for the next build. The
+  comps found on the previous patch play no part: a comp whose core changed size had no partner
+  among them, so K/DA Ahri read as new on patch 19.2 when it had risen from 0.9% to 9.3%.
+- **New comps** are the ones that clearly rose from under 0.25% of the previous patch's boards
+  (`meta.NEW_SHARE`), the smallest share the first clustering finds a group on. A new comp is not
+  among the risers.
 - **Without a previous patch** in the set's calendar, or when its snapshot has too few boards,
   a comp moves by its trend. When no comp has a trend either, the tab says so rather
   than calling every change noise.
@@ -522,7 +537,11 @@ radiant.
 
 ### Key units and level-ups
 
-A carry holds 1.5 or more finished items on an average full board of its comp. The tank is the most
+A carry holds 1.5 or more finished items on an average full board of its comp. The main carry is the one
+that holds the most. Carries within 0.05 items a board of that one are nearly tied
+(`comp_detail._NEAR_TIE`), and the costliest of them comes first, then the first by unit id. On patch
+19.2 Evelynn and Qiyana of K/DA Renegade were 0.007 apart or closer over 20 hours, and changed
+places. The tank is the most
 itemised unit whose items are mostly defensive. The static data marks no item as defensive, so
 the set file names the defensive and the offensive components, and an item is defensive when its
 recipe has a defensive component and no offensive one. Counting an item with one defensive

@@ -47,6 +47,15 @@ class Trend:
     """The share on each day that has enough boards, oldest first."""
 
 
+@dataclass(frozen=True)
+class Played:
+    """How many boards a group has among a selection's, and where they place."""
+
+    boards: int
+    avg_placement: float | None
+    """None when it has no board."""
+
+
 def recent_days(boards: Sequence[Board]) -> float:
     """How many of the boards' last days a trend compares with the days before: `RECENT_DAYS`, or half their span when that is shorter."""
     played = [board.played for board in boards]

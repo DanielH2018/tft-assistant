@@ -3,8 +3,7 @@
 A match payload carries no patch number, so a set's calendar names each patch and when it
 started. Riot publishes the notes of each patch on the TFT site's list of game updates, whose
 page carries every article as data: the address, which names the patch, and the time it was
-published. A published patch starts at midnight UTC of the day its notes were published, as
-the hand-written entries of the calendar do.
+published. `sets.GameSet` works out from that time when the patch before ends and this one starts.
 
 The page is fetched at most once in `_MAX_AGE_SECONDS`. A fetch that fails, or a page this
 cannot read, leaves the last copy in use, and a build with no copy has the calendar alone.
@@ -34,7 +33,7 @@ _SLUG = re.compile(r"/teamfight-tactics-patch-(\d+)-(\d+[a-z]?)/?$")
 
 
 def parse(html: str) -> tuple[tuple[str, datetime, str], ...]:
-    """Each patch the page has notes for, as (name, start, notes address), oldest first.
+    """Each patch the page has notes for, as (name, when the notes came out, notes address), oldest first.
 
     A page without its data, or with data this cannot read, has none.
     """
@@ -53,8 +52,7 @@ def parse(html: str) -> tuple[tuple[str, datetime, str], ...]:
             continue
         if match:
             name = f"{match[1]}.{match[2]}"
-            starts = published.replace(hour=0, minute=0, second=0, microsecond=0)
-            patches[name] = (name, starts, SITE + url.rstrip("/").removeprefix(SITE) + "/")
+            patches[name] = (name, published, SITE + url.rstrip("/").removeprefix(SITE) + "/")
     return tuple(sorted(patches.values(), key=lambda patch: patch[1]))
 
 
@@ -88,11 +86,11 @@ def published(set_number: int, *, cache: Path | None = None, fetch: Callable[[st
         # A page with no patches is a changed page or a failed fetch, and does not replace a copy that has them.
         if found:
             kept.parent.mkdir(parents=True, exist_ok=True)
-            kept.write_text(json.dumps([(name, starts.isoformat(), notes) for name, starts, notes in found]))
+            kept.write_text(json.dumps([(name, out.isoformat(), notes) for name, out, notes in found]))
     if not kept.exists():
         return ()
     return tuple(
-        (name, datetime.fromisoformat(starts), notes)
-        for name, starts, notes in json.loads(kept.read_text())
+        (name, datetime.fromisoformat(out), notes)
+        for name, out, notes in json.loads(kept.read_text())
         if name.split(".")[0] == str(set_number)
     )

@@ -17,6 +17,7 @@ from tft_assistant.comp_detail import (
     SpecialItem,
     Swap,
     build_notes,
+    key_units,
     level_ups,
     main_trait,
     spare_components,
@@ -133,11 +134,28 @@ def test_a_short_board_that_is_like_no_comp_is_in_none(report, planted_boards, p
     assert (after.boards, after.unclassified) == (212, pytest.approx(22 / 212))
 
 
+def test_a_report_counts_another_patchs_boards_toward_its_own_comps(report, planted_boards):
+    """The other patch holds 30 of comp A's boards and the short and unlike ones, and none of comp B's."""
+    own = report.count(planted_boards)
+    others = [board for board in planted_boards if board.units[0].character_id not in ("A1", "B1")]
+    before = report.count([*planted_boards[:30], *others])
+
+    assert [(played.boards, played.avg_placement) for played in own] == [(comp.boards, pytest.approx(comp.avg_placement)) for comp in report.comps]
+    assert [(played.boards, played.avg_placement) for played in before] == [(30, pytest.approx(2.0)), (0, None)]
+
+
 def test_flex_units_played_together_are_a_package_and_packages_never_played_together_share_a_slot(report):
     comp_a, comp_b = report.comps
 
     assert comp_a.flex == (FlexSlot((FlexPackage(("X1", "X2"), 0.6, 2.0, 1.0, 10 / 60), FlexPackage(("Y1", "Y2"), 0.4, 6.0, 0.0, 0.0))),)
     assert comp_b.flex == (FlexSlot((FlexPackage(("Z1",), 0.5, 4.0, 1.0, 0.0),)), FlexSlot((FlexPackage(("Z2",), 0.5, 4.0, 1.0, 0.0),)))
+
+
+@pytest.mark.parametrize("held", [0, 3])
+def test_too_few_boards_for_any_group_have_no_comp(planted_boards, planted_static, held):
+    found = find_comps(planted_boards[:held], planted_static)
+
+    assert (found.comps, found.boards, found.count(planted_boards)) == ((), held, ())
 
 
 def test_boards_that_resemble_no_comp_are_unclassified(report):
@@ -294,6 +312,29 @@ def unit_builds(*builds):
         for items, placement, count in builds
         for _ in range(count)
     ]
+
+
+@pytest.mark.parametrize(
+    ("costs", "ahead", "order"),
+    [
+        ({"B1": 2, "B3": 3}, 5, ("B3", "B1")),
+        ({"B1": 2, "B3": 3}, 6, ("B1", "B3")),
+        ({"B1": 3, "B3": 2}, 5, ("B1", "B3")),
+        ({"B1": 2, "B3": 2}, 5, ("B1", "B3")),
+        ({"B1": 2, "B3": 2}, -5, ("B1", "B3")),
+        ({"B1": 2, "B3": 2}, -6, ("B3", "B1")),
+    ],
+)
+def test_carries_within_a_twentieth_of_an_item_of_each_other_are_ordered_by_cost_and_then_by_id(planted_static, costs, ahead, order):
+    """On 100 boards B1 holds `ahead` more items than B3, so 5 is a twentieth of an item a board."""
+    static = dataclasses.replace(planted_static, units=planted_static.units | {unit: dataclasses.replace(planted_static.units[unit], cost=cost) for unit, cost in costs.items()})
+    more, fewer = ("Edge", "Whisper", "Plate"), ("Edge", "Whisper")
+    members = [
+        Board("NA1_1", 4, 8, 30, (BoardUnit("B1", 2, more if n < ahead else fewer), BoardUnit("B3", 2, more if n < -ahead else fewer)), {})
+        for n in range(100)
+    ]
+
+    assert tuple(key.unit for key in key_units(members, static)) == order
 
 
 def test_an_item_is_critical_when_most_builds_have_it_or_a_common_item_is_clearly_missed(planted_static):

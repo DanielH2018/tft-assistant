@@ -64,7 +64,7 @@ def test_the_risers_the_fallers_and_the_new_comps_are_listed_with_their_change(m
     expect(share_change("Rising comps")).to_have_text(f"+{read['risers'][0]['share_change'] * 100:.1f}")
     expect(meta.section("Falling comps").locator(".plays")).to_have_text([re.compile("Tide Riptide")])
     expect(share_change("Falling comps")).to_have_text(f"−{-read['fallers'][0]['share_change'] * 100:.1f}")
-    expect(meta.section("New comps").locator(".plays")).to_have_text([re.compile("Storm Monsoon"), re.compile("Mystic Elder")])
+    expect(meta.section("New comps").locator(".plays")).to_have_text([re.compile("Storm Monsoon")])
     expect(meta.detail.locator("header")).to_contain_text("Against Patch 99.1.")
     expect(meta.page.get_by_role("link", name="Riot's patch notes")).to_have_attribute("href", "https://notes.invalid/")
 

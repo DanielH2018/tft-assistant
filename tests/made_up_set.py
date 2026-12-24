@@ -27,8 +27,9 @@ from tft_assistant.academy import Guide
 from tft_assistant.boards import Board, BoardUnit, RiotTrait
 from tft_assistant.build import build_site
 from tft_assistant.comp_ids import CompIds
+from tft_assistant.comps import find_comps
 from tft_assistant.icons import mirror
-from tft_assistant.meta import meta_read
+from tft_assistant.meta import LastPatch, meta_read
 from tft_assistant.sets import Patch
 from tft_assistant.snapshot import build_snapshot
 from tft_assistant.static_data import Augment, Breakpoint, Item, StaticData, Trait, Unit
@@ -346,7 +347,7 @@ def write_site(out: Path, scratch: Path) -> Site:
     """Build the invented set's page under `out`."""
     static = static_data()
     dealer = _Dealer(seed=99)
-    snapshots, dealt = [], []
+    snapshots, dealt, reports = [], [], []
     for label, counts, ends in ((LIVE, _LIVE_BOARDS, NOW), (PREVIOUS, _PREVIOUS_BOARDS, NOW - timedelta(days=_DAYS))):
         boards = dealer.patch(counts, ends)
         if label == LIVE:
@@ -354,10 +355,12 @@ def write_site(out: Path, scratch: Path) -> Site:
             losing = _Dealer(seed=7)
             boards += [losing.short(_PLANS["Ember"], ends - timedelta(days=_DAYS * (at + 0.5) / _SHORT_EMBER)) for at in range(_SHORT_EMBER)]
         dealt.append(boards)
+        reports.append(find_comps(boards, static))
         snapshot = build_snapshot(
             label,
             Selection(_SET, 1100, since=ends - timedelta(days=_DAYS)),
             boards,
+            reports[-1],
             static,
             built_at=NOW,
             newest_match=ends - timedelta(hours=2),
@@ -366,8 +369,9 @@ def write_site(out: Path, scratch: Path) -> Site:
             guides=[GUIDE],
         )
         snapshots.append(snapshot | {"explorer": explorer.write(boards, static, out)})
-    live, previous = snapshots
-    live["meta"] = meta_read(live, previous, Patch(LIVE.removeprefix("Patch "), NOW, "https://notes.invalid/"))
+    live = snapshots[0]
+    last_patch = LastPatch(PREVIOUS, len(dealt[1]), reports[0].count(dealt[1]))
+    live["meta"] = meta_read(live, last_patch, Patch(LIVE.removeprefix("Patch "), NOW, "https://notes.invalid/"))
     mirror(snapshots, out, fetch=_swatch, cache=scratch / "pictures")
     build_site(snapshots, out)
     return Site(out, snapshots, dealt)

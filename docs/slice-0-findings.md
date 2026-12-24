@@ -44,8 +44,9 @@ measured yet.
 | Which queue is ranked? | 1100. Queues 1090, 1160, 1220, 1230 and 6080 also appear in a player's history. |
 
 **A patch is a time window.** `sets.GameSet` holds a patch calendar per set, and a patch name
-resolves to the window from its start to the next patch's start. The calendar is hand-kept, and
-its starts are dates, so a match within hours of a patch release can land in the wrong patch.
+resolves to the window from its start until the next patch's notes come out. The regions get a
+patch hours apart, so a patch starts 17.5 hours after its notes, and the matches between the two
+moments belong to no patch.
 
 ## The join to static data
 

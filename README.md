@@ -12,7 +12,8 @@ screen.
 Slice 1, the comps view. `tft build` writes one self-contained page: a comp list beside a detail
 pane with the comp's core, flex packages, traits, item priority and default board. The Meta
 tab reads the live patch: its strongest comps, and the comps whose play rate moved against the
-previous patch, or over the patch's latest days when the calendar has no previous patch.
+previous patch, or over the patch's latest days when the calendar has no previous patch. A new
+patch becomes the live one 17.5 hours after its notes come out, once it has 1,000 boards.
 [docs/slice-0-findings.md](docs/slice-0-findings.md) records what the feasibility spike measured.
 
 ## Run it
