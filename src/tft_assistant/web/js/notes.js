@@ -90,7 +90,12 @@ const PLAN_LINE = 600;
 let planEditing = null;
 // What stands in each comp's "Add a note" box, by comp id.
 const drafts = new Map();
-const giveBack = (comp, text) => drafts.set(comp.id, [drafts.get(comp.id), text].filter(Boolean).join(" "));
+const giveBack = (compId, text) => drafts.set(compId, [drafts.get(compId), text].filter(Boolean).join(" "));
+// Closes the box of the line being reworded. Words the reader changed go in that comp's "Add a note".
+function closeEditing() {
+  if (planEditing && planEditing.text !== planEditing.was) giveBack(planEditing.comp, planEditing.text);
+  planEditing = null;
+}
 
 // Every line is in one list. On a page a server keeps edits for, a box above the list adds a
 // line on Enter, and each line has a button to reword it and one to remove it.
@@ -121,7 +126,7 @@ function reopened(comp, box, conflict) {
   const lines = conflict ? [] : planLines(comp).filter((line) => line.text === box.was);
   const line = lines.find(({ key }) => key === box.key) || lines[0];
   if (line) return { ...box, key: line.key };
-  if (box.text !== box.was) giveBack(comp, box.text);
+  if (box.text !== box.was) giveBack(comp.id, box.text);
   return null;
 }
 
@@ -134,9 +139,10 @@ function savePlan(comp, mine, { typed = "", reworded = null, focus = "" } = {}) 
   const undone = (conflict) => {
     if (planEditing && planEditing.comp === comp.id) planEditing = reopened(comp, planEditing, conflict);
     if (typed && reworded && !planEditing) planEditing = reopened(comp, { ...reworded, text: typed }, conflict);
-    else if (typed) giveBack(comp, typed);
+    else if (typed) giveBack(comp.id, typed);
   };
-  planEditing = null;
+  if (reworded) planEditing = null;
+  else closeEditing();
   putEdits(comp.id, { plan: unchanged ? "" : JSON.stringify(mine), ...moved }, () => drawPlan(comp), undone);
   if (focus) el("detail").querySelector(focus)?.focus();
 }
@@ -156,6 +162,7 @@ export function startNotes() {
     if (planEdit) {
       const key = planEdit.dataset.planEdit;
       const { text } = planLines(comp).find((line) => line.key === key);
+      closeEditing();
       planEditing = { comp: comp.id, key, was: text, text };
       drawPlan(comp);
       el("detail").querySelector(".plan-edit").select();

@@ -3,7 +3,7 @@
 import { renderDetail } from "js/comp-page.js";
 import { dropProblem, edits, nameOf, problemOf, putEdit } from "js/edits.js";
 import { el, esc, redrawing, tipOf } from "js/html.js";
-import { openedComp } from "js/lookups.js";
+import { compOf, openedComp } from "js/lookups.js";
 import { state } from "js/state.js";
 import { render } from "js/views.js";
 
@@ -28,14 +28,19 @@ function forgetUnsaved(compId) {
   dropProblem(compId, "name");
 }
 
-function keepName(comp, box) {
+function keepName(comp) {
   if (!naming || naming.comp !== comp.id) return;
+  const typed = naming.text.trim();
   naming = null;
-  const typed = box.value.trim();
   const name = typed === comp.name ? "" : typed;
   forgetUnsaved(comp.id);
   if (name === ((edits[comp.id] || {}).name || "")) return render();
   putEdit(comp.id, "name", name, render, () => unsaved.set(comp.id, name));
+}
+// Keeps the name in the open box, for a change of page that the reader makes without leaving the box.
+export function keepOpenName() {
+  const comp = naming && compOf(naming.comp);
+  if (comp) keepName(comp);
 }
 
 export function startCompName() {
@@ -69,15 +74,15 @@ export function startCompName() {
     );
   }
   el("detail").addEventListener("focusout", (event) => {
-    const [comp, box] = [openedComp(), event.target];
-    if (redrawing || !comp || box.id !== "name-edit") return;
-    if (pressing) keepLater = () => keepName(comp, box);
-    else keepName(comp, box);
+    const comp = openedComp();
+    if (redrawing || !comp || event.target.id !== "name-edit") return;
+    if (pressing) keepLater = () => keepName(comp);
+    else keepName(comp);
   });
   el("detail").addEventListener("keydown", (event) => {
     const box = event.target;
     if (!openedComp()) return;
-    if (box.id === "name-edit" && event.key === "Enter") keepName(openedComp(), box);
+    if (box.id === "name-edit" && event.key === "Enter") keepName(openedComp());
     else if (box.id === "name-edit" && event.key === "Escape") {
       naming = null;
       forgetUnsaved(state.comp);

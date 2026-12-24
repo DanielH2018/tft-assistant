@@ -1,6 +1,7 @@
 // What a phone does that a wide window does not: it shows a comp or an augment in place of the
 // list it was picked from, and its back gesture returns there.
 
+import { keepOpenName } from "js/comp-name.js";
 import { el } from "js/html.js";
 import { state } from "js/state.js";
 import { setView } from "js/views.js";
@@ -35,6 +36,7 @@ export function startPhone() {
   el("back").addEventListener("click", () => history.back());
   addEventListener("popstate", ({ state: was }) => {
     if (!was || !onPhone()) return;
+    keepOpenName();
     Object.assign(state, { comp: was.comp, augment: was.augment });
     setView(was.view);
     if (was.reading) showPage(was.top);

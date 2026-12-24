@@ -372,6 +372,23 @@ def test_a_line_being_reworded_keeps_its_box_when_a_failed_save_moves_the_lines(
     assert own_notes(ember) == ["Ex, reworded.", "Why."]
 
 
+def test_words_whose_rewording_failed_are_kept_when_a_note_is_added_to_another_comp(ember):
+    add_note(ember, "Mine.")
+    expect_saved(ember)
+    ember.page.route(SAVES, fail, times=1)
+    notes(ember).first.get_by_role("button", name="Reword this line").click()
+    ember.page.locator(".plan-edit").fill("Mine, reworded.")
+    ember.page.keyboard.press("Enter")
+    expect(ember.section("Notes")).to_contain_text("not saved: the server answered 500")
+    expect(ember.page.locator(".plan-edit")).to_have_value("Mine, reworded.")
+
+    ember.open_comp("Tide Riptide")
+    add_note(ember, "On Tide.")
+    ember.open_comp("Ember Cinder")
+
+    expect(ember.page.locator("#plan-entry")).to_have_value("Mine, reworded.")
+
+
 def test_an_old_note_deleted_on_another_page_does_not_come_back_with_the_next_note(ember):
     ember.edit_elsewhere("Ember Cinder", notes="From before.")
     ember.load()
