@@ -10,6 +10,7 @@ from tft_assistant.academy import Guide
 from tft_assistant.boards import BoardUnit
 from tft_assistant.build import build_site
 from tft_assistant.comp_ids import CompIds
+from tft_assistant.comps import find_comps
 from tft_assistant.snapshot import SCHEMA, below_master, build_snapshot, components_in_order
 from tft_assistant.snapshot import roster as buyable
 from tft_assistant.static_data import Augment, Item, StaticData, Unit
@@ -23,6 +24,7 @@ def built(boards, static, ids_file):
         "Patch 19.1",
         Selection(19, 1100, since=NOW),
         boards,
+        find_comps(boards, static),
         static,
         built_at=NOW,
         newest_match=NOW,
@@ -108,6 +110,7 @@ def test_a_comp_carries_its_guide_with_the_augments_the_set_lists_under_the_ids_
         "Patch 19.1",
         Selection(19, 1100, since=NOW),
         planted_boards,
+        find_comps(planted_boards, static),
         static,
         built_at=NOW,
         newest_match=None,

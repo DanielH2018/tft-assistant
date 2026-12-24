@@ -65,7 +65,7 @@ export function renderMeta() {
       <p class="note">${against}</p></header>
     ${section("Rising comps", moved(meta.risers), { info: "The comps whose play rate rose most, among those whose change is beyond noise.\nPlay Δ is points of play rate, Avg Δ the change in average placement: a negative one places better." })}
     ${section("Falling comps", moved(meta.fallers), { info: "The comps whose play rate fell most, among those whose change is beyond noise." })}
-    ${fresh ? section("New comps", table(fresh), { info: `Comps the clustering finds on this patch and did not find on ${meta.baseline.label}.` }) : ""}
+    ${fresh ? section("New comps", table(fresh), { info: `Comps that clearly rose from under 0.25% of the boards on ${meta.baseline.label}.` }) : ""}
   </div>`;
   fitWidth();
 }

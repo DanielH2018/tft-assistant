@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -41,7 +41,7 @@ def test_a_selection_intersects_a_patch_with_a_time_window():
 
 
 def test_the_standing_selections_cover_the_live_patch_its_recent_days_the_previous_patch_and_the_set():
-    standing = SET.standing_selections(at(20))
+    standing = SET.standing_selections(at(20), SET.patches[1])
 
     assert [(label, selection.since, selection.until) for label, selection in standing] == [
         ("Patch 19.2", at(16), None),
@@ -49,6 +49,16 @@ def test_the_standing_selections_cover_the_live_patch_its_recent_days_the_previo
         ("Patch 19.2, last 24 hours", at(19), None),
         ("Patch 19.1", at(2), at(16)),
         ("Set 19, every stored match", None, None),
+    ]
+
+
+def test_the_last_days_of_a_patch_that_has_ended_run_to_its_end():
+    standing = SET.standing_selections(at(17), SET.patches[0])
+
+    assert [(label, selection.since, selection.until) for label, selection in standing[:3]] == [
+        ("Patch 19.1", at(2), at(16)),
+        ("Patch 19.1, last 3 days", at(13), at(16)),
+        ("Patch 19.1, last 24 hours", at(15), at(16)),
     ]
 
 
@@ -90,10 +100,20 @@ def test_published_patch_notes_extend_the_calendar_after_its_first_entry_and_nev
         ),
     )
 
-    assert [(patch.name, patch.starts) for patch in game_set.patches] == [("19.1", at(1)), ("19.2", at(15))]
+    assert [patch.name for patch in game_set.patches] == ["19.1", "19.2"]
+    assert game_set.patches[0].starts == at(1)
     assert game_set.patches[0].notes.endswith("/teamfight-tactics-patch-19-1/")
-    assert game_set.patch_at(at(16)) == "19.2"
-    assert game_set.standing_selections(at(19))[0][0] == "Patch 19.2"
+
+
+def test_a_patchs_notes_end_the_patch_before_and_the_patch_starts_17_and_a_half_hours_later():
+    out = at(15) + timedelta(hours=19)
+    game_set = GameSet.load(19, published=lambda number: (("19.2", out, "https://notes.test/"),))
+    starts = out + timedelta(hours=17.5)
+
+    assert game_set.window("19.1") == (at(1), out)
+    assert game_set.window("19.2") == (starts, None)
+    assert game_set.patch_at(starts - timedelta(seconds=1)) == "19.1"
+    assert game_set.patch_at(starts) == "19.2"
 
 
 def test_the_set_file_names_the_origins_and_the_roster_marks_them_and_no_class(planted_static):

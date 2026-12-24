@@ -29,7 +29,7 @@ def _overlap(first: Sequence[str], second: Sequence[str]) -> float:
     return len(set(first) & set(second)) / len(set(first) | set(second))
 
 
-def same_comps(cores: Sequence[Sequence[str]], known: Mapping[str, Sequence[str]]) -> dict[int, str]:
+def _same_comps(cores: Sequence[Sequence[str]], known: Mapping[str, Sequence[str]]) -> dict[int, str]:
     """The id in `known` of each core that is one comp with a core there, by the core's position.
 
     The closest pairs are taken first, and no core and no id is in two of them.
@@ -75,7 +75,7 @@ class CompIds:
         every_set = json.loads(self._path.read_text()) if self._path.exists() else {}
         known: dict[str, list[str]] = every_set.setdefault(str(set_number), {})
 
-        ids = same_comps(cores, known)
+        ids = _same_comps(cores, known)
         for position, core in enumerate(cores):
             if position not in ids:
                 ids[position] = _new_id(core, set(known) | set(ids.values()))

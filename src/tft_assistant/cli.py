@@ -18,7 +18,7 @@ from tft_assistant.crawl import MIN_PLAYERS, crawl
 from tft_assistant import academy, explorer
 from tft_assistant.edits import Edits
 from tft_assistant.icons import mirror
-from tft_assistant.meta import meta_read
+from tft_assistant.meta import LastPatch, meta_read
 from tft_assistant.refresh import refresh
 from tft_assistant.riot import CRAWLED_PLATFORMS, RiotClient, load_key
 from tft_assistant.serve import dev_server, server
@@ -31,6 +31,8 @@ if TYPE_CHECKING:
 
 MIN_BOARDS = 1000
 """A selection with fewer boards gets no snapshot: clustering that few finds noise, not comps."""
+
+_MATCH_BOARDS = 8
 
 MAX_MATCHES = 20_000
 """A selection with more matches is analysed from its newest 20,000, about 160,000 boards.
@@ -134,14 +136,18 @@ def comp_lines(report: CompReport, static: StaticData, top: int) -> list[str]:
 
 def build_page(store: Store, set_number: int, out: Path) -> None:
     """Analyse each standing selection of a set that has enough boards, and write the page."""
-    from tft_assistant.snapshot import build_snapshot  # here, so serve and crawl load no numpy
+    from tft_assistant.comps import find_comps  # here, so serve and crawl load no numpy
+    from tft_assistant.snapshot import build_snapshot
 
     game_set = GameSet.load(set_number)
     static = game_set.roster(store)
     guides = academy.guides(set_number)
     print(f"{len(guides)} guides from TFT Academy")
-    now, snapshots, built, of_standing = datetime.now(UTC), [], {}, {}
-    for label, standing in game_set.standing_selections(now):
+    now, snapshots, built = datetime.now(UTC), [], {}
+    live = game_set.live_patch(now, lambda selection: store.count(selection) * _MATCH_BOARDS >= MIN_BOARDS)
+    previous = game_set.patch_before(live)
+    live_snapshot, live_report, last_patch = None, None, None
+    for label, standing in game_set.standing_selections(now, live):
         selection = store.capped(standing, MAX_MATCHES)
         if selection is not standing:
             label += f", newest {MAX_MATCHES:,} matches"
@@ -153,11 +159,13 @@ def build_page(store: Store, set_number: int, out: Path) -> None:
             print(f"skipped {label}: {len(found)} boards, and a snapshot needs {MIN_BOARDS}")
             continue
         built[selection] = label
+        report = find_comps(found, static)
         snapshots.append(
             build_snapshot(
                 label,
                 selection,
                 found,
+                report,
                 static,
                 built_at=now,
                 newest_match=store.newest(selection),
@@ -167,12 +175,13 @@ def build_page(store: Store, set_number: int, out: Path) -> None:
             )
         )
         snapshots[-1]["explorer"] = explorer.write(found, static, out)
-        of_standing[standing] = snapshots[-1]
+        if standing == game_set.selection(patch=live.name):
+            live_snapshot, live_report = snapshots[-1], report
+        elif live_report and previous and standing == game_set.selection(patch=previous.name):
+            last_patch = LastPatch(label, len(found), live_report.count(found))
         print(f"built {label}: {len(found)} boards, {len(snapshots[-1]['comps'])} comps")
-    live, *earlier = reversed(game_set.patches)
-    if (snapshot := of_standing.get(game_set.selection(patch=live.name))) is not None:
-        previous = of_standing.get(game_set.selection(patch=earlier[0].name)) if earlier else None
-        snapshot["meta"] = meta_read(snapshot, previous, live)
+    if live_snapshot is not None:
+        live_snapshot["meta"] = meta_read(live_snapshot, last_patch, live)
     explorer.prune(out, [snapshot["explorer"] for snapshot in snapshots])
     print(mirror(snapshots, out))
     print(f"wrote {build_site(snapshots, out)}")

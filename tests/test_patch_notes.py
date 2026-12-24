@@ -24,7 +24,7 @@ def page(*articles):
     return f'<html><script id="__NEXT_DATA__" type="application/json">{json.dumps(data)}</script></html>'
 
 
-def test_a_page_gives_each_patch_with_notes_starting_at_midnight_of_the_day_they_were_published():
+def test_a_page_gives_each_patch_with_the_time_its_notes_came_out():
     html = page(
         article("teamfight-tactics-patch-19-2", "2026-12-15T19:00:00.000Z"),
         article("an-interview-with-the-team", "2026-12-14T19:00:00.000Z"),
@@ -32,8 +32,8 @@ def test_a_page_gives_each_patch_with_notes_starting_at_midnight_of_the_day_they
     )
 
     assert parse(html) == (
-        ("19.1", datetime(2026, 12, 1, tzinfo=UTC), NOTES.format("19-1")),
-        ("19.2", datetime(2026, 12, 15, tzinfo=UTC), NOTES.format("19-2")),
+        ("19.1", datetime(2026, 12, 1, 19, tzinfo=UTC), NOTES.format("19-1")),
+        ("19.2", datetime(2026, 12, 15, 19, tzinfo=UTC), NOTES.format("19-2")),
     )
 
 

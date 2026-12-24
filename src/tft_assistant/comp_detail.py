@@ -28,6 +28,8 @@ _LEVEL_SHARE = 0.05
 _LEVEL_SHIFT = 0.15
 _LEVEL_UNITS = 4
 _KEY_ITEMS = 1.5
+_NEAR_TIE = 0.05
+"""Two carries are nearly tied when they hold their items within this many of each other on an average board."""
 _TANK_ITEMS = 0.75
 _TANK_SHARE = 0.6
 _NOTE_SHARE = 0.10
@@ -374,9 +376,12 @@ def build_notes(members: Sequence[Board], unit: str, static: StaticData) -> tupl
 def key_units(members: Sequence[Board], static: StaticData) -> tuple[KeyUnit, ...]:
     """The units a comp itemises: its carry, its second carry and its tank, in that order.
 
-    A carry holds `_KEY_ITEMS` finished items on an average board of the comp. The tank is the
-    most itemised unit whose items are mostly defensive; it needs only `_TANK_ITEMS`, because
-    a comp spreads its defensive items over more than one unit.
+    A carry holds `_KEY_ITEMS` finished items on an average board of the comp. The one that holds the
+    most comes first. Of the carries within `_NEAR_TIE` of it, the costliest does, and then the
+    first by id, so the boards between two builds do not swap them. The second carry is chosen
+    from the rest in the same way. The tank is the most itemised unit whose items are mostly
+    defensive; it needs only `_TANK_ITEMS`, because a comp spreads its defensive items over more
+    than one unit.
     """
     held: Counter[str] = Counter()
     defensive: Counter[str] = Counter()
@@ -392,7 +397,12 @@ def key_units(members: Sequence[Board], static: StaticData) -> tuple[KeyUnit, ..
         return [unit for unit, count in held.most_common() if count / len(members) >= floor and unit in static.units]
 
     tanks = [unit for unit in itemised(_TANK_ITEMS) if defensive[unit] / held[unit] >= _TANK_SHARE]
-    carries = [unit for unit in itemised(_KEY_ITEMS) if unit not in tanks]
+    left = [unit for unit in itemised(_KEY_ITEMS) if unit not in tanks]
+    carries: list[str] = []
+    while left:
+        near = [unit for unit in left if held[left[0]] - held[unit] <= _NEAR_TIE * len(members)]
+        carries.append(min(near, key=lambda unit: (-static.units[unit].cost, unit)))
+        left.remove(carries[-1])
     roles = [*zip(carries, (CARRY, SECOND_CARRY)), *((unit, TANK) for unit in tanks[:1])]
     return tuple(KeyUnit(unit, role, build_notes(members, unit, static)) for unit, role in roles)
 

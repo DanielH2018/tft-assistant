@@ -16,7 +16,7 @@ from tft_assistant.categories import TRAIT, categories_of
 from tft_assistant.comp_detail import TANK, ItemPick, Swap
 from tft_assistant.comp_ids import CompIds
 from tft_assistant.academy import GUIDE_URL, Guide, guide_for
-from tft_assistant.comps import MIN_UNITS, Comp, find_comps, recognised_by
+from tft_assistant.comps import MIN_UNITS, Comp, CompReport, recognised_by
 from tft_assistant.context import Trend, recent_days
 from tft_assistant.item_groups import ItemGroup, find_item_groups
 from tft_assistant.item_stats import find_item_stats
@@ -337,6 +337,7 @@ def build_snapshot(
     label: str,
     selection: Selection,
     boards: Sequence[Board],
+    report: CompReport,
     static: StaticData,
     *,
     built_at: datetime,
@@ -347,13 +348,13 @@ def build_snapshot(
 ) -> dict[str, Any]:
     """Analyse the boards of one selection into the document the page reads.
 
+    `report` holds the comps found among the boards, and the document lists them in its order.
     A comp takes the id `ids` remembers for it, so it has one id in every snapshot it is in.
     `guides` are TFT Academy's, and a comp takes the one that describes it.
     `floors` is each platform's lowest tier in its latest crawl. The snapshot names the
     platforms whose crawl went below Master, so the page can say its data is not all from
     the top of the ladder.
     """
-    report = find_comps(boards, static)
     groups = tank_groups_last(find_item_groups(boards, static), report.comps)
     comp_ids = ids.assign(selection.set_number, [sorted(recognised_by(comp.core, static)) for comp in report.comps])
     comps = [

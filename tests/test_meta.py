@@ -1,18 +1,23 @@
 from datetime import UTC, datetime
 
-from tft_assistant.meta import PATCH_NOTES, meta_read
+from tft_assistant.context import Played
+from tft_assistant.meta import PATCH_NOTES, LastPatch, meta_read
 from tft_assistant.sets import Patch
 
 PATCH = Patch("19.2", datetime(2026, 12, 15, tzinfo=UTC), "https://example.invalid/19-2")
 
 
-def comp(comp_id, share, avg=4.5, tier="B", trend=None, core=None):
-    """A comp whose core is one letter a unit. Without a core given, it shares no unit with another comp."""
-    return {"id": comp_id, "share": share, "avg_placement": avg, "tier": tier, "trend": trend, "core": list(core or [f"{comp_id}'s unit"])}
+def comp(comp_id, share, avg=4.5, tier="B", trend=None):
+    return {"id": comp_id, "share": share, "avg_placement": avg, "tier": tier, "trend": trend}
 
 
-def snapshot(*comps, label="Patch 19.2", boards=50_000):
-    return {"label": label, "boards": boards, "recent_days": 3, "comps": list(comps)}
+def snapshot(*comps):
+    return {"label": "Patch 19.2", "boards": 50_000, "recent_days": 3, "comps": list(comps)}
+
+
+def last_patch(*comps):
+    """Patch 19.1's 50,000 boards, as the boards and the average placement of each live comp."""
+    return LastPatch("Patch 19.1", 50_000, tuple(Played(boards, avg) for boards, avg in comps))
 
 
 def trend(recent, earlier, direction, recent_avg=4.0, earlier_avg=4.4):
@@ -20,34 +25,24 @@ def trend(recent, earlier, direction, recent_avg=4.0, earlier_avg=4.4):
 
 
 def test_against_the_previous_patch_a_clear_change_in_play_rate_moves_a_comp_and_noise_does_not():
-    live = snapshot(comp("up", 0.08, avg=4.1), comp("down", 0.02), comp("same", 0.050), comp("fresh", 0.03))
-    previous = snapshot(comp("up", 0.04, avg=4.4), comp("down", 0.06), comp("same", 0.051), label="Patch 19.1")
+    live = snapshot(comp("up", 0.08, avg=4.1), comp("down", 0.02), comp("same", 0.050))
 
-    read = meta_read(live, previous, PATCH)
+    read = meta_read(live, last_patch((2000, 4.4), (3000, 4.5), (2550, 4.5)), PATCH)
 
     assert read["baseline"] == {"kind": "patch", "label": "Patch 19.1"}
     assert read["risers"] == [{"id": "up", "share_change": 0.04, "avg_change": -0.3}]
     assert [move["id"] for move in read["fallers"]] == ["down"]
-    assert read["new"] == ["fresh"]
+    assert read["new"] == []
 
 
-def test_a_comp_whose_id_differs_between_the_patches_is_compared_by_its_units():
-    live = snapshot(comp("second id", 0.08, avg=4.1, core="ABCDE"), comp("fresh", 0.03, core="ABXYZ"))
-    previous = snapshot(comp("first id", 0.04, avg=4.4, core="ABCDF"), label="Patch 19.1")
+def test_a_comp_is_new_when_it_clearly_rose_from_under_a_quarter_of_a_percent_of_the_boards():
+    live = snapshot(comp("at the limit", 0.03), comp("under it", 0.03), comp("unplayed", 0.03), comp("still rare", 0.001))
 
-    read = meta_read(live, previous, PATCH)
+    read = meta_read(live, last_patch((125, 4.5), (124, 4.5), (0, None), (60, 4.5)), PATCH)
 
-    assert read["risers"] == [{"id": "second id", "share_change": 0.04, "avg_change": -0.3}]
-    assert read["new"] == ["fresh"]
-
-
-def test_two_live_comps_do_not_pair_with_one_earlier_comp():
-    previous = snapshot(comp("old", 0.04, core="ABCDE"), label="Patch 19.1")
-    alike = snapshot(comp("near", 0.04, core="ABCDF"), comp("nearest", 0.04, core="ABCDE"))
-    same_id = snapshot(comp("twin", 0.04, core="ABCDE"), comp("old", 0.04, core="ABCDF"))
-
-    assert meta_read(alike, previous, PATCH)["new"] == ["near"]
-    assert meta_read(same_id, previous, PATCH)["new"] == ["twin"]
+    assert read["new"] == ["under it", "unplayed"]
+    assert [move["id"] for move in read["risers"]] == ["at the limit"]
+    assert read["fallers"] == []
 
 
 def test_without_a_previous_patch_a_comp_moves_by_its_trend():
