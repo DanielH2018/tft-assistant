@@ -88,6 +88,15 @@ def test_a_data_dragon_roster_takes_recipes_from_community_dragon_and_traits_and
     assert (static.augments["A_Gold"].description, static.mutator) == ("Gain 10 gold.", "TFTSet19")
 
 
+def test_an_augments_text_has_no_markup():
+    text = 'Gain 3%<img id="Icon.Critchance"/>\u00a0Critical Strike Chance.\r\n\r\n<Rules>Once per game.</>'
+    files = {**FILES, "tft-augments": {"data": {"A_Crit": {"name": "Crit", "description": text}}}}
+
+    static = roster("16.23.1", files, COMMUNITY, Observed(), "TFTSet19")
+
+    assert static.augments["A_Crit"].description == "Gain 3% Critical Strike Chance.\nOnce per game."
+
+
 def test_an_emblem_belongs_to_the_trait_of_its_name_whatever_the_capitals():
     static = roster("16.23.1", FILES, COMMUNITY, Observed(), "TFTSet19")
 

@@ -65,6 +65,10 @@ class NotFound(RiotError):
     pass
 
 
+class AlwaysFails(RiotError):
+    """Every attempt was answered 500, as it is on every try for some accounts."""
+
+
 class Unreachable(RiotError):
     """The network failed on every attempt, so nothing is known about what was asked for."""
 
@@ -251,6 +255,7 @@ class RiotClient:
         if app not in self.limits_seen:
             self._limiter.learn(app, PERSONAL_KEY_LIMITS)
         failure: httpx.TransportError | None = None
+        statuses = []
         for attempt in range(_ATTEMPTS):
             self._limiter.acquire(app, per_method)
             try:
@@ -260,6 +265,7 @@ class RiotClient:
                 self._limiter.block(per_method, 2.0**attempt)
                 continue
             failure = None
+            statuses.append(response.status_code)
             for bucket, header in ((app, "X-App-Rate-Limit"), (per_method, "X-Method-Rate-Limit")):
                 if header in response.headers:
                     self.limits_seen[bucket] = response.headers[header]
@@ -278,4 +284,4 @@ class RiotClient:
         message = f"{method} on {route} still failed after {_ATTEMPTS} attempts"
         if failure:
             raise Unreachable(f"{message}: {failure!r}") from failure
-        raise RiotError(message)
+        raise (AlwaysFails if statuses == [500] * _ATTEMPTS else RiotError)(message)

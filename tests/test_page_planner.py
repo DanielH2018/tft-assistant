@@ -281,6 +281,18 @@ def test_two_boards_saved_in_quick_succession_are_both_kept(planner):
     expect(planner.section("Saved boards").locator(".saved-name")).to_have_text(["Opener", "Closer"])
 
 
+def test_every_comp_whose_boards_were_not_saved_is_named(planner):
+    planner.page.route("**/api/edits/99/*", lambda route: route.fulfill(status=500))
+    add(planner, "Moss")
+
+    save_as(planner, "Opener", comp="Tide Riptide")
+    save_as(planner, "Closer")
+
+    state = planner.page.locator("#save-state")
+    expect(state).to_contain_text("Boards of Tide Riptide not saved: the server answered 500.")
+    expect(state).to_contain_text("Boards of no comp not saved: the server answered 500.")
+
+
 def test_a_board_saved_under_the_name_and_stage_of_another_replaces_it(planner):
     saved = planner.section("Saved boards").locator(".saved-row")
     add(planner, "Moss")

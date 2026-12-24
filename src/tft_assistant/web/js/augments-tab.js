@@ -1,7 +1,7 @@
 // The Augments tab.
 
 import {
-  askedOf, augmentButtons, augmentIcon, augmentMatches, augmentsOf, lastAugmentsProblemHtml, setAugment, STAGE_NAMES, TIER_NAMES,
+  allAugmentsProblemsHtml, askedOf, augmentButtons, augmentIcon, augmentMatches, augmentsOf, setAugment, STAGE_NAMES, TIER_NAMES,
 } from "js/augments.js";
 import { SORTS } from "js/comp-list.js";
 import { edits, nameOf } from "js/edits.js";
@@ -70,7 +70,7 @@ export function renderAugments() {
   el("detail").innerHTML = `<div id="sheet">
     <header><div class="title">${MAXIMIZE}<h1>${augmentIcon(id)}${esc(augment.name)}</h1></div><p class="stats">${esc(facts)}</p></header>
     ${section("What it does", `<div class="augment-text">${tintedHtml(augment.desc || "The data has no text for this augment.")}</div>`)}
-    ${section("Comps", `<div class="augment-row">${chips}${add}${lastAugmentsProblemHtml()}</div>`, { info: "The comps you recommend this augment for.\nNo match records augments, so the page derives none: the list is yours." })}
+    ${section("Comps", `<div class="augment-row">${chips}${add}${allAugmentsProblemsHtml()}</div>`, { info: "The comps you recommend this augment for.\nNo match records augments, so the page derives none: the list is yours." })}
     ${offers ? section("Trait comps", `<div class="augment-row">${offers}</div>`, { info: "Comps that field a trait the data ties this augment to, the most played first." }) : ""}
   </div>`;
   fitWidth();

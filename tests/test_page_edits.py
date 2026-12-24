@@ -278,22 +278,185 @@ def test_notes_added_as_the_page_closes_are_saved(ember):
     assert own_notes(ember) == ["Second.", "First."]
 
 
-@pytest.mark.parametrize("then", ["From the desk.", "Something else."])
-def test_a_save_whose_answer_is_lost_is_not_blamed_on_another_page(ember, then):
-    def lose_the_answer(route):
-        route.fetch()
-        route.abort()
+SAVES = "**/api/edits/99/*"
 
-    ember.page.route("**/api/edits/99/*", lose_the_answer, times=1)
-    add_note(ember, "From the desk.")
-    expect(ember.section("Notes")).to_contain_text("not saved: the server did not answer")
-    expect(ember.page.locator("#plan-entry")).to_have_value("From the desk.")
 
-    add_note(ember, then)
+def lose_the_answer(route):
+    route.fetch()
+    route.abort()
 
-    expect(notes(ember).first).to_contain_text(then)
+
+def fail(route):
+    route.fulfill(status=500)
+
+
+def test_a_save_after_a_failed_one_does_not_overwrite_the_same_text_from_another_page(ember):
+    ember.page.route(SAVES, fail, times=1)
+    rename(ember, "Shared name")
+    ember.page.keyboard.press("Enter")
+    expect(ember.detail.locator(".title")).to_contain_text("Shared name not saved: the server answered 500")
+    ember.settle()
+
+    ember.edit_elsewhere("Ember Cinder", name="Shared name")
+    rename(ember, "Desk name")
+    ember.page.keyboard.press("Enter")
+
+    expect(ember.detail.locator(".title")).to_contain_text(f"Desk name {CONFLICT}")
+    expect(ember.page.locator("#comp-name")).to_have_text("Shared name")
+    assert ember.stored("Ember Cinder")["name"] == "Shared name"
+
+
+def test_a_note_whose_answer_was_lost_is_kept_and_the_saves_after_two_failures_go_through(ember):
+    ember.page.route(SAVES, lose_the_answer, times=1)
+    add_note(ember, "Answer lost.")
+    ember.settle()
+    ember.page.route(SAVES, fail, times=2)
+    for _ in range(2):
+        add_note(ember, "Refused.")
+        expect(ember.section("Notes")).to_contain_text("not saved: the server answered 500")
+        ember.settle()
+
+    add_note(ember, "Fourth.")
+
+    expect(notes(ember).first).to_contain_text("Fourth.")
     expect_saved(ember)
-    assert own_notes(ember) == [then]
+    assert own_notes(ember) == ["Fourth.", "Answer lost."]
+
+
+def test_a_save_that_landed_while_the_edits_could_not_be_read_is_not_blamed_on_another_page(ember):
+    ember.page.route("**/api/edits/99", lambda route: route.abort(), times=1)
+    ember.page.route(SAVES, lose_the_answer, times=1)
+    add_note(ember, "Landed.")
+    expect(ember.section("Notes")).to_contain_text("not saved: the server did not answer")
+    ember.settle()
+
+    add_note(ember, "Next.")
+
+    expect(ember.section("Notes")).to_contain_text("not saved: an earlier change reached the server after all")
+    expect(notes(ember).first).to_contain_text("Landed.")
+    expect(ember.page.locator("#plan-entry")).to_have_value("Next.")
+    assert own_notes(ember) == ["Landed."]
+
+
+def test_an_old_note_is_listed_once_when_the_first_of_two_quick_saves_fails(ember):
+    ember.edit_elsewhere("Ember Cinder", notes="From before.")
+    ember.load()
+    ember.open_comp("Ember Cinder")
+    ember.page.route(SAVES, fail, times=1)
+    ember.slow_network()
+
+    add_note(ember, "First.")
+    add_note(ember, "Second.")
+
+    expect_saved(ember)
+    assert own_notes(ember) == ["Second.", "First.", "From before."]
+    ember.load()
+    ember.open_comp("Ember Cinder")
+    expect(notes(ember).filter(has_text="From before.")).to_have_count(1)
+
+
+def test_a_line_being_reworded_keeps_its_box_when_a_failed_save_moves_the_lines(ember):
+    ember.edit_elsewhere("Ember Cinder", plan=plan("Ex.", "Why."))
+    ember.load()
+    ember.open_comp("Ember Cinder")
+    ember.page.route(SAVES, fail, times=1)
+    ember.slow_network()
+    add_note(ember, "Lost.")
+    notes(ember).filter(has_text="Ex.").get_by_role("button", name="Reword this line").click()
+    ember.page.locator(".plan-edit").fill("Ex, reworded.")
+
+    expect(ember.page.locator("#plan-entry")).to_have_value("Lost.")
+    ember.page.locator(".plan-edit").press("Enter")
+
+    expect_saved(ember)
+    assert own_notes(ember) == ["Ex, reworded.", "Why."]
+
+
+def test_words_whose_rewording_failed_are_kept_when_a_note_is_added_to_another_comp(ember):
+    add_note(ember, "Mine.")
+    expect_saved(ember)
+    ember.page.route(SAVES, fail, times=1)
+    notes(ember).first.get_by_role("button", name="Reword this line").click()
+    ember.page.locator(".plan-edit").fill("Mine, reworded.")
+    ember.page.keyboard.press("Enter")
+    expect(ember.section("Notes")).to_contain_text("not saved: the server answered 500")
+    expect(ember.page.locator(".plan-edit")).to_have_value("Mine, reworded.")
+
+    ember.open_comp("Tide Riptide")
+    add_note(ember, "On Tide.")
+    ember.open_comp("Ember Cinder")
+
+    expect(ember.page.locator("#plan-entry")).to_have_value("Mine, reworded.")
+
+
+def test_an_old_note_deleted_on_another_page_does_not_come_back_with_the_next_note(ember):
+    ember.edit_elsewhere("Ember Cinder", notes="From before.")
+    ember.load()
+    ember.open_comp("Ember Cinder")
+    ember.edit_elsewhere("Ember Cinder", notes="")
+
+    add_note(ember, "From the desk.")
+
+    expect(ember.section("Notes")).to_contain_text(CONFLICT)
+    expect(notes(ember).filter(has_text="From before.")).to_have_count(0)
+    expect(ember.page.locator("#plan-entry")).to_have_value("From the desk.")
+    assert ember.stored("Ember Cinder") == {}
+
+
+def test_every_category_that_was_not_saved_is_named(ember):
+    ember.page.route(SAVES, fail)
+
+    ember.page.evaluate("""() => {
+        for (const text of ["my favourites", "late game"]) {
+            const box = document.getElementById("add-category");
+            box.value = text;
+            box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+        }
+    }""")
+
+    expect(ember.detail.locator(".categories")).to_contain_text("my favourites, late game not saved: the server answered 500")
+
+
+def test_a_failed_save_says_so_before_the_edits_are_read_back_and_goes_out_again_if_the_page_closes(ember):
+    ember.page.route(SAVES, fail, times=1)
+    ember.page.route("**/api/edits/99", lambda route: None, times=1)
+    add_note(ember, "Refused once.")
+
+    expect(ember.section("Notes")).to_contain_text("not saved: the server answered 500")
+    ember.page.goto("about:blank")
+
+    for _ in range(50):
+        if ember.stored("Ember Cinder"):
+            break
+        ember.page.wait_for_timeout(100)
+    assert own_notes(ember) == ["Refused once."]
+
+
+def test_a_half_typed_name_outlives_a_failed_save_of_another_field_and_is_not_saved(ember):
+    ember.page.route(SAVES, fail, times=1)
+    ember.slow_network()
+    ember.page.locator("#add-category").fill("my favourites")
+    ember.page.keyboard.press("Enter")
+    rename(ember, "Half a na")
+
+    expect(ember.detail.locator(".categories")).to_contain_text("not saved: the server answered 500")
+
+    ember.page.keyboard.type("me")
+    expect(ember.page.locator("#name-edit")).to_have_value("Half a name")
+    ember.settle()
+    assert ember.stored("Ember Cinder") == {}
+
+
+def test_a_half_typed_category_outlives_a_failed_save_of_another_field(ember):
+    ember.page.route(SAVES, fail)
+    ember.slow_network()
+    rename(ember, "Desk name")
+    ember.page.keyboard.press("Enter")
+
+    ember.page.locator("#add-category").fill("my fav")
+
+    expect(ember.detail.locator(".title")).to_contain_text("Desk name not saved")
+    expect(ember.page.locator("#add-category")).to_have_value("my fav")
 
 
 def test_a_request_that_is_never_answered_ends_and_lets_the_next_save_through(ember):

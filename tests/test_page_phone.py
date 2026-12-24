@@ -61,6 +61,19 @@ def test_the_phones_back_gesture_returns_to_the_tab_a_comp_was_opened_from(app):
 
 
 @UPRIGHT
+def test_a_name_being_typed_is_saved_by_the_back_gesture(app):
+    app.rows.filter(has_text="Tide Riptide").tap()
+    app.page.locator("#comp-name").tap()
+    app.page.locator("#name-edit").fill("Typed name")
+
+    app.page.go_back()
+
+    expect(app.rows.filter(has_text="Typed name")).to_have_count(1)
+    app.settle()
+    assert app.stored("Tide Riptide")["name"] == "Typed name"
+
+
+@UPRIGHT
 def test_a_tapped_tab_opens_at_its_top(app):
     app.tab("Planner")
     app.page.evaluate("scrollTo(0, 300)")

@@ -8,7 +8,7 @@ import { EARLY_INFO, earlyBoardsHtml } from "js/early-boards.js";
 import { nameOf } from "js/edits.js";
 import { delta, placementGap, trendCell, trendLine, windowText } from "js/figures.js";
 import { showTip } from "js/hover.js";
-import { el, esc, pct, tipOf } from "js/html.js";
+import { el, esc, pct, redraw, tipOf } from "js/html.js";
 import { fitWidth, MAXIMIZE } from "js/layout.js";
 import { fullBoardRule, fullBoards, hasTeamCodes, holdersOf, itemName, openedComp, traitName, unitOf } from "js/lookups.js";
 import { planHtml } from "js/notes.js";
@@ -81,14 +81,16 @@ export function renderDetail() {
     el("detail").innerHTML = `<p class="empty">${MAXIMIZE} No comp matches.</p>`;
     return;
   }
-  el("detail").innerHTML = detailHtml(comp);
+  const shown = `${state.snapshot}:${comp.id}`;
+  const draw = () => (el("detail").innerHTML = detailHtml(comp));
+  if (shown === shownComp) redraw(el("detail"), draw);
+  else draw();
   // Only an item the planner offers can be selected there, and unselected again.
   const offered = new Set(offeredItems());
   for (const icon of el("detail").querySelectorAll(".item-icon[data-item]")) {
     if (offered.has(icon.dataset.item)) icon.classList.add("plans");
   }
   fitWidth();
-  const shown = `${state.snapshot}:${comp.id}`;
   if (shown !== shownComp) el("detail").scrollTop = 0;
   shownComp = shown;
 }

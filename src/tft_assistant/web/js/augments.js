@@ -1,7 +1,7 @@
 // A comp's augments, and what every list of augments on the page shares.
 
 import { drawPicker } from "js/augment-picker.js";
-import { edits, nameOf, problemOf, putEdit } from "js/edits.js";
+import { edits, problemOf, problemsOf, putEdit } from "js/edits.js";
 import { el, esc, tipOf } from "js/html.js";
 import { augmentOf, compOf, traitName } from "js/lookups.js";
 import { state } from "js/state.js";
@@ -18,11 +18,9 @@ const ownAugments = (comp) => ((edits && edits[comp.id] && edits[comp.id].augmen
 export const augmentsOf = (comp) => (ownAugments(comp).length ? ownAugments(comp) : ((comp.guide && comp.guide.augments) || []).filter(augmentOf));
 // Why a comp's augments were not saved, as a line; nothing when they were.
 export const augmentsProblemHtml = (comp) => (comp && problemOf(comp.id, "augments") ? `<span class="note edit-state">${esc(problemOf(comp.id, "augments"))}</span>` : "");
-let changed = null;
-// The same for the comp whose augments changed last, with its name, for the Augments tab.
-export const lastAugmentsProblemHtml = () => (augmentsProblemHtml(changed) ? `<span class="note">${esc(nameOf(changed))}</span> ${augmentsProblemHtml(changed)}` : "");
+// The same for every comp whose augments were not saved, for the Augments tab.
+export const allAugmentsProblemsHtml = () => `<span class="note edit-state">${esc(problemsOf("augments").join(" "))}</span>`;
 function saveAugments(comp, augments) {
-  changed = comp;
   putEdit(comp.id, "augments", augments, () => {
     render();
     if (state.picker) drawPicker();

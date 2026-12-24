@@ -17,7 +17,7 @@ import json
 from collections import Counter, defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from functools import cache as remembered
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -25,7 +25,7 @@ from typing import TYPE_CHECKING, Any
 from tft_assistant.boards import Board, boards
 from tft_assistant.competetft import Lobby
 from tft_assistant.paths import state_path
-from tft_assistant.riot import REGION_OF_PLATFORM, NotFound, Rank, RiotClient, RiotError, Unreachable
+from tft_assistant.riot import REGION_OF_PLATFORM, AlwaysFails, NotFound, Rank, RiotClient, RiotError, Unreachable
 from tft_assistant.tactics_tools import SearchFailed
 
 if TYPE_CHECKING:
@@ -92,6 +92,10 @@ class Unsure(RiotError):
     """Nothing was found, and a lookup failed, so the name may have an account all the same."""
 
 
+class Unnamed(Unsure):
+    """A guess found only accounts for which Riot's API answers 500 on every attempt."""
+
+
 def _best(client: RiotClient, display: str, riot_ids: Sequence[str], home: str | None, *, given: bool) -> Identity | None:
     """The likeliest account of those the Riot IDs name: in the `home` region first, then the highest ranked.
 
@@ -101,12 +105,13 @@ def _best(client: RiotClient, display: str, riot_ids: Sequence[str], home: str |
     try for some accounts, and one such account would otherwise fail every guess beside it.
 
     Raises:
-        Unsure: a guess finds no account, and passed over one that Riot's API could not name.
+        Unnamed: a guess finds no account, and passed over some for which Riot's API always fails.
+        Unsure: the same, and Riot's API failed for one of them in a way that can pass.
         RiotError: Riot's API failed on a given ID, or did not answer at all.
     """
     found = [client.account(*riot_id.rsplit("#", 1)) for riot_id in riot_ids]
     candidates = []
-    unread: list[str] = []
+    unread: dict[str, RiotError] = {}
     for account in {a.puuid: a for a in found if a}.values():
         try:
             platform = client.tft_platform(account.puuid)
@@ -114,16 +119,19 @@ def _best(client: RiotClient, display: str, riot_ids: Sequence[str], home: str |
             continue
         except Unreachable:
             raise
-        except RiotError:
+        except RiotError as error:
             if given:
                 raise
-            unread.append(account.riot_id)
+            unread[account.riot_id] = error
             continue
         rank = client.rank(platform, account.puuid)
         if rank or given:
             candidates.append((account, platform, rank))
     if not candidates and unread:
-        raise Unsure(f"no ranked account matches this name, and Riot's API failed for {', '.join(unread)}; run it again or pass --riot-id")
+        problem = f"no ranked account matches this name, and Riot's API failed for {', '.join(unread)}; run it again"
+        if all(isinstance(error, AlwaysFails) for error in unread.values()):
+            raise Unnamed(f"{problem} after a day, or pass --riot-id")
+        raise Unsure(f"{problem} or pass --riot-id")
     if not candidates:
         return None
     candidates.sort(key=lambda c: (REGION_OF_PLATFORM.get(c[1]) == home, rank_strength(c[2])), reverse=True)
@@ -178,13 +186,18 @@ _MISS = {"missing": 2}
 """The entry of a name nothing found. Releases before 0.2.55 wrote {"missing": True}, and wrote it
 for a name whose lookups had failed too, so an entry of that form says nothing."""
 
+_GUESS_AGAIN = timedelta(days=1)
+"""How long a name keeps an `Unnamed` guess. Riot's API can answer 500 for an account on every try,
+and a guess that meets one costs six requests for it."""
+
 
 class IdBook:
     """The account chosen for each display name, kept between runs so a later round guesses no one twice.
 
     An ID the reader passed replaces a guess and stays. A kept account is read again only for
     its rank. A name that nothing found is kept as not found when every lookup answered, so a
-    later run guesses it again only when the reader passes its ID.
+    later run guesses it again only when the reader passes its ID. A name whose guess was `Unnamed`
+    is guessed again after a day.
     """
 
     def __init__(self, path: Path = CACHE_DIR / "riot-ids.json") -> None:
@@ -202,8 +215,19 @@ class IdBook:
         *,
         guess: bool = True,
     ) -> Identity | None:
-        """The kept account, or `resolve`'s. With `guess` false a name nothing found is not kept as not found."""
+        """The kept account, or `resolve`'s. With `guess` false a name nothing found is not kept as not found.
+
+        Raises:
+            Unnamed: the guess was so, on this call or within the last day. Only `search` looks for
+                the name again within that day.
+            RiotError: what else `resolve` raises.
+        """
         kept = self._entries.get(display.casefold())
+        unsure = None
+        if kept and "unsure" in kept:
+            if not given and timedelta(0) <= datetime.now(UTC) - datetime.fromisoformat(kept["at"]) < _GUESS_AGAIN:
+                unsure, guess = Unnamed(kept["unsure"]), False
+            kept = None
         if not given and kept and kept.get("missing"):
             return None
         if not given and kept and "puuid" in kept:
@@ -212,7 +236,13 @@ class IdBook:
                 display, kept["riot_id"], kept["puuid"], kept["platform"], rank, kept["guessed"], tuple(kept["others"]),
             )
         if given or not kept:
-            identity = resolve(client, display, given, home, search, guess=guess)
+            try:
+                identity = resolve(client, display, given, home, search, guess=guess)
+            except Unnamed as error:
+                self._keep(display, {"unsure": str(error), "at": datetime.now(UTC).isoformat()})
+                raise
+            if identity is None and unsure:
+                raise unsure
         else:
             identity = resolve(client, display, kept["riot_id"], home)
             if identity:

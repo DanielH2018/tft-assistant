@@ -69,8 +69,9 @@ class Edits:
         """Set fields of one comp's edit, all of them or none. An empty text removes its field.
 
         `seen` is, for a field, the texts the writer knows the store may hold. The field is written
-        only over one of them or over the text being written, compared and written in one
-        transaction. A field `seen` lacks is written over any text.
+        only over one of them, compared and written in one transaction. A field `seen` lacks is
+        written over any text. An edit the store already holds in every field is no conflict, but one
+        field that holds its new text is: another writer may have written it with other fields.
 
         Raises:
             ValueError: a field is not one of `FIELDS`, or its text is longer than it takes.
@@ -87,7 +88,7 @@ class Edits:
             rows = self._db.execute("SELECT field, value FROM edits WHERE set_number = ? AND comp_id = ?", [set_number, comp_id])
             stored = dict(rows.fetchall())
             held = {field: stored.get(field, "") for field in fields}
-            if any(held[field] not in (*seen[field], text) for field, text in fields.items() if field in seen):
+            if held != dict(fields) and any(held[field] not in seen[field] for field in fields if field in seen):
                 raise Conflict(held)
             for field, text in fields.items():
                 if text:

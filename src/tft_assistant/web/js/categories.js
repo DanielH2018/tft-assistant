@@ -47,8 +47,12 @@ function categoryNamed(text) {
   return [...Object.keys(CATEGORY_NAMES), ...traits].find((category) => categoryName(category).toLowerCase() === wanted) || wanted;
 }
 
-// What the reader typed for a category that was not saved, by comp id. It stays in the box.
-const unsaved = new Map();
+// What stands in each comp's "add a category" box, by comp id. A category that was not saved goes
+// back there, unless the reader has typed another since.
+const drafts = new Map();
+// The categories that were not saved since the reader last changed a comp's list, by comp id. The
+// box holds one text, so the line beside it names them all.
+const failed = new Map();
 
 // Puts the comp in the category or takes it out, as the smallest change to the reader's list.
 function changeCategory(category, member, typed = "") {
@@ -56,8 +60,13 @@ function changeCategory(category, member, typed = "") {
   const derived = comp.categories.includes(category);
   const own = ownCategories(comp).filter((entry) => entry !== category && entry !== `-${category}`);
   if (member !== derived) own.push(member ? category : `-${category}`);
-  unsaved.delete(comp.id);
-  putEdit(comp.id, "categories", own.join(","), render, () => unsaved.set(comp.id, typed));
+  if (typed) drafts.delete(comp.id);
+  failed.delete(comp.id);
+  putEdit(comp.id, "categories", own.join(","), render, () => {
+    if (!typed) return;
+    drafts.set(comp.id, drafts.get(comp.id) || typed);
+    failed.set(comp.id, [...(failed.get(comp.id) || []), typed]);
+  });
 }
 
 export function categoriesHtml(comp) {
@@ -69,16 +78,20 @@ export function categoriesHtml(comp) {
   });
   const known = categoryCounts().filter(([category]) => !mine.includes(category));
   const add = edits
-    ? `<input id="add-category" list="known-categories" maxlength="40" placeholder="add a category" value="${esc(unsaved.get(comp.id) || "")}" ${tipOf("Enter puts this comp in the category. A name no category has starts one.")}>
+    ? `<input id="add-category" list="known-categories" maxlength="40" placeholder="add a category" value="${esc(drafts.get(comp.id) || "")}" ${tipOf("Enter puts this comp in the category. A name no category has starts one.")}>
        <datalist id="known-categories">${known.map(([category]) => `<option value="${esc(categoryName(category))}">`).join("")}</datalist>`
     : "";
-  return `<p class="categories">${chips.join("")}${add}<span class="note edit-state">${esc(problemOf(comp.id, "categories"))}</span></p>`;
+  const problem = problemOf(comp.id, "categories");
+  return `<p class="categories">${chips.join("")}${add}<span class="note edit-state">${esc(problem && `${(failed.get(comp.id) || []).join(", ")} ${problem}`.trim())}</span></p>`;
 }
 
 export function startCategories() {
   el("detail").addEventListener("click", (event) => {
     const uncategory = event.target.closest("[data-uncategory]");
     if (uncategory) changeCategory(uncategory.dataset.uncategory, false);
+  });
+  el("detail").addEventListener("input", (event) => {
+    if (event.target.id === "add-category") drafts.set(openedComp().id, event.target.value);
   });
   el("detail").addEventListener("keydown", (event) => {
     const named = event.target.id === "add-category" && event.key === "Enter" && categoryNamed(event.target.value);

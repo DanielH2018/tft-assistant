@@ -92,6 +92,15 @@ def test_a_server_that_answers_the_last_attempt_with_an_error_is_not_unreachable
     assert type(raised.value) is RiotError
 
 
+@pytest.mark.parametrize(("status", "kind"), [(500, riot.AlwaysFails), (503, RiotError), (429, RiotError)])
+def test_only_a_500_on_every_attempt_is_a_request_that_always_fails(status, kind):
+    client, _ = client_answering([httpx.Response(status)], FakeTime())
+
+    with pytest.raises(RiotError) as raised:
+        client.match("na1", "NA1_1")
+    assert type(raised.value) is kind
+
+
 def test_league_routes_by_platform_and_matches_route_by_region():
     league = httpx.Response(200, json={"entries": [{"puuid": "p", "leaguePoints": 900}]})
     client, requests = client_answering([league, league, league, httpx.Response(200, json=["KR_1"])], FakeTime())
