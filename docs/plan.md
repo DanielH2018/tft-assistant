@@ -367,7 +367,7 @@ the list selects, and a click on a comp opens that comp on the live patch.
   patch's boards that join it, by the rule of step 8 above (`comps.CompReport.count`). A build
   counts them when it analyses the previous patch, and keeps nothing for the next build. The
   comps found on the previous patch play no part: a comp whose core changed size had no partner
-  among them, so 0.2.55 called K/DA Ahri new on patch 19.2 when it had risen from 0.9% to 9.3%.
+  among them, so K/DA Ahri read as new on patch 19.2 when it had risen from 0.9% to 9.3%.
 - **New comps** are the ones that clearly rose from under 0.25% of the previous patch's boards
   (`meta.NEW_SHARE`), the smallest share the first clustering finds a group on. A new comp is not
   among the risers.
