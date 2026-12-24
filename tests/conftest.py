@@ -133,10 +133,21 @@ window.fetch = async (...asked) => {
         window.saving -= save;
     }
 };
+const { json } = Response.prototype;
+Response.prototype.json = async function () {
+    const save = Number(this.url.includes("/api/edits/"));
+    window.saving += save;
+    try {
+        return await json.call(this);
+    } finally {
+        window.saving -= save;
+    }
+};
 """
 """Counts the saves the page waits on, and can hold its requests back. A page sends a waiting save
 as soon as the one before it is answered, or as soon as it has read the edits after a failed one, so
-the count takes in every request for the edits and reads 0 only when no save is left."""
+the count takes in every request for the edits until its body is read, and reads 0 only when no save
+is left."""
 
 
 @dataclass(frozen=True)

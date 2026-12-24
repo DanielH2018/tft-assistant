@@ -50,6 +50,9 @@ function categoryNamed(text) {
 // What stands in each comp's "add a category" box, by comp id. A category that was not saved goes
 // back there, unless the reader has typed another since.
 const drafts = new Map();
+// The categories that were not saved since the reader last changed a comp's list, by comp id. The
+// box holds one text, so the line beside it names them all.
+const failed = new Map();
 
 // Puts the comp in the category or takes it out, as the smallest change to the reader's list.
 function changeCategory(category, member, typed = "") {
@@ -58,7 +61,12 @@ function changeCategory(category, member, typed = "") {
   const own = ownCategories(comp).filter((entry) => entry !== category && entry !== `-${category}`);
   if (member !== derived) own.push(member ? category : `-${category}`);
   if (typed) drafts.delete(comp.id);
-  putEdit(comp.id, "categories", own.join(","), render, () => drafts.set(comp.id, drafts.get(comp.id) || typed));
+  failed.delete(comp.id);
+  putEdit(comp.id, "categories", own.join(","), render, () => {
+    if (!typed) return;
+    drafts.set(comp.id, drafts.get(comp.id) || typed);
+    failed.set(comp.id, [...(failed.get(comp.id) || []), typed]);
+  });
 }
 
 export function categoriesHtml(comp) {
@@ -73,7 +81,8 @@ export function categoriesHtml(comp) {
     ? `<input id="add-category" list="known-categories" maxlength="40" placeholder="add a category" value="${esc(drafts.get(comp.id) || "")}" ${tipOf("Enter puts this comp in the category. A name no category has starts one.")}>
        <datalist id="known-categories">${known.map(([category]) => `<option value="${esc(categoryName(category))}">`).join("")}</datalist>`
     : "";
-  return `<p class="categories">${chips.join("")}${add}<span class="note edit-state">${esc(problemOf(comp.id, "categories"))}</span></p>`;
+  const problem = problemOf(comp.id, "categories");
+  return `<p class="categories">${chips.join("")}${add}<span class="note edit-state">${esc(problem && `${(failed.get(comp.id) || []).join(", ")} ${problem}`.trim())}</span></p>`;
 }
 
 export function startCategories() {

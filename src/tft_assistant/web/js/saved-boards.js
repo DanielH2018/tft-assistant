@@ -2,7 +2,7 @@
 
 import { miniBoardHtml } from "js/boards.js";
 import { EARLY_STAGES, ownEarly } from "js/early-boards.js";
-import { edits, nameOf, problemOf, putEdits } from "js/edits.js";
+import { edits, NO_COMP, problemsOf, putEdits } from "js/edits.js";
 import { el, esc, tipOf } from "js/html.js";
 import { compOf } from "js/lookups.js";
 import { openPlanner, plannerBoard, plannerEmblems } from "js/planner-board.js";
@@ -12,7 +12,6 @@ import { render } from "js/views.js";
 // A saved board is a planner board with a name and a stage, kept by the server in the `boards`
 // field of the comp it is attached to, or of NO_COMP when it is attached to none. A board saved
 // under the name and stage of another of its comp replaces it.
-const NO_COMP = "0000000000";
 export const STAGES = ["", "Stage 2", "Stage 3", "Stage 4", "Late"];
 Object.assign(state, { saveName: "", saveStage: "", saveComp: null });
 export function savedBoards(compId) {
@@ -31,13 +30,8 @@ export function allSaved() {
     .sort((a, b) => Number(a === NO_COMP) - Number(b === NO_COMP))
     .flatMap((id) => savedBoards(id).map((board, place) => [id, place, board]));
 }
-const ownerOf = (compId) => (compId === NO_COMP ? "no comp" : compOf(compId) ? nameOf(compOf(compId)) : "a comp of another patch");
 // Why the last change of each comp's saved boards was not kept, for the line beside the Save button.
-export const boardsProblem = () =>
-  Object.keys(edits || {})
-    .filter((id) => problemOf(id, "boards"))
-    .map((id) => `Boards of ${ownerOf(id)} ${problemOf(id, "boards")}.`)
-    .join(" ");
+export const boardsProblem = () => problemsOf("boards").map((line) => `Boards of ${line}`).join(" ");
 function putBoards(compId, boards) {
   putEdits(compId, { boards: boards.length ? JSON.stringify(boards) : "" }, render);
 }

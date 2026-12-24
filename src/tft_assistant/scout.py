@@ -25,7 +25,7 @@ from typing import TYPE_CHECKING, Any
 from tft_assistant.boards import Board, boards
 from tft_assistant.competetft import Lobby
 from tft_assistant.paths import state_path
-from tft_assistant.riot import REGION_OF_PLATFORM, NotFound, Rank, RiotClient, RiotError, Unreachable
+from tft_assistant.riot import REGION_OF_PLATFORM, AlwaysFails, NotFound, Rank, RiotClient, RiotError, Unreachable
 from tft_assistant.tactics_tools import SearchFailed
 
 if TYPE_CHECKING:
@@ -93,7 +93,7 @@ class Unsure(RiotError):
 
 
 class Unnamed(Unsure):
-    """A guess found accounts whose platform Riot's API could not name, and no other."""
+    """A guess found only accounts for which Riot's API answers 500 on every attempt."""
 
 
 def _best(client: RiotClient, display: str, riot_ids: Sequence[str], home: str | None, *, given: bool) -> Identity | None:
@@ -105,12 +105,13 @@ def _best(client: RiotClient, display: str, riot_ids: Sequence[str], home: str |
     try for some accounts, and one such account would otherwise fail every guess beside it.
 
     Raises:
-        Unnamed: a guess finds no account, and passed over one that Riot's API could not name.
+        Unnamed: a guess finds no account, and passed over some for which Riot's API always fails.
+        Unsure: the same, and Riot's API failed for one of them in a way that can pass.
         RiotError: Riot's API failed on a given ID, or did not answer at all.
     """
     found = [client.account(*riot_id.rsplit("#", 1)) for riot_id in riot_ids]
     candidates = []
-    unread: list[str] = []
+    unread: dict[str, RiotError] = {}
     for account in {a.puuid: a for a in found if a}.values():
         try:
             platform = client.tft_platform(account.puuid)
@@ -118,16 +119,19 @@ def _best(client: RiotClient, display: str, riot_ids: Sequence[str], home: str |
             continue
         except Unreachable:
             raise
-        except RiotError:
+        except RiotError as error:
             if given:
                 raise
-            unread.append(account.riot_id)
+            unread[account.riot_id] = error
             continue
         rank = client.rank(platform, account.puuid)
         if rank or given:
             candidates.append((account, platform, rank))
     if not candidates and unread:
-        raise Unnamed(f"no ranked account matches this name, and Riot's API failed for {', '.join(unread)}; run it again after a day, or pass --riot-id")
+        problem = f"no ranked account matches this name, and Riot's API failed for {', '.join(unread)}; run it again"
+        if all(isinstance(error, AlwaysFails) for error in unread.values()):
+            raise Unnamed(f"{problem} after a day, or pass --riot-id")
+        raise Unsure(f"{problem} or pass --riot-id")
     if not candidates:
         return None
     candidates.sort(key=lambda c: (REGION_OF_PLATFORM.get(c[1]) == home, rank_strength(c[2])), reverse=True)
@@ -221,7 +225,7 @@ class IdBook:
         kept = self._entries.get(display.casefold())
         unsure = None
         if kept and "unsure" in kept:
-            if not given and datetime.now(UTC) - datetime.fromisoformat(kept["at"]) < _GUESS_AGAIN:
+            if not given and timedelta(0) <= datetime.now(UTC) - datetime.fromisoformat(kept["at"]) < _GUESS_AGAIN:
                 unsure, guess = Unnamed(kept["unsure"]), False
             kept = None
         if not given and kept and kept.get("missing"):

@@ -95,6 +95,17 @@ def test_two_quick_clicks_in_the_picker_leave_the_list_another_page_saved(app):
     assert app.stored("Ember Cinder")["augments"] == "Odd Relic,Kindling"
 
 
+def test_the_tab_names_every_comp_whose_augments_were_not_saved(augments):
+    augments.page.route("**/api/edits/99/*", lambda route: route.fulfill(status=500))
+
+    for comp in ("Ember Cinder", "Tide Riptide"):
+        augments.page.locator(".add-augment-comp").fill(comp)
+        augments.page.keyboard.press("Enter")
+
+    for comp in ("Ember Cinder", "Tide Riptide"):
+        expect(augments.section("Comps")).to_contain_text(f"{comp} not saved: the server answered 500.")
+
+
 def test_an_augment_on_a_comps_page_opens_on_the_augments_tab(app):
     app.open_comp("Ember Cinder")
 

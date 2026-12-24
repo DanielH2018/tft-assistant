@@ -6,7 +6,7 @@ import pytest
 from tft_assistant import tactics_tools
 from tft_assistant.boards import Board, BoardUnit, RiotTrait
 from tft_assistant.competetft import Lobby
-from tft_assistant.riot import Account, NotFound, Rank, RiotError, Unreachable
+from tft_assistant.riot import Account, AlwaysFails, NotFound, Rank, RiotError, Unreachable
 from tft_assistant.scout import (
     IdBook,
     MatchCache,
@@ -78,8 +78,10 @@ class FakeRiot:
             if found_puuid == puuid:
                 if platform is None:
                     raise NotFound("never played TFT")
-                if platform == "500":
+                if platform == "429":
                     raise RiotError("active-region on americas still failed after 6 attempts")
+                if platform == "500":
+                    raise AlwaysFails("active-region on americas still failed after 6 attempts")
                 return platform
         raise NotFound(puuid)
 
@@ -247,6 +249,19 @@ def test_a_name_riot_fails_for_is_guessed_again_after_a_day_and_searched_for_unt
     yesterday = datetime.fromisoformat(entry["at"]) - timedelta(days=1)
     path.write_text(json.dumps({"send": {**entry, "at": yesterday.isoformat()}}))
     riot.accounts["send#001"] = ("send", "Send#001", "na1", gold(1))
+    assert IdBook(path).resolve(riot, "Send", None, None).riot_id == "Send#001"
+
+
+def test_a_name_is_guessed_again_at_once_after_a_passing_fault_or_when_its_entry_is_of_the_future(tmp_path):
+    riot = FakeRiot([("Send#001", "send", "429", None), ("Send#NA1", "other", "500", None)])
+    path = tmp_path / "ids.json"
+    with pytest.raises(RiotError, match="Send#001"):
+        IdBook(path).resolve(riot, "Send", None, None)
+    riot.accounts["send#001"] = ("send", "Send#001", "na1", gold(1))
+    assert IdBook(path).resolve(riot, "Send", None, None).riot_id == "Send#001"
+
+    tomorrow = datetime.now(UTC) + timedelta(days=1)
+    path.write_text(json.dumps({"send": {"unsure": "Send#001 failed", "at": tomorrow.isoformat()}}))
     assert IdBook(path).resolve(riot, "Send", None, None).riot_id == "Send#001"
 
 

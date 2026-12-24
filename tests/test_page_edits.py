@@ -355,6 +355,81 @@ def test_an_old_note_is_listed_once_when_the_first_of_two_quick_saves_fails(embe
     expect(notes(ember).filter(has_text="From before.")).to_have_count(1)
 
 
+def test_a_line_being_reworded_keeps_its_box_when_a_failed_save_moves_the_lines(ember):
+    ember.edit_elsewhere("Ember Cinder", plan=plan("Ex.", "Why."))
+    ember.load()
+    ember.open_comp("Ember Cinder")
+    ember.page.route(SAVES, fail, times=1)
+    ember.slow_network()
+    add_note(ember, "Lost.")
+    notes(ember).filter(has_text="Ex.").get_by_role("button", name="Reword this line").click()
+    ember.page.locator(".plan-edit").fill("Ex, reworded.")
+
+    expect(ember.page.locator("#plan-entry")).to_have_value("Lost.")
+    ember.page.locator(".plan-edit").press("Enter")
+
+    expect_saved(ember)
+    assert own_notes(ember) == ["Ex, reworded.", "Why."]
+
+
+def test_an_old_note_deleted_on_another_page_does_not_come_back_with_the_next_note(ember):
+    ember.edit_elsewhere("Ember Cinder", notes="From before.")
+    ember.load()
+    ember.open_comp("Ember Cinder")
+    ember.edit_elsewhere("Ember Cinder", notes="")
+
+    add_note(ember, "From the desk.")
+
+    expect(ember.section("Notes")).to_contain_text(CONFLICT)
+    expect(notes(ember).filter(has_text="From before.")).to_have_count(0)
+    expect(ember.page.locator("#plan-entry")).to_have_value("From the desk.")
+    assert ember.stored("Ember Cinder") == {}
+
+
+def test_every_category_that_was_not_saved_is_named(ember):
+    ember.page.route(SAVES, fail)
+
+    ember.page.evaluate("""() => {
+        for (const text of ["my favourites", "late game"]) {
+            const box = document.getElementById("add-category");
+            box.value = text;
+            box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+        }
+    }""")
+
+    expect(ember.detail.locator(".categories")).to_contain_text("my favourites, late game not saved: the server answered 500")
+
+
+def test_a_failed_save_says_so_before_the_edits_are_read_back_and_goes_out_again_if_the_page_closes(ember):
+    ember.page.route(SAVES, fail, times=1)
+    ember.page.route("**/api/edits/99", lambda route: None, times=1)
+    add_note(ember, "Refused once.")
+
+    expect(ember.section("Notes")).to_contain_text("not saved: the server answered 500")
+    ember.page.goto("about:blank")
+
+    for _ in range(50):
+        if ember.stored("Ember Cinder"):
+            break
+        ember.page.wait_for_timeout(100)
+    assert own_notes(ember) == ["Refused once."]
+
+
+def test_a_half_typed_name_outlives_a_failed_save_of_another_field_and_is_not_saved(ember):
+    ember.page.route(SAVES, fail, times=1)
+    ember.slow_network()
+    ember.page.locator("#add-category").fill("my favourites")
+    ember.page.keyboard.press("Enter")
+    rename(ember, "Half a na")
+
+    expect(ember.detail.locator(".categories")).to_contain_text("not saved: the server answered 500")
+
+    ember.page.keyboard.type("me")
+    expect(ember.page.locator("#name-edit")).to_have_value("Half a name")
+    ember.settle()
+    assert ember.stored("Ember Cinder") == {}
+
+
 def test_a_half_typed_category_outlives_a_failed_save_of_another_field(ember):
     ember.page.route(SAVES, fail)
     ember.slow_network()

@@ -1,7 +1,7 @@
 // The notes on a comp's page.
 
 import { edits, mayHold, problemOf, putEdits } from "js/edits.js";
-import { el, esc, pct, tipOf } from "js/html.js";
+import { el, esc, pct, redraw, tipOf } from "js/html.js";
 import { holdersOf, openedComp, unitOf } from "js/lookups.js";
 import { snap, state } from "js/state.js";
 
@@ -114,20 +114,26 @@ export function planHtml(comp) {
     <p class="note">${restore}<span class="edit-state">${esc(problemOf(comp.id, "plan"))}</span></p></div>`;
 }
 
+// The box after a failed save put other lines in place, on the line that has the words it was opened
+// on. When no line has them, or `conflict` says another page's change moved the lines, the box closes
+// and the reader's words go in "Add a note".
+function reopened(comp, box, conflict) {
+  const lines = conflict ? [] : planLines(comp).filter((line) => line.text === box.was);
+  const line = lines.find(({ key }) => key === box.key) || lines[0];
+  if (line) return { ...box, key: line.key };
+  if (box.text !== box.was) giveBack(comp, box.text);
+  return null;
+}
+
 // Saves the reader's changes to the plan and draws the plan again. A plan with no change left
 // is saved as nothing, so the comp's edit holds no `plan` at all. When the save fails, `typed` goes
-// back in the box it came from: the box of the line `reworded` names, or else "Add a note". A
-// change by another page can put another line in that place, so the reader's words then go in "Add a
-// note", with those of any line still being reworded.
+// back in the box it came from: the box of the line `reworded` names, or else "Add a note".
 function savePlan(comp, mine, { typed = "", reworded = null, focus = "" } = {}) {
   const unchanged = !mine.own.length && !mine.hidden.length && !Object.keys(mine.changed).length;
   const moved = mayHold(comp.id, "notes") ? { notes: "" } : {};
   const undone = (conflict) => {
-    if (conflict && planEditing && planEditing.comp === comp.id) {
-      if (planEditing.text !== planEditing.was) giveBack(comp, planEditing.text);
-      planEditing = null;
-    }
-    if (typed && reworded && !conflict && !planEditing) planEditing = { ...reworded, text: typed };
+    if (planEditing && planEditing.comp === comp.id) planEditing = reopened(comp, planEditing, conflict);
+    if (typed && reworded && !planEditing) planEditing = reopened(comp, { ...reworded, text: typed }, conflict);
     else if (typed) giveBack(comp, typed);
   };
   planEditing = null;
@@ -135,18 +141,10 @@ function savePlan(comp, mine, { typed = "", reworded = null, focus = "" } = {}) 
   if (focus) el("detail").querySelector(focus)?.focus();
 }
 
-// A box the reader is typing in keeps the focus and the caret.
 function drawPlan(comp) {
   const box = el("detail").querySelector(".plan-box");
   if (!box || state.view !== "comps" || state.comp !== comp.id) return;
-  const typing = box.contains(document.activeElement) && document.activeElement.matches("input") && document.activeElement;
-  const [selector, from, to] = typing ? [typing.id ? "#plan-entry" : ".plan-edit", typing.selectionStart, typing.selectionEnd] : [];
-  box.outerHTML = planHtml(comp);
-  const next = selector && el("detail").querySelector(selector);
-  if (next) {
-    next.focus();
-    next.setSelectionRange(from, to);
-  }
+  redraw(box, () => (box.outerHTML = planHtml(comp)));
 }
 
 export function startNotes() {
