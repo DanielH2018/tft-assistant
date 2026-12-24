@@ -151,6 +151,13 @@ def test_flex_units_played_together_are_a_package_and_packages_never_played_toge
     assert comp_b.flex == (FlexSlot((FlexPackage(("Z1",), 0.5, 4.0, 1.0, 0.0),)), FlexSlot((FlexPackage(("Z2",), 0.5, 4.0, 1.0, 0.0),)))
 
 
+@pytest.mark.parametrize("held", [0, 3])
+def test_too_few_boards_for_any_group_have_no_comp(planted_boards, planted_static, held):
+    found = find_comps(planted_boards[:held], planted_static)
+
+    assert (found.comps, found.boards, found.count(planted_boards)) == ((), held, ())
+
+
 def test_boards_that_resemble_no_comp_are_unclassified(report):
     assert report.boards == 210
     assert report.unclassified == pytest.approx(20 / 210)

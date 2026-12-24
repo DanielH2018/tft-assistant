@@ -236,6 +236,8 @@ def _merge_variants(sample: np.ndarray, labels: np.ndarray, likeness: float) -> 
 
 def _dense(sample: np.ndarray, min_cluster: int, merge_likeness: float, fit_likeness: float) -> tuple[list[np.ndarray], list[float]]:
     """The centre of each dense group of a sample, and how alike a board must be to it to belong."""
+    if len(sample) < min_cluster:
+        return [], []
     labels = HDBSCAN(min_cluster_size=min_cluster, min_samples=5, cluster_selection_method="leaf", copy=True).fit_predict(sample)
     centroids, floors = [], []
     for label in sorted(set(_merge_variants(sample, labels, merge_likeness)) - {-1}):

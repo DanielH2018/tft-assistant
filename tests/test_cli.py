@@ -3,6 +3,7 @@ import json
 import subprocess
 import sys
 from datetime import UTC, datetime, timedelta
+from itertools import cycle
 
 import pytest
 
@@ -47,19 +48,24 @@ def _match(number, boards, played):
 
 
 @pytest.mark.parametrize(
-    ("new_matches", "shown", "baseline"),
-    [(124, "19.1", {"kind": "none"}), (125, "19.2", {"kind": "patch", "label": "Patch 19.1"})],
+    ("new_matches", "shown", "baseline", "waits"),
+    [(124, "19.1", {"kind": "none"}, ["Patch 19.2 waits: it has 992 boards, and the page moves to it at 1000"]), (125, "19.2", {"kind": "patch", "label": "Patch 19.1"}, [])],
     ids=["992 boards", "1,000 boards"],
 )
 def test_the_page_stays_on_the_old_patch_until_the_new_one_has_1000_boards(
-    planted_boards, planted_static, tmp_path, monkeypatch, new_matches, shown, baseline
+    planted_boards, planted_static, tmp_path, monkeypatch, capsys, new_matches, shown, baseline, waits
 ):
-    """Between the notes and the new patch's start, 200 matches are played that belong to neither."""
+    """Comp A has 110 of each 210 new boards and 50 of each 150 old ones.
+
+    Between the notes and the new patch's start, 200 matches are played that belong to neither.
+    """
     store = Store(":memory:")
-    dealt = [planted_boards[at::26][:8] for at in range(26)]
-    moments = [OLD.starts] * 125 + [NEW.announced] * 200 + [NEW.starts] * new_matches
-    for number, moment in enumerate(moments):
-        store.add_match("na1", _match(number, dealt[number % 26], moment + timedelta(seconds=number)))
+    old, new = ([one for one, _ in zip(cycle(boards), range(1000))] for boards in (planted_boards[60:], planted_boards))
+    played = [(old, OLD.starts, 125), (planted_boards[:8], NEW.announced, 200), (new, NEW.starts, new_matches)]
+    for boards, moment, matches in played:
+        for at in range(matches):
+            eight = [boards[(at * 8 + seat) % len(boards)] for seat in range(8)]
+            store.add_match("na1", _match(f"{moment:%d}_{at}", eight, moment + timedelta(seconds=at)))
     monkeypatch.setattr(GameSet, "load", lambda number: GameSet(19, "TFTSet19", 1100, (OLD, NEW)))
     monkeypatch.setattr(GameSet, "roster", lambda self, store: planted_static)
     monkeypatch.setattr(cli.academy, "guides", lambda number: [])
@@ -72,6 +78,21 @@ def test_the_page_stays_on_the_old_patch_until_the_new_one_has_1000_boards(
     assert (first["label"], first["boards"]) == (f"Patch {shown}", 1000)
     assert (first["meta"]["patch"], first["meta"]["baseline"]) == (shown, baseline)
     assert shown == "19.2" or not any("19.2" in snapshot["label"] for snapshot in others)
+    assert [line for line in capsys.readouterr().out.splitlines() if "waits" in line] == waits
+    if shown == "19.2":
+        before, after = (sum(board.units[0].character_id == "A1" for board in boards) / 1000 for boards in (old, new))
+        comp_a, riser = first["comps"][0], first["meta"]["risers"][0]
+        assert (riser["id"], comp_a["share"], riser["share_change"]) == (comp_a["id"], after, pytest.approx(after - before))
+
+
+def test_a_patch_with_no_boards_yet_ends_the_comps_command_with_a_message(planted_static, monkeypatch):
+    monkeypatch.setattr(GameSet, "load", lambda number: GameSet(19, "TFTSet19", 1100, (OLD, NEW)))
+    monkeypatch.setattr(GameSet, "roster", lambda self, store: planted_static)
+    monkeypatch.setattr(cli, "Store", lambda: Store(":memory:"))
+    monkeypatch.setattr(sys, "argv", ["tft", "comps", "--set", "19", "--patch", "19.2"])
+
+    with pytest.raises(SystemExit, match="holds no ranked match of set 19 from 2026-12-16"):
+        cli.main()
 
 
 def test_describe_match_reports_mechanic_fields_and_no_player_identity():

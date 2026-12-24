@@ -24,7 +24,7 @@ from tft_assistant.riot import CRAWLED_PLATFORMS, RiotClient, load_key
 from tft_assistant.serve import dev_server, server
 from tft_assistant.sets import GameSet, latest_set_number
 from tft_assistant.static_data import StaticData
-from tft_assistant.store import Store
+from tft_assistant.store import Selection, Store
 
 if TYPE_CHECKING:
     from tft_assistant.comps import CompReport
@@ -144,7 +144,14 @@ def build_page(store: Store, set_number: int, out: Path) -> None:
     guides = academy.guides(set_number)
     print(f"{len(guides)} guides from TFT Academy")
     now, snapshots, built = datetime.now(UTC), [], {}
-    live = game_set.live_patch(now, lambda selection: store.count(selection) * _MATCH_BOARDS >= MIN_BOARDS)
+
+    def held(selection: Selection) -> int:
+        return store.count(selection) * _MATCH_BOARDS
+
+    live = game_set.live_patch(now, lambda selection: held(selection) >= MIN_BOARDS)
+    started = game_set.patch_at(now)
+    if started and started != live.name:
+        print(f"Patch {started} waits: it has {held(game_set.selection(patch=started))} boards, and the page moves to it at {MIN_BOARDS}")
     previous = game_set.patch_before(live)
     live_snapshot, live_report, last_patch = None, None, None
     for label, standing in game_set.standing_selections(now, live):
@@ -404,6 +411,8 @@ def main() -> None:
         store = Store()
         static = game_set.roster(store)
         found = [board for match in store.matches(selection) for board in boards(match)]
+        if not found:
+            raise SystemExit(f"the store holds no ranked match of set {args.set_number} from {selection.since or 'any time'} until {selection.until or 'now'}")
         if args.command == "comps":
             print("\n".join(comp_lines(find_comps(found, static), static, args.top)))
         else:

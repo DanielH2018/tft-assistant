@@ -1,3 +1,4 @@
+import dataclasses
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -50,6 +51,12 @@ def test_the_standing_selections_cover_the_live_patch_its_recent_days_the_previo
         ("Patch 19.1", at(2), at(16)),
         ("Set 19, every stored match", None, None),
     ]
+
+
+def test_the_previous_patch_is_the_one_before_the_live_one_while_a_later_patch_waits():
+    waiting = dataclasses.replace(SET, patches=(*SET.patches, Patch("19.3", at(30))))
+
+    assert [label for label, _ in waiting.standing_selections(at(31), SET.patches[1])][3:] == ["Patch 19.1", "Set 19, every stored match"]
 
 
 def test_the_last_days_of_a_patch_that_has_ended_run_to_its_end():
