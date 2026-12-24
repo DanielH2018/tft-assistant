@@ -116,7 +116,9 @@ uv run tft scout https://competetft.com/en-US/tournament/<id>/stage/<id> \
   `~/.cache/tft-assistant/scout`, or `$TFT_STATE_DIR/scout`, so a rerun reads only new players
   and new games. A kept account costs one request for its rank and one for its match list. A
   name nothing found stays not found until you pass its `--riot-id`. When a lookup failed on the
-  way, the name is not kept as not found, and the next run looks again. A first run on a personal
+  way, the name is not kept as not found, and the next run looks again. Riot's API answers 500
+  for some accounts on every try, so a name whose guesses found only such accounts is guessed
+  again after a day. A first run on a personal
   key takes several minutes: each player costs about 15 account lookups and up to 60 match reads.
 - **The report names real players.** It runs on a personal key, which Riot's terms bar from
   public use, so keep the report private, as the page is.
@@ -140,7 +142,7 @@ uv run tft prefetch https://competetft.com/en-US/tournament/<id>/stage/<id> \
   and match the cache holds.
 - **It ends with two lists.** The first names each player nothing found, whose `--riot-id` the
   scout then needs. The second names each player whose name search, account or matches failed to
-  load, which a rerun retries.
+  load, which a rerun retries. It guesses a name that met a failing account again after a day.
 - **Stop it before you scout.** Two processes on one key push each other into 429 responses.
 
 ## Run it unattended

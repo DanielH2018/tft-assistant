@@ -16,10 +16,13 @@ export const nameOf = (comp) => (edits && edits[comp.id] && edits[comp.id].name)
 const editsOf = () => `api/edits/${snap().selection.set}`;
 // Every map below but `lines` is by "comp id field".
 const keyOf = (compId, field) => `${compId} ${field}`;
-// The texts the server may hold for a field: first the one it last told the page of, then the last
-// ones the page sent that have no clear answer. A field with no entry was empty.
+// The texts the server may hold for a field and that the text on the screen was built on: first the
+// one it last told the page of, then the ones the page sent since that have no clear answer. A
+// field with no entry was empty.
 const seen = new Map();
 const seenOf = (key) => seen.get(key) || [""];
+// Whether the server may hold a text for the field, whatever the screen shows.
+export const mayHold = (compId, field) => seenOf(keyOf(compId, field)).some(Boolean);
 
 export function loadEdits() {
   fetch(editsOf())
@@ -39,12 +42,15 @@ const problems = new Map();
 export const problemOf = (compId, field) => (problems.has(keyOf(compId, field)) ? `not saved: ${problems.get(keyOf(compId, field))}` : "");
 
 // Saves are numbered as they are asked for. `newest` is the number of a field's last save, and
-// `refused` the last number asked for when another page's change of the field came to light: every
-// save up to that one was built on the text the change replaced.
+// `refused` has the last number asked for when a change the page had not seen came to light, and
+// why: every save up to that one was built on the text the change replaced.
 let asked = 0;
 const newest = new Map();
 const refused = new Map();
-const isRefused = (key, number) => number <= (refused.get(key) || 0);
+const isRefused = (key, number) => number <= (refused.get(key)?.upTo || 0);
+// The texts the page sent for a field since the server last told what it holds. The server can hold
+// one that left the screen, when it was saved and the answer was lost.
+const unanswered = new Map();
 // The `undone` calls of failed saves whose change a later save of the field still holds.
 const owed = new Map();
 // The last save of each comp, by comp id. The saves of one comp run one at a time, so each knows
@@ -56,19 +62,33 @@ const waiting = new Set();
 const TIMEOUT = 15_000;
 // The browser finishes a request with `keepalive` after the page closes, and takes no larger one.
 const KEEPALIVE_BYTES = 60_000;
+// Why a save is refused when the server holds a text its field was not built on.
 const CONFLICT = "another page changed this first";
+const LATE = "an earlier change reached the server after all";
+class Refused extends Error {}
 
 // Asks the server to save the fields, and notes that it may hold them from here on.
 function request(compId, fields) {
   const body = JSON.stringify(Object.fromEntries(Object.entries(fields).map(([field, text]) => [field, { text, seen: seenOf(keyOf(compId, field)) }])));
   const keepalive = new Blob([body]).size < KEEPALIVE_BYTES;
   for (const [field, text] of Object.entries(fields)) {
-    const [known, ...unanswered] = seenOf(keyOf(compId, field));
-    seen.set(keyOf(compId, field), [known, ...unanswered.slice(-1), text]);
+    seen.set(keyOf(compId, field), [...seenOf(keyOf(compId, field)), text]);
   }
   return fetch(`${editsOf()}/${compId}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body, keepalive, signal: AbortSignal.timeout(TIMEOUT) });
 }
-const mayStand = ({ compId, fields, number }) => !Object.keys(fields).some((field) => isRefused(keyOf(compId, field), number));
+// What the server holds of these fields of a comp, or null when it does not say.
+async function heldOf(compId, names) {
+  try {
+    const reply = await fetch(editsOf(), { signal: AbortSignal.timeout(TIMEOUT) });
+    if (!reply.ok) return null;
+    const held = (await reply.json())[compId] || {};
+    return Object.fromEntries(names.map((field) => [field, held[field] || ""]));
+  } catch {
+    return null;
+  }
+}
+const refusalOf = ({ compId, fields, number }) => Object.keys(fields).map((field) => keyOf(compId, field)).find((key) => isRefused(key, number));
+const mayStand = (save) => !refusalOf(save);
 
 // A page that closes cannot wait for an answer, so each comp's waiting saves go out as one.
 function sendWaiting() {
@@ -77,34 +97,49 @@ function sendWaiting() {
   for (const [compId, fields] of last) request(compId, fields).catch(() => {});
 }
 
-// Sends one save. Throws the reason when the server did not take it.
+// Sends one save. Throws the reason when the server did not take it. When the answer does not say
+// what the server holds, the page reads that before the comp's next save goes out.
 async function send(save) {
   const { compId, fields } = save;
   waiting.delete(save);
-  if (!mayStand(save)) throw new Error(CONFLICT);
+  if (!mayStand(save)) throw new Refused(refused.get(refusalOf(save)).why);
   let held = null;
   let problem = "the server did not answer";
   try {
     const reply = await request(compId, fields);
-    if (reply.ok) [held, problem] = [fields, ""];
-    else if (reply.status === 409) [held, problem] = [await reply.json(), CONFLICT];
+    if (reply.ok) held = fields;
+    else if (reply.status === 409) held = await reply.json();
     else problem = `the server answered ${reply.status}`;
   } catch {
     // `problem` says it already.
   }
-  for (const field of Object.keys(fields)) {
-    if (held) seen.set(keyOf(compId, field), [held[field]]);
-    if (problem === CONFLICT) refused.set(keyOf(compId, field), asked);
+  const names = Object.keys(fields);
+  held ||= await heldOf(compId, names);
+  const of = (map, field) => map.get(keyOf(compId, field));
+  if (!held) {
+    for (const field of names) unanswered.set(keyOf(compId, field), [...(of(unanswered, field) || []), fields[field]]);
+    throw new Error(problem);
   }
-  if (problem) throw new Error(problem);
+  const unseen = names.filter((field) => !seenOf(keyOf(compId, field)).includes(held[field]));
+  const late = unseen.every((field) => of(unanswered, field)?.includes(held[field]));
+  for (const field of names) {
+    seen.set(keyOf(compId, field), [held[field]]);
+    unanswered.delete(keyOf(compId, field));
+  }
+  if (unseen.length) {
+    const why = late ? LATE : CONFLICT;
+    for (const field of names) refused.set(keyOf(compId, field), { upTo: asked, why });
+    throw new Refused(why);
+  }
+  if (names.some((field) => held[field] !== fields[field])) throw new Error(problem);
 }
 
 // Saves fields of one comp's edit in one request. `edits` changes at once, and `draw` draws it.
 // The server takes the save only when it holds a text this page has seen. Another page's text is
 // not merged with the reader's: a note and a saved board are named by their place in a list,
 // which the other page may have moved. A save that fails puts back what the server holds, calls
-// `undone` to keep what the reader typed, with whether another page's change is the reason, and
-// draws again. `problemOf` then says why. A failed save puts nothing back while a later save of its
+// `undone` to keep what the reader typed, with whether a change the page had not seen is the reason,
+// and draws again. `problemOf` then says why. A failed save puts nothing back while a later save of its
 // first field stands: that one was built on it.
 export async function putEdits(compId, fields, draw, undone = () => {}) {
   const number = ++asked;
@@ -126,11 +161,14 @@ export async function putEdits(compId, fields, draw, undone = () => {}) {
       const key = keyOf(compId, field);
       problems.set(key, error.message);
       // A later save that still stands holds the reader's newer text.
-      if (newest.get(key) === number || isRefused(key, newest.get(key))) write(compId, field, seenOf(key)[0]);
+      if (newest.get(key) !== number && !isRefused(key, newest.get(key))) continue;
+      const [known] = seenOf(key);
+      seen.set(key, [known]);
+      write(compId, field, known);
     }
     owed.set(first, [...(owed.get(first) || []), undone]);
     if (newest.get(first) === number || isRefused(first, newest.get(first))) {
-      for (const call of owed.get(first)) call(error.message === CONFLICT);
+      for (const call of owed.get(first)) call(error instanceof Refused);
       owed.delete(first);
     }
     draw();

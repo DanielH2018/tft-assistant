@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from functools import cached_property
 from typing import Any
 
+from tft_assistant.descriptions import render
 from tft_assistant.static_data import (
     Augment,
     Breakpoint,
@@ -217,7 +218,7 @@ def roster(
             _item_stats(record, described),
         )
     augments = {
-        api_name: Augment(api_name, record.get("name") or api_name, record.get("description") or "", _image(version, record), None)
+        api_name: Augment(api_name, record.get("name") or api_name, render(record.get("description"), {}), _image(version, record), None)
         for api_name, record in files["tft-augments"]["data"].items()
     }
     return StaticData(units, traits, items, mutator, augments)

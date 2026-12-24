@@ -1,5 +1,5 @@
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -217,8 +217,8 @@ def test_a_miss_an_earlier_release_kept_is_looked_up_again(tmp_path):
     assert found.riot_id == "Rival#NA1"
 
 
-def test_a_name_is_not_kept_as_not_found_when_its_search_or_a_guess_failed(tmp_path):
-    riot = FakeRiot([("LOI Rival#XYZ", "rival", "na1", gold(1)), ("Send#001", "send", "500", None)])
+def test_a_name_is_not_kept_as_not_found_when_its_search_failed(tmp_path):
+    riot = FakeRiot([("LOI Rival#XYZ", "rival", "na1", gold(1))])
     path = tmp_path / "ids.json"
 
     def failing(name):
@@ -226,10 +226,26 @@ def test_a_name_is_not_kept_as_not_found_when_its_search_or_a_guess_failed(tmp_p
 
     with pytest.raises(RiotError, match="the search failed"):
         IdBook(path).resolve(riot, "Rival", None, None, failing)
-    with pytest.raises(RiotError, match="Send#001"):
-        IdBook(path).resolve(riot, "Send", None, None)
 
     assert IdBook(path).resolve(riot, "Rival", None, None, {"Rival": "LOI Rival#XYZ"}.get).riot_id == "LOI Rival#XYZ"
+
+
+def test_a_name_riot_fails_for_is_guessed_again_after_a_day_and_searched_for_until_then(tmp_path):
+    riot = FakeRiot([("Send#001", "send", "500", None), ("LOI Send#XYZ", "found", "na1", gold(1))])
+    path = tmp_path / "ids.json"
+    with pytest.raises(RiotError, match="Send#001"):
+        IdBook(path).resolve(riot, "Send", None, None)
+    unsure = path.read_text()
+    riot.looked_up.clear()
+
+    with pytest.raises(RiotError, match="Send#001"):
+        IdBook(path).resolve(riot, "Send", None, None)
+    assert riot.looked_up == []
+    assert IdBook(path).resolve(riot, "Send", None, None, {"Send": "LOI Send#XYZ"}.get).riot_id == "LOI Send#XYZ"
+
+    entry = json.loads(unsure)["send"]
+    yesterday = datetime.fromisoformat(entry["at"]) - timedelta(days=1)
+    path.write_text(json.dumps({"send": {**entry, "at": yesterday.isoformat()}}))
     riot.accounts["send#001"] = ("send", "Send#001", "na1", gold(1))
     assert IdBook(path).resolve(riot, "Send", None, None).riot_id == "Send#001"
 

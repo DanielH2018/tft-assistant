@@ -124,7 +124,7 @@ const { fetch } = window;
 window.saving = 0;
 window.heldBack = 0;
 window.fetch = async (...asked) => {
-    const save = Number(asked[1]?.method === "PUT");
+    const save = Number(String(asked[0]).startsWith("api/edits"));
     window.saving += save;
     try {
         if (window.heldBack) await new Promise((done) => setTimeout(done, window.heldBack));
@@ -135,7 +135,8 @@ window.fetch = async (...asked) => {
 };
 """
 """Counts the saves the page waits on, and can hold its requests back. A page sends a waiting save
-as soon as the one before it is answered, so the count reads 0 only when none is left."""
+as soon as the one before it is answered, or as soon as it has read the edits after a failed one, so
+the count takes in every request for the edits and reads 0 only when no save is left."""
 
 
 @dataclass(frozen=True)

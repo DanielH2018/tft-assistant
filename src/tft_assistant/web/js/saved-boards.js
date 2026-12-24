@@ -2,7 +2,7 @@
 
 import { miniBoardHtml } from "js/boards.js";
 import { EARLY_STAGES, ownEarly } from "js/early-boards.js";
-import { edits, problemOf, putEdits } from "js/edits.js";
+import { edits, nameOf, problemOf, putEdits } from "js/edits.js";
 import { el, esc, tipOf } from "js/html.js";
 import { compOf } from "js/lookups.js";
 import { openPlanner, plannerBoard, plannerEmblems } from "js/planner-board.js";
@@ -31,11 +31,14 @@ export function allSaved() {
     .sort((a, b) => Number(a === NO_COMP) - Number(b === NO_COMP))
     .flatMap((id) => savedBoards(id).map((board, place) => [id, place, board]));
 }
-let changed = NO_COMP;
-// Why the last change of the saved boards was not kept, for the line beside the Save button.
-export const boardsProblem = () => problemOf(changed, "boards");
+const ownerOf = (compId) => (compId === NO_COMP ? "no comp" : compOf(compId) ? nameOf(compOf(compId)) : "a comp of another patch");
+// Why the last change of each comp's saved boards was not kept, for the line beside the Save button.
+export const boardsProblem = () =>
+  Object.keys(edits || {})
+    .filter((id) => problemOf(id, "boards"))
+    .map((id) => `Boards of ${ownerOf(id)} ${problemOf(id, "boards")}.`)
+    .join(" ");
 function putBoards(compId, boards) {
-  changed = compId;
   putEdits(compId, { boards: boards.length ? JSON.stringify(boards) : "" }, render);
 }
 function savePlanned() {

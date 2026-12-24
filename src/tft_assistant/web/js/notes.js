@@ -1,6 +1,6 @@
 // The notes on a comp's page.
 
-import { edits, problemOf, putEdits } from "js/edits.js";
+import { edits, mayHold, problemOf, putEdits } from "js/edits.js";
 import { el, esc, pct, tipOf } from "js/html.js";
 import { holdersOf, openedComp, unitOf } from "js/lookups.js";
 import { snap, state } from "js/state.js";
@@ -34,7 +34,8 @@ function proposedPlan(comp) {
 // What the reader changed in a comp's notes: lines of their own, the derived lines they removed,
 // and the derived lines they reworded. The `plan` field of the comp's edit holds it as JSON.
 // Two older forms are read as lines of the reader's own: a `plan` of plain text, and the free
-// text of the `notes` field, which the next save moves into `plan`.
+// text of the `notes` field, which the next save moves into `plan`. Every save empties that field
+// until the server is known to hold none.
 const textLines = (text) => (text || "").split("\n").map((line) => line.trim()).filter(Boolean);
 function ownPlan(comp) {
   const edit = (edits && edits[comp.id]) || {};
@@ -120,7 +121,7 @@ export function planHtml(comp) {
 // note", with those of any line still being reworded.
 function savePlan(comp, mine, { typed = "", reworded = null, focus = "" } = {}) {
   const unchanged = !mine.own.length && !mine.hidden.length && !Object.keys(mine.changed).length;
-  const moved = edits[comp.id] && edits[comp.id].notes ? { notes: "" } : {};
+  const moved = mayHold(comp.id, "notes") ? { notes: "" } : {};
   const undone = (conflict) => {
     if (conflict && planEditing && planEditing.comp === comp.id) {
       if (planEditing.text !== planEditing.was) giveBack(comp, planEditing.text);
