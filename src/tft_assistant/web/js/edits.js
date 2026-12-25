@@ -61,7 +61,7 @@ const isRefused = (key, number) => number <= (refused.get(key)?.upTo || 0);
 // The texts the page sent for a field since the server last told what it holds. The server can hold
 // one that left the screen, when it was saved and the answer was lost.
 const unanswered = new Map();
-// The `undone` calls of failed saves whose change a later save of the field still holds.
+// The failed saves of a field whose change a later save of it still holds, as { text, undone }.
 const owed = new Map();
 // The last save of each comp, by comp id. The saves of one comp run one at a time, so each knows
 // what the one before it wrote.
@@ -72,6 +72,9 @@ const waiting = new Set();
 const TIMEOUT = 15_000;
 // The browser finishes a request with `keepalive` after the page closes, and takes no larger one.
 const KEEPALIVE_BYTES = 60_000;
+// The most a field's seen texts take in a request. The rest of KEEPALIVE_BYTES is for the text it saves.
+const SEEN_BYTES = 40_000;
+const bytesOf = (value) => new Blob([JSON.stringify(value)]).size;
 // Why a save is refused when the server holds a text its field was not built on.
 const CONFLICT = "another page changed this first";
 const LATE = "an earlier change reached the server after all";
@@ -82,7 +85,10 @@ function request(compId, fields) {
   const body = JSON.stringify(Object.fromEntries(Object.entries(fields).map(([field, text]) => [field, { text, seen: seenOf(keyOf(compId, field)) }])));
   const keepalive = new Blob([body]).size < KEEPALIVE_BYTES;
   for (const [field, text] of Object.entries(fields)) {
-    seen.set(keyOf(compId, field), [...seenOf(keyOf(compId, field)), text]);
+    const [known, ...sent] = [...seenOf(keyOf(compId, field)), text];
+    // Without its oldest texts a save can be refused, and it overwrites nothing.
+    while (sent.length > 1 && bytesOf([known, ...sent]) > SEEN_BYTES) sent.shift();
+    seen.set(keyOf(compId, field), [known, ...sent]);
   }
   return fetch(`${editsOf()}/${compId}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body, keepalive, signal: AbortSignal.timeout(TIMEOUT) });
 }
@@ -158,7 +164,8 @@ async function send(save) {
 // not merged with the reader's: a note and a saved board are named by their place in a list,
 // which the other page may have moved. A save that fails puts back what the server holds, calls
 // `undone` to keep what the reader typed, with whether a change the page had not seen is the reason,
-// and draws again. `problemOf` then says why. A failed save puts nothing back while a later save of its
+// and draws again. A save that the server holds after all, though its answer was lost, is not undone
+// when a later one fails. `problemOf` then says why. A failed save puts nothing back while a later save of its
 // first field stands: that one was built on it.
 export async function putEdits(compId, fields, draw, undone = () => {}) {
   const number = ++asked;
@@ -185,9 +192,10 @@ export async function putEdits(compId, fields, draw, undone = () => {}) {
       seen.set(key, [known]);
       write(compId, field, known);
     }
-    owed.set(first, [...(owed.get(first) || []), undone]);
+    owed.set(first, [...(owed.get(first) || []), { text: Object.values(fields)[0], undone }]);
     if (newest.get(first) === number || isRefused(first, newest.get(first))) {
-      for (const call of owed.get(first)) call(error instanceof Refused);
+      const landed = owed.get(first).findLastIndex(({ text }) => text === seenOf(first)[0]);
+      for (const save of owed.get(first).slice(landed + 1)) save.undone(error instanceof Refused);
       owed.delete(first);
     }
     draw();

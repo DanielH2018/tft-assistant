@@ -1,5 +1,6 @@
 """The Planner tab: the roster, the board, what it suggests, and the boards the server saves."""
 
+import json
 import re
 
 import pytest
@@ -291,6 +292,37 @@ def test_every_comp_whose_boards_were_not_saved_is_named(planner):
     state = planner.page.locator("#save-state")
     expect(state).to_contain_text("Boards of Tide Riptide not saved: the server answered 500.")
     expect(state).to_contain_text("Boards of no comp not saved: the server answered 500.")
+
+
+def test_a_long_queue_of_large_saves_stays_small_enough_for_a_closing_page(comps):
+    board = {"name": "Kept", "stage": "", "emblems": {}, "units": {"3,0": "Cinder"}}
+    kept = json.dumps([{**board, "name": f"Kept {n}"} for n in range(90)], separators=(",", ":"))
+    comps.edit_elsewhere("Ember Cinder", boards=kept)
+    comps.load()
+    comps.tab("Planner")
+    comps.detail.get_by_role("button", name="Clear").click()
+    add(comps, "Moss")
+    comps.page.locator("#save-comp").select_option(label="Ember Cinder")
+    sizes = []
+
+    def refuse(route):
+        if route.request.method == "PUT":
+            sizes.append(len(route.request.post_data_buffer))
+        route.fulfill(status=500)
+
+    comps.page.route("**/api/edits/**", refuse)
+    comps.page.evaluate("""() => {
+        for (let n = 0; n < 12; n += 1) {
+            const box = document.getElementById("save-name");
+            box.value = `New ${n}`;
+            box.dispatchEvent(new InputEvent("input", { bubbles: true }));
+            document.getElementById("save-board").click();
+        }
+    }""")
+    comps.settle()
+
+    assert len(sizes) == 12
+    assert max(sizes) < 60_000
 
 
 def test_a_board_saved_under_the_name_and_stage_of_another_replaces_it(planner):

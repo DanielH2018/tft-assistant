@@ -447,6 +447,38 @@ def test_a_half_typed_name_outlives_a_failed_save_of_another_field_and_is_not_sa
     assert ember.stored("Ember Cinder") == {}
 
 
+def test_a_note_the_server_holds_is_not_given_back_when_the_note_after_it_fails(ember):
+    def answer(route):
+        if not sent:
+            route.fetch()
+        sent.append(route)
+        route.fulfill(status=500)
+
+    sent = []
+    ember.page.route(SAVES, answer)
+    ember.page.route("**/api/edits/99", lambda route: route.abort(), times=1)
+    ember.slow_network()
+
+    add_note(ember, "Landed.")
+    add_note(ember, "Refused.")
+
+    expect(ember.page.locator("#plan-entry")).to_have_value("Refused.")
+    expect(notes(ember).first).to_contain_text("Landed.")
+
+
+def test_a_note_being_typed_goes_on_when_a_category_fails_to_save(ember):
+    ember.page.route(SAVES, fail)
+    ember.slow_network()
+    ember.page.locator("#add-category").fill("my favourites")
+    ember.page.keyboard.press("Enter")
+    ember.page.locator("#plan-entry").fill("Half a no")
+    expect(ember.detail.locator(".categories")).to_contain_text("not saved: the server answered 500")
+
+    ember.page.keyboard.type("te")
+
+    expect(ember.page.locator("#plan-entry")).to_have_value("Half a note")
+
+
 def test_a_half_typed_category_outlives_a_failed_save_of_another_field(ember):
     ember.page.route(SAVES, fail)
     ember.slow_network()
