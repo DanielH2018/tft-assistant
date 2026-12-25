@@ -19,7 +19,7 @@ from tft_assistant.store import Selection
 NOW = datetime(2026, 12, 3, 12, tzinfo=UTC)
 
 
-def built(boards, static, ids_file):
+def built(boards, static, ids):
     return build_snapshot(
         "Patch 19.1",
         Selection(19, 1100, since=NOW),
@@ -28,7 +28,8 @@ def built(boards, static, ids_file):
         static,
         built_at=NOW,
         newest_match=NOW,
-        ids=CompIds(ids_file),
+        ids=ids if isinstance(ids, CompIds) else CompIds(ids),
+        patch="19.1",
         floors={},
     )
 
@@ -115,6 +116,7 @@ def test_a_comp_carries_its_guide_with_the_augments_the_set_lists_under_the_ids_
         built_at=NOW,
         newest_match=None,
         ids=CompIds(tmp_path / "comp-ids.json"),
+        patch="19.1",
         floors={},
         guides=[guide],
     )["comps"]
@@ -196,14 +198,17 @@ def test_a_comp_is_fielded_as_its_core_and_commonest_flex_units_up_to_its_usual_
     assert sorted(snapshot["comps"][0]["fielded"]) == sorted([*A_CORE, "X1", "X2"])
 
 
-def names_when_both_comps_read_alpha_a1(boards, static, ids_file, **b3):
-    same_names = dataclasses.replace(
+def both_comps_reading_alpha_a1(static, **b3):
+    return dataclasses.replace(
         static,
         traits=static.traits | {"T_B": dataclasses.replace(static.traits["T_B"], name="Alpha")},
         units=static.units
         | {"B1": dataclasses.replace(static.units["B1"], name="A1"), "B3": dataclasses.replace(static.units["B3"], **b3)},
     )
-    return [comp["name"] for comp in built(boards, same_names, ids_file)["comps"]]
+
+
+def names_when_both_comps_read_alpha_a1(boards, static, ids_file, **b3):
+    return [comp["name"] for comp in built(boards, both_comps_reading_alpha_a1(static, **b3), ids_file)["comps"]]
 
 
 def test_comps_that_would_share_a_name_are_told_apart_by_the_trait_their_carries_share(
@@ -214,12 +219,66 @@ def test_comps_that_would_share_a_name_are_told_apart_by_the_trait_their_carries
     assert names == ["Alpha A1", "Alpha Hunters"]
 
 
-def test_comps_whose_carries_share_no_active_trait_are_told_apart_by_a_core_unit(
+def test_comps_whose_carries_share_no_active_trait_are_told_apart_by_a_core_unit_the_bigger_one_lacks(
     planted_boards, planted_static, tmp_path
 ):
-    names = names_when_both_comps_read_alpha_a1(planted_boards, planted_static, tmp_path / "ids.json", traits=("T",))
+    both_have_a2 = [
+        dataclasses.replace(board, units=(*board.units, BoardUnit("A2", 2, ()))) if board.units[0].character_id == "B1" else board
+        for board in planted_boards
+    ]
 
-    assert names == ["Alpha A1 · A2", "Alpha A1 · B2"]
+    names = names_when_both_comps_read_alpha_a1(both_have_a2, planted_static, tmp_path / "ids.json", traits=("T",))
+
+    assert names == ["Alpha A1", "Alpha A1 · B2"]
+
+
+@pytest.mark.parametrize(
+    ("traits", "unit", "held", "wavers", "leaves", "name", "next_name"),
+    [
+        (("T",), "B2", None, 13, 15, "Alpha A1 · B2", "Alpha A1 · B3"),
+        (("T", "T_C"), "B3", (), 21, 25, "Alpha Hunters", "Alpha A1 · B2"),
+        (("T",), "B1", (), 29, 30, "Alpha A1 · B2", "Alpha B3"),
+    ],
+    ids=["named unit", "second carry", "carry"],
+)
+def test_a_name_lasts_until_a_unit_it_stands_on_has_left_every_fifth_of_the_boards(
+    planted_boards, planted_static, tmp_path, traits, unit, held, wavers, leaves, name, next_name
+):
+    """On the first boards of comp B's 80 the unit is missing, or holds no items.
+
+    `wavers` is just past the limit for them all, and one fifth of them is not past it. At `leaves`
+    each fifth is. One fifth has another main trait there, which must not keep the name.
+    """
+
+    def build(without, waning_trait=False):
+        def changed(number, board):
+            units = tuple(dataclasses.replace(one, items=held) if one.character_id == unit else one for one in board.units if one.character_id != unit or held is not None)
+            shown = {trait: tally for trait, tally in board.riot_traits.items() if trait != "T_B" or not waning_trait or number % 5 or number >= 45}
+            return dataclasses.replace(board, units=units if number < without else board.units, riot_traits=shown)
+
+        comp_b = [board for board in planted_boards if board.units[0].character_id == "B1"]
+        rest = [board for board in planted_boards if board.units[0].character_id != "B1"]
+        return names_when_both_comps_read_alpha_a1([*rest, *(changed(*at) for at in enumerate(comp_b))], planted_static, tmp_path / "ids.json", traits=traits)
+
+    assert build(0) == ["Alpha A1", name]
+    assert build(wavers) == ["Alpha A1", name]
+    assert build(leaves, waning_trait=True) == ["Alpha A1", next_name]
+
+
+def test_a_comp_has_one_name_in_every_list_of_a_patch_and_in_the_next_build(planted_boards, planted_static, tmp_path):
+    """Comp B's carries share a trait and comp A has one carry, so B alone has a second name to go to."""
+    static, file = both_comps_reading_alpha_a1(planted_static), tmp_path / "ids.json"
+    comp_a, comp_b = ([board for board in planted_boards if board.units[0].character_id == first] for first in ("A1", "B1"))
+    noise = planted_boards[180:200]
+
+    def names(boards, ids):
+        return {comp["core"][0]: comp["name"] for comp in built(boards, static, ids)["comps"]}
+
+    build, an_hour_later = CompIds(file), CompIds(file)
+
+    assert names([*comp_b, *noise], build) == {"B1": "Alpha A1"}
+    assert names([*comp_b, *comp_a[:40], *noise], build) == {"B1": "Alpha A1", "A1": "Alpha A1 · A2"}
+    assert names([*comp_b, *comp_a, *noise], an_hour_later) == {"B1": "Alpha A1", "A1": "Alpha A1 · A2"}
 
 
 def test_the_page_embeds_its_snapshots_as_json_that_reads_back_unchanged(snapshot, tmp_path):

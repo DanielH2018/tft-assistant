@@ -27,7 +27,6 @@ from sklearn.cluster import HDBSCAN
 
 from tft_assistant.boards import Board
 from tft_assistant.comp_detail import (
-    TANK,
     CompTrait,
     ItemPick,
     KeyUnit,
@@ -38,6 +37,7 @@ from tft_assistant.comp_detail import (
     carry_trait,
     components_to_take,
     item_priority,
+    itemised_units,
     key_units,
     level_ups,
     main_trait,
@@ -61,6 +61,8 @@ PAIR_CORE = 2
 PAIR_SHARE = 0.004
 """A group that shares only two units is a comp when it holds this share of the full boards: two units
 that many boards are built around, with no third unit they agree on."""
+
+_PARTS = 5
 
 _SECOND_PASS = 500
 """Fewer unplaced boards than this get no second clustering: it would find noise."""
@@ -109,12 +111,18 @@ class FlexSlot:
 
 
 @dataclass(frozen=True)
-class Comp:
+class Identity:
+    """What a comp is named from."""
+
     core: tuple[str, ...]
     carries: tuple[str, ...]
     main_trait: str | None
     carry_trait: str | None
     """A trait the carry and the second carry share, which names the comp when its main trait cannot."""
+
+
+@dataclass(frozen=True)
+class Comp(Identity):
     boards: int
     """How many boards play it, short ones too. The four figures after it are over these boards."""
     share: float
@@ -139,6 +147,8 @@ class Comp:
     """The emblems and artifacts its boards hold, with the units each brings in and pushes out."""
     level_ups: tuple[LevelUp, ...]
     key_units: tuple[KeyUnit, ...]
+    parts: tuple[Identity, ...] = ()
+    """The identity each of `_PARTS` equal parts of its boards gives it alone. A figure close to a limit differs between them."""
     subcomps: tuple[Subcomp, ...] = ()
     """The commonest ways its boards fill the places its core leaves, most played first."""
     avg_adjusted: float = 0.0
@@ -359,25 +369,28 @@ def _subcomps(members: list[Board], core: set[str], level: int, static: StaticDa
     )
 
 
-def _comp(members: list[Board], short: list[Board], context: Context, total: int, core_share: float, static: StaticData) -> Comp:
-    """The comp whose full boards are `members`, counted over those and its `short` boards."""
+def _identity(members: Sequence[Board], core_share: float, static: StaticData) -> Identity:
     seen = Counter(unit for board in members for unit in _unit_ids(board, static))
     core = [unit for unit, count in seen.items() if count / len(members) >= core_share]
     core.sort(key=lambda unit: (-static.units[unit].cost, unit))
-
-    key = key_units(members, static)
-    carries = [unit.unit for unit in key if unit.role != TANK]
-
+    carries = itemised_units(members, static)[0][:2]
     traits = typical_traits(members)
+    return Identity(tuple(core), tuple(carries), main_trait(traits, carries, static), carry_trait(traits, carries, static))
+
+
+def _comp(members: list[Board], short: list[Board], context: Context, total: int, core_share: float, static: StaticData) -> Comp:
+    """The comp whose full boards are `members`, counted over those and its `short` boards."""
+    identity = _identity(members, core_share, static)
+    core, carries = identity.core, identity.carries
     every = [*members, *short]
     placements = [board.placement for board in every]
     picks = item_priority(members, static)
     pace = tempo(members, carries[0] if carries else None, static)
     return Comp(
-        tuple(core),
-        tuple(carries),
-        main_trait(traits, carries, static),
-        carry_trait(traits, carries, static),
+        core,
+        carries,
+        identity.main_trait,
+        identity.carry_trait,
         len(every),
         len(every) / total,
         float(np.mean(placements)),
@@ -386,14 +399,15 @@ def _comp(members: list[Board], short: list[Board], context: Context, total: int
         len(members),
         float(np.mean([board.placement for board in members])),
         _flex(members, set(core), static),
-        traits,
+        typical_traits(members),
         pace,
         picks,
         components_to_take(picks, static),
         spare_components(members, static),
         special_items(members, static),
         level_ups(members, static),
-        key,
+        key_units(members, static),
+        tuple(_identity(part, core_share, static) for at in range(_PARTS) if (part := members[at::_PARTS])),
         _subcomps(members, set(core), _board_size(pace, len(core)), static),
         context.adjusted(every),
         context.trend(every),

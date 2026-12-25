@@ -44,25 +44,25 @@ def test_a_selection_intersects_a_patch_with_a_time_window():
 def test_the_standing_selections_cover_the_live_patch_its_recent_days_the_previous_patch_and_the_set():
     standing = SET.standing_selections(at(20), SET.patches[1])
 
-    assert [(label, selection.since, selection.until) for label, selection in standing] == [
-        ("Patch 19.2", at(16), None),
-        ("Patch 19.2, last 3 days", at(17), None),
-        ("Patch 19.2, last 24 hours", at(19), None),
-        ("Patch 19.1", at(2), at(16)),
-        ("Set 19, every stored match", None, None),
+    assert [(label, patch, selection.since, selection.until) for label, patch, selection in standing] == [
+        ("Patch 19.2", "19.2", at(16), None),
+        ("Patch 19.2, last 3 days", "19.2", at(17), None),
+        ("Patch 19.2, last 24 hours", "19.2", at(19), None),
+        ("Patch 19.1", "19.1", at(2), at(16)),
+        ("Set 19, every stored match", "Set 19", None, None),
     ]
 
 
 def test_the_previous_patch_is_the_one_before_the_live_one_while_a_later_patch_waits():
     waiting = dataclasses.replace(SET, patches=(*SET.patches, Patch("19.3", at(30))))
 
-    assert [label for label, _ in waiting.standing_selections(at(31), SET.patches[1])][3:] == ["Patch 19.1", "Set 19, every stored match"]
+    assert [label for label, _, _ in waiting.standing_selections(at(31), SET.patches[1])][3:] == ["Patch 19.1", "Set 19, every stored match"]
 
 
 def test_the_last_days_of_a_patch_that_has_ended_run_to_its_end():
     standing = SET.standing_selections(at(17), SET.patches[0])
 
-    assert [(label, selection.since, selection.until) for label, selection in standing[:3]] == [
+    assert [(label, selection.since, selection.until) for label, _, selection in standing[:3]] == [
         ("Patch 19.1", at(2), at(16)),
         ("Patch 19.1, last 3 days", at(13), at(16)),
         ("Patch 19.1, last 24 hours", at(15), at(16)),
