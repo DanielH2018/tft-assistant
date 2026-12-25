@@ -347,7 +347,7 @@ def write_site(out: Path, scratch: Path) -> Site:
     """Build the invented set's page under `out`."""
     static = static_data()
     dealer = _Dealer(seed=99)
-    snapshots, dealt, reports = [], [], []
+    snapshots, dealt, reports, ids = [], [], [], CompIds(scratch / "comp-ids.json")
     for label, counts, ends in ((LIVE, _LIVE_BOARDS, NOW), (PREVIOUS, _PREVIOUS_BOARDS, NOW - timedelta(days=_DAYS))):
         boards = dealer.patch(counts, ends)
         if label == LIVE:
@@ -364,7 +364,8 @@ def write_site(out: Path, scratch: Path) -> Site:
             static,
             built_at=NOW,
             newest_match=ends - timedelta(hours=2),
-            ids=CompIds(scratch / "comp-ids.json"),
+            ids=ids,
+            patch=label,
             floors={"kr": "diamond I"},
             guides=[GUIDE],
         )

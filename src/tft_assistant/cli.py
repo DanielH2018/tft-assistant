@@ -154,7 +154,8 @@ def build_page(store: Store, set_number: int, out: Path) -> None:
         print(f"Patch {started} waits: it has {held(game_set.selection(patch=started))} boards, and the page moves to it at {MIN_BOARDS}")
     previous = game_set.patch_before(live)
     live_snapshot, live_report, last_patch = None, None, None
-    for label, standing in game_set.standing_selections(now, live):
+    ids = CompIds()
+    for label, patch, standing in game_set.standing_selections(now, live):
         selection = store.capped(standing, MAX_MATCHES)
         if selection is not standing:
             label += f", newest {MAX_MATCHES:,} matches"
@@ -176,7 +177,8 @@ def build_page(store: Store, set_number: int, out: Path) -> None:
                 static,
                 built_at=now,
                 newest_match=store.newest(selection),
-                ids=CompIds(),
+                ids=ids,
+                patch=patch,
                 floors=store.floors(),
                 guides=guides,
             )

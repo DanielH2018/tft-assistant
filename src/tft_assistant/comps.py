@@ -37,6 +37,7 @@ from tft_assistant.comp_detail import (
     Tempo,
     carry_trait,
     components_to_take,
+    is_clear,
     item_priority,
     key_units,
     level_ups,
@@ -139,6 +140,8 @@ class Comp:
     """The emblems and artifacts its boards hold, with the units each brings in and pushes out."""
     level_ups: tuple[LevelUp, ...]
     key_units: tuple[KeyUnit, ...]
+    clear: bool = False
+    """Its main trait and its main carry are not close to being others (`comp_detail.is_clear`)."""
     subcomps: tuple[Subcomp, ...] = ()
     """The commonest ways its boards fill the places its core leaves, most played first."""
     avg_adjusted: float = 0.0
@@ -394,6 +397,7 @@ def _comp(members: list[Board], short: list[Board], context: Context, total: int
         special_items(members, static),
         level_ups(members, static),
         key,
+        is_clear(members, static),
         _subcomps(members, set(core), _board_size(pace, len(core)), static),
         context.adjusted(every),
         context.trend(every),

@@ -255,8 +255,8 @@ Step 8 counts every board.
    id from run to run and has one id in every snapshot of a page (`comp_ids.py`). Two cores are
    one comp when they share at least 60% of the units either has: a core of five that swaps one
    unit keeps its id, and one that swaps two does not. The file is `keep/comp-ids.json` beside the
-   match store, with one table per set. A comp's name is derived again in each snapshot, so one
-   id can read under two names in two selections. A unit with no trait read for it is shown in
+   match store, with one table per set. The same file remembers the name each id was last given on
+   each patch ([Comp names](#comp-names)). A unit with no trait read for it is shown in
    the core and left out of the core that is matched and remembered, and it does not count toward
    the units a board or a comp needs (`comps.recognised_by`). On 108,760 stored boards the patch snapshot
    and the 3-day snapshot share 24 of 26 ids; ids made from the core alone shared 17.
@@ -968,10 +968,23 @@ tiered trait with four or more units. Without a vertical it is the main carry's 
 trait. An earlier rule took the trait closest to its top tier, which named a board of seven
 Elderwood units after a two-unit trait.
 
-Two comps that would share a name are told apart by the trait their two carries share, which
-replaces the carry: `Elderwood Executioners` beside `Elderwood Ezreal`. Comps that still share a
-name each take the costliest core unit the others lack. The carry trait is used only on a clash,
-because a carry's name identifies a comp better than a second trait does.
+When two comps would share a name, the one with more boards has it. The other takes the trait its
+two carries share in place of the carry: `Elderwood Executioners` beside `Elderwood Ezreal`. If
+that is no help, it adds the costliest core unit that the bigger comp lacks. The carry trait is used
+only on a clash, because a carry's name identifies a comp better than a second trait does.
+
+A comp has one name in every list of a page that covers the same patch. The first list of the patch
+settles it. From build to build, a comp keeps the name it was last given on the patch, and changes
+it in two cases:
+
+- A bigger comp takes the name.
+- The name no longer fits the comp, and another one wins by a clear margin. The margin is clear when
+  each of five equal parts of the comp's boards, taken alone, gives the same main trait and main
+  carry as all of them. A figure close to a limit differs between the parts.
+
+`comp_ids.py` holds the names beside the ids, in a table that release 0.2.57 and earlier leave as it
+is. Before names were remembered, a comp in 7% of boards had two names on one page, because a comp in
+0.6% of boards was in one list and not in the other.
 
 A reader can name a comp by hand, in the box above its notes. The name is an edit, so it
 needs `tft serve`. It replaces the derived name in the list, in the page's heading and in the

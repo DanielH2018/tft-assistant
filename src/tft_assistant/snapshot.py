@@ -14,7 +14,7 @@ from typing import Any
 from tft_assistant.boards import Board
 from tft_assistant.categories import TRAIT, categories_of
 from tft_assistant.comp_detail import TANK, ItemPick, Swap
-from tft_assistant.comp_ids import CompIds
+from tft_assistant.comp_ids import CompIds, Wish
 from tft_assistant.academy import GUIDE_URL, Guide, guide_for
 from tft_assistant.comps import MIN_UNITS, Comp, CompReport, recognised_by
 from tft_assistant.context import Trend, recent_days
@@ -45,46 +45,35 @@ def _fielded(comp: Comp) -> list[str]:
     return units[: max(size, len(comp.core))]
 
 
-def _clashes(names: list[str]) -> list[list[int]]:
-    """The positions of each name that more than one comp has."""
-    positions: dict[str, list[int]] = {}
-    for position, name in enumerate(names):
-        positions.setdefault(name, []).append(position)
-    return [same for same in positions.values() if len(same) > 1]
-
-
 def _as_a_group(trait_name: str) -> str:
     """A trait named for what its units do reads as a group in the plural; other names stay as they are."""
     return f"{trait_name}s" if trait_name.endswith(("er", "or")) else trait_name
 
 
-def _names(comps: Sequence[Comp], static: StaticData) -> list[str]:
-    """A name for each comp: its main trait and its main carry, made unique among the comps.
+def _wishes(comps: Sequence[Comp], comp_ids: Sequence[str], static: StaticData) -> list[Wish]:
+    """The names each comp could have, best first.
 
-    Comps that would share a name are told apart first by the trait their two carries share,
-    which replaces the carry, and then by the costliest core unit each has and the others lack.
+    The best is its main trait and its main carry. When a bigger comp has that, the trait its two
+    carries share replaces the carry, and after that it adds a core unit: the costliest one that no
+    bigger comp of the same best name has.
     """
 
     def trait_name(trait: str | None) -> str:
         return static.traits[trait].name if trait in static.traits else ""
 
-    names = []
-    for comp in comps:
-        carry = static.units[comp.carries[0]].name if comp.carries else ""
-        names.append(f"{trait_name(comp.main_trait)} {carry}".strip() or "Unnamed")
-    for same in _clashes(names):
-        for position in same:
-            comp = comps[position]
-            if comp.carry_trait in static.traits and comp.carry_trait != comp.main_trait:
-                names[position] = f"{trait_name(comp.main_trait)} {_as_a_group(trait_name(comp.carry_trait))}"
-    for same in _clashes(names):
-        shared = set.intersection(*(set(comps[position].core) for position in same))
-        for position in same:
-            comp = comps[position]
-            own = [unit for unit in comp.core if unit not in shared and unit not in comp.carries[:1]]
-            if own:
-                names[position] += f" · {static.units[own[0]].name}"
-    return names
+    wishes: list[Wish] = []
+    bigger: dict[str, set[str]] = {}
+    for comp, comp_id in sorted(zip(comps, comp_ids), key=lambda entry: -entry[0].boards):
+        main, carry = trait_name(comp.main_trait), static.units[comp.carries[0]].name if comp.carries else ""
+        names = [f"{main} {carry}".strip() or "Unnamed"]
+        theirs = bigger.setdefault(names[0], set())
+        if comp.carry_trait in static.traits and comp.carry_trait != comp.main_trait:
+            names.append(f"{main} {_as_a_group(trait_name(comp.carry_trait))}")
+        others = sorted((unit for unit in comp.core if unit not in comp.carries[:1]), key=lambda unit: unit in theirs)
+        names += [f"{names[0]} · {static.units[unit].name}" for unit in others]
+        theirs.update(comp.core)
+        wishes.append(Wish(comp_id, comp.boards, tuple(names), comp.clear))
+    return wishes
 
 
 def _recipes(static: StaticData, built: set[str]) -> dict[str, list[str]]:
@@ -343,13 +332,15 @@ def build_snapshot(
     built_at: datetime,
     newest_match: datetime | None,
     ids: CompIds,
+    patch: str,
     floors: dict[str, str],
     guides: Sequence[Guide] = (),
 ) -> dict[str, Any]:
     """Analyse the boards of one selection into the document the page reads.
 
     `report` holds the comps found among the boards, and the document lists them in its order.
-    A comp takes the id `ids` remembers for it, so it has one id in every snapshot it is in.
+    A comp takes the id `ids` remembers for it, so it has one id in every snapshot it is in, and
+    one name in every snapshot of one build that covers the same `patch`.
     `guides` are TFT Academy's, and a comp takes the one that describes it.
     `floors` is each platform's lowest tier in its latest crawl. The snapshot names the
     platforms whose crawl went below Master, so the page can say its data is not all from
@@ -357,10 +348,8 @@ def build_snapshot(
     """
     groups = tank_groups_last(find_item_groups(boards, static), report.comps)
     comp_ids = ids.assign(selection.set_number, [sorted(recognised_by(comp.core, static)) for comp in report.comps])
-    comps = [
-        _comp(comp, comp_id, name, static, guides)
-        for comp, comp_id, name in zip(report.comps, comp_ids, _names(report.comps, static))
-    ]
+    names = ids.name(selection.set_number, patch, _wishes(report.comps, comp_ids, static))
+    comps = [_comp(comp, comp_id, names[comp_id], static, guides) for comp, comp_id in zip(report.comps, comp_ids)]
 
     units = {unit for comp in comps for unit in [*comp["core"], *comp["three_stars"]]}
     units |= {unit for comp in comps for slot in comp["flex"] for package in slot for unit in package["units"]}

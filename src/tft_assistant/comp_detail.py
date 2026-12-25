@@ -30,6 +30,7 @@ _LEVEL_UNITS = 4
 _KEY_ITEMS = 1.5
 _NEAR_TIE = 0.05
 """Two carries are nearly tied when they hold their items within this many of each other on an average board."""
+_PARTS = 5
 _TANK_ITEMS = 0.75
 _TANK_SHARE = 0.6
 _NOTE_SHARE = 0.10
@@ -373,8 +374,8 @@ def build_notes(members: Sequence[Board], unit: str, static: StaticData) -> tupl
     return tuple(notes)
 
 
-def key_units(members: Sequence[Board], static: StaticData) -> tuple[KeyUnit, ...]:
-    """The units a comp itemises: its carry, its second carry and its tank, in that order.
+def _itemised(members: Sequence[Board], static: StaticData) -> tuple[list[str], list[str]]:
+    """The carries among a comp's boards and its tanks, the main one of each first.
 
     A carry holds `_KEY_ITEMS` finished items on an average board of the comp. The one that holds the
     most comes first. Of the carries within `_NEAR_TIE` of it, the costliest does, and then the
@@ -403,8 +404,28 @@ def key_units(members: Sequence[Board], static: StaticData) -> tuple[KeyUnit, ..
         near = [unit for unit in left if held[left[0]] - held[unit] <= _NEAR_TIE * len(members)]
         carries.append(min(near, key=lambda unit: (-static.units[unit].cost, unit)))
         left.remove(carries[-1])
+    return carries, tanks
+
+
+def key_units(members: Sequence[Board], static: StaticData) -> tuple[KeyUnit, ...]:
+    """The units a comp itemises: its carry, its second carry and its tank, in that order."""
+    carries, tanks = _itemised(members, static)
     roles = [*zip(carries, (CARRY, SECOND_CARRY)), *((unit, TANK) for unit in tanks[:1])]
     return tuple(KeyUnit(unit, role, build_notes(members, unit, static)) for unit, role in roles)
+
+
+def is_clear(members: Sequence[Board], static: StaticData) -> bool:
+    """Whether each of `_PARTS` equal parts of a comp's boards, taken alone, has the main trait and the main carry of them all.
+
+    A figure close to a limit falls on one side of it in some parts and on the other in the rest.
+    """
+
+    def named_for(boards: Sequence[Board]) -> tuple[str | None, list[str]]:
+        carries, _ = _itemised(boards, static)
+        return main_trait(typical_traits(boards), carries, static), carries[:1]
+
+    whole = named_for(members)
+    return len(members) >= _PARTS and all(named_for(members[part::_PARTS]) == whole for part in range(_PARTS))
 
 
 @dataclass(frozen=True)

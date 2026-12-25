@@ -147,21 +147,23 @@ class GameSet:
         at = self.patches.index(patch)
         return self.patches[at - 1] if at else None
 
-    def standing_selections(self, now: datetime, live: Patch) -> list[tuple[str, Selection]]:
-        """The selections a build always produces, each with the label the page shows for it.
+    def standing_selections(self, now: datetime, live: Patch) -> list[tuple[str, str, Selection]]:
+        """The selections a build always produces, each with the label the page shows for it and the patch it covers.
+
+        The selection of every match of the set covers no one patch, and has the set's name there.
 
         The last days of a `live` patch that has ended are the days before its end.
         """
         _, ends = self.window(live.name)
         latest = min(now, ends) if ends else now
         standing = [
-            (f"Patch {live.name}", self.selection(patch=live.name)),
-            (f"Patch {live.name}, last 3 days", self.selection(patch=live.name, since=latest - timedelta(days=3))),
-            (f"Patch {live.name}, last 24 hours", self.selection(patch=live.name, since=latest - timedelta(days=1))),
+            (f"Patch {live.name}", live.name, self.selection(patch=live.name)),
+            (f"Patch {live.name}, last 3 days", live.name, self.selection(patch=live.name, since=latest - timedelta(days=3))),
+            (f"Patch {live.name}, last 24 hours", live.name, self.selection(patch=live.name, since=latest - timedelta(days=1))),
         ]
         if previous := self.patch_before(live):
-            standing.append((f"Patch {previous.name}", self.selection(patch=previous.name)))
-        standing.append((f"Set {self.number}, every stored match", self.selection()))
+            standing.append((f"Patch {previous.name}", previous.name, self.selection(patch=previous.name)))
+        standing.append((f"Set {self.number}, every stored match", f"Set {self.number}", self.selection()))
         return standing
 
     def selection(
