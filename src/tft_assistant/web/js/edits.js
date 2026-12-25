@@ -70,27 +70,39 @@ const lines = new Map();
 const waiting = new Set();
 
 const TIMEOUT = 15_000;
-// The browser finishes a request with `keepalive` after the page closes, and takes no larger one.
+// The browser finishes a request with `keepalive` after the page closes. It fails one that takes the
+// bodies of all of them that are out above 64 KiB, so `carried` counts those bytes.
 const KEEPALIVE_BYTES = 60_000;
-// The most a field's seen texts take in a request. The rest of KEEPALIVE_BYTES is for the text it saves.
-const SEEN_BYTES = 40_000;
-const bytesOf = (value) => new Blob([JSON.stringify(value)]).size;
+let carried = 0;
+const bytesOf = (text) => new Blob([text]).size;
 // Why a save is refused when the server holds a text its field was not built on.
 const CONFLICT = "another page changed this first";
 const LATE = "an earlier change reached the server after all";
 class Refused extends Error {}
 
-// Asks the server to save the fields, and notes that it may hold them from here on.
-function request(compId, fields) {
-  const body = JSON.stringify(Object.fromEntries(Object.entries(fields).map(([field, text]) => [field, { text, seen: seenOf(keyOf(compId, field)) }])));
-  const keepalive = new Blob([body]).size < KEEPALIVE_BYTES;
-  for (const [field, text] of Object.entries(fields)) {
-    const [known, ...sent] = [...seenOf(keyOf(compId, field)), text];
-    // Without its oldest texts a save can be refused, and it overwrites nothing.
-    while (sent.length > 1 && bytesOf([known, ...sent]) > SEEN_BYTES) sent.shift();
-    seen.set(keyOf(compId, field), [known, ...sent]);
+// Asks the server to save the fields, and notes that it may hold them from here on. The request leaves
+// room for the others of its `sharers`, and names fewer seen texts to do so: without the oldest a save
+// can be refused, and it overwrites nothing. Returns the texts it named, by field, and the reply to come.
+function request(compId, fields, sharers) {
+  const room = KEEPALIVE_BYTES - carried;
+  const told = Object.fromEntries(Object.keys(fields).map((field) => [field, [...seenOf(keyOf(compId, field))]]));
+  const drawUp = () => JSON.stringify(Object.fromEntries(Object.entries(fields).map(([field, text]) => [field, { text, seen: told[field] }])));
+  let body = drawUp();
+  while (bytesOf(body) > room / sharers) {
+    const longest = Object.values(told).sort((a, b) => b.length - a.length)[0];
+    // The server most likely holds the text it last told, which is the first, or the last one sent.
+    if (longest.length <= 2) break;
+    longest.splice(1, 1);
+    body = drawUp();
   }
-  return fetch(`${editsOf()}/${compId}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body, keepalive, signal: AbortSignal.timeout(TIMEOUT) });
+  const size = bytesOf(body);
+  const keepalive = size <= room;
+  if (keepalive) carried += size;
+  for (const [field, text] of Object.entries(fields)) seen.set(keyOf(compId, field), [...told[field], text]);
+  const reply = fetch(`${editsOf()}/${compId}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body, keepalive, signal: AbortSignal.timeout(TIMEOUT) }).finally(() => {
+    if (keepalive) carried -= size;
+  });
+  return { told, reply };
 }
 // What the server holds of these fields of a comp, or null when it does not say.
 async function heldOf(compId, names) {
@@ -110,7 +122,8 @@ const mayStand = (save) => !refusalOf(save);
 function sendWaiting() {
   const last = new Map();
   for (const save of [...waiting].filter(mayStand).sort((a, b) => a.number - b.number)) last.set(save.compId, { ...last.get(save.compId), ...save.fields });
-  for (const [compId, fields] of last) request(compId, fields).catch(() => {});
+  let left = last.size;
+  for (const [compId, fields] of last) request(compId, fields, left--).reply.catch(() => {});
 }
 
 // Sends one save. Throws the reason when the server did not take it. When the answer does not say
@@ -120,11 +133,12 @@ async function send(save) {
   waiting.delete(save);
   if (!mayStand(save)) throw new Refused(refused.get(refusalOf(save)).why);
   const names = Object.keys(fields);
-  const before = Object.fromEntries(names.map((field) => [field, seenOf(keyOf(compId, field))]));
+  // The other sharer is the save that a page closing now would send.
+  const { told, reply: coming } = request(compId, fields, 2);
   let held = null;
   let problem = "the server did not answer";
   try {
-    const reply = await request(compId, fields);
+    const reply = await coming;
     if (reply.ok) held = fields;
     else if (reply.status === 409) held = await reply.json();
     else problem = `the server answered ${reply.status}`;
@@ -145,7 +159,7 @@ async function send(save) {
   }
   // The server writes every field of a save or none, so one field that holds the sent text says nothing.
   const landed = names.every((field) => held[field] === fields[field]);
-  const unseen = landed ? [] : names.filter((field) => !before[field].includes(held[field]));
+  const unseen = landed ? [] : names.filter((field) => !told[field].includes(held[field]));
   const late = unseen.every((field) => of(unanswered, field)?.includes(held[field]));
   for (const field of names) {
     seen.set(keyOf(compId, field), [held[field]]);

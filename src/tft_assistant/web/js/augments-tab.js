@@ -6,7 +6,7 @@ import {
 import { SORTS } from "js/comp-list.js";
 import { edits, nameOf } from "js/edits.js";
 import { showTip, tintedHtml } from "js/hover.js";
-import { el, esc, tipOf } from "js/html.js";
+import { el, esc, redraw, tipOf } from "js/html.js";
 import { fitWidth, MAXIMIZE } from "js/layout.js";
 import { augmentOf, traitName } from "js/lookups.js";
 import { openPage } from "js/phone.js";
@@ -18,6 +18,9 @@ Object.assign(state, { augmentFilters: [], augmentFilter: "", augmentTier: null,
 
 const augmentPhrases = () => [...state.augmentFilters, state.augmentFilter].map((phrase) => phrase.trim().toLowerCase()).filter(Boolean);
 const augmentPasses = (id) => augmentMatches(id, { tier: state.augmentTier, stage: state.augmentStage, phrases: augmentPhrases() });
+
+// What the reader has typed in the box that puts an augment on a comp, by augment id.
+const drafts = new Map();
 
 // The list of augments beside one augment's page: what it does, the comps it is on, and the
 // comps of the traits the data ties it to.
@@ -54,7 +57,7 @@ export function renderAugments() {
     .join("");
   const others = snap().comps.filter((comp) => !on.includes(comp));
   const add = edits
-    ? `<input class="add-augment-comp" data-augment-for="${esc(id)}" list="known-comps" maxlength="60" placeholder="add to a comp" ${tipOf("Type a comp's name and press Enter to put this augment on it.")}>
+    ? `<input class="add-augment-comp" data-augment-for="${esc(id)}" list="known-comps" maxlength="60" placeholder="add to a comp" value="${esc(drafts.get(id) || "")}" ${tipOf("Type a comp's name and press Enter to put this augment on it.")}>
        <datalist id="known-comps">${others.map((comp) => `<option value="${esc(nameOf(comp))}">`).join("")}</datalist>`
     : `<span class="note">${on.length ? "" : "On no comp. "}This page cannot save: open it from its server to add augments to comps.</span>`;
   // The comps of a trait the data ties the augment to, as places it is likely to belong.
@@ -67,12 +70,13 @@ export function renderAugments() {
     )
     .join("");
   const facts = [TIER_NAMES[augment.tier] || "tier not stated", augment.stages.length ? `offered at ${augment.stages.map((stage) => STAGE_NAMES[stage]).join(", ")}` : "", ...augment.traits.map(traitName)].filter(Boolean).join(" · ");
-  el("detail").innerHTML = `<div id="sheet">
+  const sheet = `<div id="sheet">
     <header><div class="title">${MAXIMIZE}<h1>${augmentIcon(id)}${esc(augment.name)}</h1></div><p class="stats">${esc(facts)}</p></header>
     ${section("What it does", `<div class="augment-text">${tintedHtml(augment.desc || "The data has no text for this augment.")}</div>`)}
     ${section("Comps", `<div class="augment-row">${chips}${add}${allAugmentsProblemsHtml()}</div>`, { info: "The comps you recommend this augment for.\nNo match records augments, so the page derives none: the list is yours." })}
     ${offers ? section("Trait comps", `<div class="augment-row">${offers}</div>`, { info: "Comps that field a trait the data ties this augment to, the most played first." }) : ""}
   </div>`;
+  redraw(el("detail"), () => (el("detail").innerHTML = sheet));
   fitWidth();
 }
 
@@ -102,6 +106,11 @@ export function startAugmentsTab() {
     const box = event.target;
     if (event.key !== "Enter" || !box.classList.contains("add-augment-comp")) return;
     const comp = snap().comps.find((candidate) => nameOf(candidate).toLowerCase() === box.value.trim().toLowerCase());
-    if (comp) setAugment(comp, box.dataset.augmentFor, true);
+    if (!comp) return;
+    drafts.delete(box.dataset.augmentFor);
+    setAugment(comp, box.dataset.augmentFor, true);
+  });
+  el("detail").addEventListener("input", (event) => {
+    if (event.target.classList.contains("add-augment-comp")) drafts.set(event.target.dataset.augmentFor, event.target.value);
   });
 }
