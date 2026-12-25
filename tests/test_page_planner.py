@@ -1,9 +1,13 @@
 """The Planner tab: the roster, the board, what it suggests, and the boards the server saves."""
 
+import json
 import re
+import threading
 
 import pytest
 from playwright.sync_api import expect
+
+from tft_assistant.edits import Edits
 
 
 def read_boards(app):
@@ -291,6 +295,66 @@ def test_every_comp_whose_boards_were_not_saved_is_named(planner):
     state = planner.page.locator("#save-state")
     expect(state).to_contain_text("Boards of Tide Riptide not saved: the server answered 500.")
     expect(state).to_contain_text("Boards of no comp not saved: the server answered 500.")
+
+
+def test_a_board_name_being_typed_outlives_a_failed_save(planner):
+    planner.page.route("**/api/edits/99/*", lambda route: route.fulfill(status=500))
+    planner.slow_network()
+    add(planner, "Moss")
+    save_as(planner, "Opener")
+    planner.page.locator("#save-name").fill("")
+
+    planner.page.keyboard.type("Clo")
+    expect(planner.page.locator("#save-state")).to_contain_text("not saved: the server answered 500.")
+    planner.page.keyboard.type("ser")
+
+    expect(planner.page.locator("#save-name")).to_have_value("Closer")
+
+
+def test_a_closed_tab_sends_a_large_save_that_waits_behind_another(comps, monkeypatch):
+    kept = json.dumps([{"name": f"Kept {n}", "stage": "", "emblems": {}, "units": {"3,0": "Cinder"}} for n in range(90)], separators=(",", ":"))
+    comps.edit_elsewhere("Ember Cinder", boards=kept)
+    comps.load()
+    comps.tab("Planner")
+    comps.detail.get_by_role("button", name="Clear").click()
+    add(comps, "Moss")
+    comps.page.locator("#save-comp").select_option(label="Ember Cinder")
+    # A browser with no tab left drops what a closed page still sends.
+    other_tab = comps.page.context.new_page()
+    arrived = []
+    closed = threading.Event()
+    put = Edits.put
+
+    def hold(edits, set_number, comp_id, fields, seen=None):
+        arrived.append([board["name"] for board in json.loads(fields["boards"])][90:])
+        closed.wait(10)
+        put(edits, set_number, comp_id, fields, seen)
+
+    def wait_for(count):
+        for _ in range(50):
+            if len(arrived) >= count:
+                break
+            other_tab.wait_for_timeout(100)
+        assert len(arrived) == count
+
+    monkeypatch.setattr(Edits, "put", hold)
+    # The first six saves and the read after each fail, so the page names all six texts in the seventh.
+    comps.page.route("**/api/edits/**", lambda route: route.fulfill(status=500), times=12)
+    comps.page.evaluate("""() => {
+        for (let n = 0; n < 8; n += 1) {
+            const box = document.getElementById("save-name");
+            box.value = `New ${n}`;
+            box.dispatchEvent(new InputEvent("input", { bubbles: true }));
+            document.getElementById("save-board").click();
+        }
+    }""")
+    wait_for(1)
+
+    comps.page.close()
+    wait_for(2)
+    closed.set()
+
+    assert arrived == [[f"New {n}" for n in range(7)], [f"New {n}" for n in range(8)]]
 
 
 def test_a_board_saved_under_the_name_and_stage_of_another_replaces_it(planner):

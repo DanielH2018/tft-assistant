@@ -193,11 +193,12 @@ class App:
         self.page.wait_for_function("() => !window.saving")
 
     def load(self) -> None:
-        """Loads the page, or loads it again after its saves, and waits until it has read the edits."""
+        """Loads the page, or loads it again after its saves, and waits until it has drawn the edits."""
         if self.page.url.startswith(self.address):
             self.settle()
         with self.page.expect_response("**/api/edits/*"):
             self.page.goto(self.address)
+        self.settle()
 
     def edit_elsewhere(self, comp: str, /, **fields: str) -> None:
         """Saves fields of a comp's edit as a page open on another device does."""

@@ -5,7 +5,7 @@ import { activeTraits, CORNER_IN } from "js/boards.js";
 import { edits, nameOf } from "js/edits.js";
 import { loadExplorer } from "js/explorer-boards.js";
 import { showTip } from "js/hover.js";
-import { el, esc, pct, tipOf } from "js/html.js";
+import { el, esc, pct, redraw, tipOf } from "js/html.js";
 import { fitWidth, MAXIMIZE } from "js/layout.js";
 import { compOf, hasTeamCodes, itemName, traitName, unitOf } from "js/lookups.js";
 import { plannerContext, selectedOn, suggestedGroups, suggestions, unitAdvice } from "js/planner-advice.js";
@@ -150,7 +150,7 @@ export function renderPlanner() {
   loadExplorer();
   const board = plannerBoard();
   el("roster").innerHTML = rosterHtml(board);
-  el("detail").innerHTML = plannerHtml(board);
+  redraw(el("detail"), () => (el("detail").innerHTML = plannerHtml(board)));
   fitWidth();
 }
 

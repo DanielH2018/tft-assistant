@@ -106,6 +106,20 @@ def test_the_tab_names_every_comp_whose_augments_were_not_saved(augments):
         expect(augments.section("Comps")).to_contain_text(f"{comp} not saved: the server answered 500.")
 
 
+def test_a_comp_being_typed_outlives_a_failed_save(augments):
+    augments.page.route("**/api/edits/99/*", lambda route: route.fulfill(status=500))
+    augments.slow_network()
+    box = augments.page.locator(".add-augment-comp")
+    box.fill("Ember Cinder")
+    augments.page.keyboard.press("Enter")
+
+    augments.page.keyboard.type("Tide ")
+    expect(augments.section("Comps")).to_contain_text("Ember Cinder not saved: the server answered 500.")
+    augments.page.keyboard.type("Riptide")
+
+    expect(box).to_have_value("Tide Riptide")
+
+
 def test_an_augment_on_a_comps_page_opens_on_the_augments_tab(app):
     app.open_comp("Ember Cinder")
 

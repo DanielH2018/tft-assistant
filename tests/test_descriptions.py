@@ -14,6 +14,12 @@ def test_markup_becomes_lines_and_a_stat_picture_becomes_the_stat_unless_its_nam
     assert render(template, {"AD": 0.12, "HP": 150.0}) == "Gain 2 effects:\n12% Attack Damage and Ability Power\n+150 Health"
 
 
+def test_a_less_than_sign_that_opens_no_tag_stays():
+    template = "<Rules>Below <50% Health, gain Armor.</> At >50% Health, gain Mana."
+
+    assert render(template, {}) == "Below <50% Health, gain Armor. At >50% Health, gain Mana."
+
+
 def test_a_line_that_names_a_value_the_data_lacks_is_left_out():
     assert render("Deal bonus damage.<br>Damage dealt: @TFTUnitProperty.item:Damage@", {}) == "Deal bonus damage."
     assert render(None, {}) == ""

@@ -39,7 +39,7 @@ _PICTURES = re.compile(r"(?:%i:[A-Za-z]+%\s*)+")
 _KEYWORD = re.compile(r"\{\{[^}]*\}\}")
 _BREAK = re.compile(r"<br\s*/?>|<li>|\n|\\n", re.IGNORECASE)
 UNKNOWN = "?"
-_TAG = re.compile(r"<[^>]+>")
+_TAG = re.compile(r"</?[A-Za-z][^<>]*>|</>")
 
 
 def hashed(name: str) -> str:

@@ -61,7 +61,7 @@ const isRefused = (key, number) => number <= (refused.get(key)?.upTo || 0);
 // The texts the page sent for a field since the server last told what it holds. The server can hold
 // one that left the screen, when it was saved and the answer was lost.
 const unanswered = new Map();
-// The `undone` calls of failed saves whose change a later save of the field still holds.
+// The failed saves of a field whose change a later save of it still holds, as { text, undone }.
 const owed = new Map();
 // The last save of each comp, by comp id. The saves of one comp run one at a time, so each knows
 // what the one before it wrote.
@@ -70,21 +70,39 @@ const lines = new Map();
 const waiting = new Set();
 
 const TIMEOUT = 15_000;
-// The browser finishes a request with `keepalive` after the page closes, and takes no larger one.
+// The browser finishes a request with `keepalive` after the page closes. It fails one that takes the
+// bodies of all of them that are out above 64 KiB, so `carried` counts those bytes.
 const KEEPALIVE_BYTES = 60_000;
+let carried = 0;
+const bytesOf = (text) => new Blob([text]).size;
 // Why a save is refused when the server holds a text its field was not built on.
 const CONFLICT = "another page changed this first";
 const LATE = "an earlier change reached the server after all";
 class Refused extends Error {}
 
-// Asks the server to save the fields, and notes that it may hold them from here on.
-function request(compId, fields) {
-  const body = JSON.stringify(Object.fromEntries(Object.entries(fields).map(([field, text]) => [field, { text, seen: seenOf(keyOf(compId, field)) }])));
-  const keepalive = new Blob([body]).size < KEEPALIVE_BYTES;
-  for (const [field, text] of Object.entries(fields)) {
-    seen.set(keyOf(compId, field), [...seenOf(keyOf(compId, field)), text]);
+// Asks the server to save the fields, and notes that it may hold them from here on. The request leaves
+// room for the others of its `sharers`, and names fewer seen texts to do so: without the oldest a save
+// can be refused, and it overwrites nothing. Returns the texts it named, by field, and the reply to come.
+function request(compId, fields, sharers) {
+  const room = KEEPALIVE_BYTES - carried;
+  const told = Object.fromEntries(Object.keys(fields).map((field) => [field, [...seenOf(keyOf(compId, field))]]));
+  const drawUp = () => JSON.stringify(Object.fromEntries(Object.entries(fields).map(([field, text]) => [field, { text, seen: told[field] }])));
+  let body = drawUp();
+  while (bytesOf(body) > room / sharers) {
+    const longest = Object.values(told).sort((a, b) => b.length - a.length)[0];
+    // The server most likely holds the text it last told, which is the first, or the last one sent.
+    if (longest.length <= 2) break;
+    longest.splice(1, 1);
+    body = drawUp();
   }
-  return fetch(`${editsOf()}/${compId}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body, keepalive, signal: AbortSignal.timeout(TIMEOUT) });
+  const size = bytesOf(body);
+  const keepalive = size <= room;
+  if (keepalive) carried += size;
+  for (const [field, text] of Object.entries(fields)) seen.set(keyOf(compId, field), [...told[field], text]);
+  const reply = fetch(`${editsOf()}/${compId}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body, keepalive, signal: AbortSignal.timeout(TIMEOUT) }).finally(() => {
+    if (keepalive) carried -= size;
+  });
+  return { told, reply };
 }
 // What the server holds of these fields of a comp, or null when it does not say.
 async function heldOf(compId, names) {
@@ -104,7 +122,8 @@ const mayStand = (save) => !refusalOf(save);
 function sendWaiting() {
   const last = new Map();
   for (const save of [...waiting].filter(mayStand).sort((a, b) => a.number - b.number)) last.set(save.compId, { ...last.get(save.compId), ...save.fields });
-  for (const [compId, fields] of last) request(compId, fields).catch(() => {});
+  let left = last.size;
+  for (const [compId, fields] of last) request(compId, fields, left--).reply.catch(() => {});
 }
 
 // Sends one save. Throws the reason when the server did not take it. When the answer does not say
@@ -114,11 +133,12 @@ async function send(save) {
   waiting.delete(save);
   if (!mayStand(save)) throw new Refused(refused.get(refusalOf(save)).why);
   const names = Object.keys(fields);
-  const before = Object.fromEntries(names.map((field) => [field, seenOf(keyOf(compId, field))]));
+  // The other sharer is the save that a page closing now would send.
+  const { told, reply: coming } = request(compId, fields, 2);
   let held = null;
   let problem = "the server did not answer";
   try {
-    const reply = await request(compId, fields);
+    const reply = await coming;
     if (reply.ok) held = fields;
     else if (reply.status === 409) held = await reply.json();
     else problem = `the server answered ${reply.status}`;
@@ -139,7 +159,7 @@ async function send(save) {
   }
   // The server writes every field of a save or none, so one field that holds the sent text says nothing.
   const landed = names.every((field) => held[field] === fields[field]);
-  const unseen = landed ? [] : names.filter((field) => !before[field].includes(held[field]));
+  const unseen = landed ? [] : names.filter((field) => !told[field].includes(held[field]));
   const late = unseen.every((field) => of(unanswered, field)?.includes(held[field]));
   for (const field of names) {
     seen.set(keyOf(compId, field), [held[field]]);
@@ -158,7 +178,8 @@ async function send(save) {
 // not merged with the reader's: a note and a saved board are named by their place in a list,
 // which the other page may have moved. A save that fails puts back what the server holds, calls
 // `undone` to keep what the reader typed, with whether a change the page had not seen is the reason,
-// and draws again. `problemOf` then says why. A failed save puts nothing back while a later save of its
+// and draws again. A save that the server holds after all, though its answer was lost, is not undone
+// when a later one fails. `problemOf` then says why. A failed save puts nothing back while a later save of its
 // first field stands: that one was built on it.
 export async function putEdits(compId, fields, draw, undone = () => {}) {
   const number = ++asked;
@@ -185,9 +206,10 @@ export async function putEdits(compId, fields, draw, undone = () => {}) {
       seen.set(key, [known]);
       write(compId, field, known);
     }
-    owed.set(first, [...(owed.get(first) || []), undone]);
+    owed.set(first, [...(owed.get(first) || []), { text: Object.values(fields)[0], undone }]);
     if (newest.get(first) === number || isRefused(first, newest.get(first))) {
-      for (const call of owed.get(first)) call(error instanceof Refused);
+      const landed = owed.get(first).findLastIndex(({ text }) => text === seenOf(first)[0]);
+      for (const save of owed.get(first).slice(landed + 1)) save.undone(error instanceof Refused);
       owed.delete(first);
     }
     draw();
