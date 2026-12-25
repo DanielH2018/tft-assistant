@@ -968,19 +968,20 @@ tiered trait with four or more units. Without a vertical it is the main carry's 
 trait. An earlier rule took the trait closest to its top tier, which named a board of seven
 Elderwood units after a two-unit trait.
 
-When two comps would share a name, the one with more boards has it. The other takes the trait its
-two carries share in place of the carry: `Elderwood Executioners` beside `Elderwood Ezreal`. If
-that is no help, it adds the costliest core unit that the bigger comp lacks. The carry trait is used
-only on a clash, because a carry's name identifies a comp better than a second trait does.
+When two comps would share a name, one has it and the other takes the trait its two carries share
+in place of the carry: `Elderwood Executioners` beside `Elderwood Ezreal`. If that is no help, it
+adds the costliest core unit that the other comp lacks. The carry trait is used only on a clash,
+because a carry's name identifies a comp better than a second trait does.
 
 A comp has one name in every list of a page that covers the same patch. The first list of the patch
-settles it. From build to build, a comp keeps the name it was last given on the patch, and changes
-it in two cases:
+settles it. From build to build, one rule decides:
 
-- A bigger comp takes the name.
-- The name no longer fits the comp, and another one wins by a clear margin. The margin is clear when
-  each of five equal parts of the comp's boards, taken alone, gives the same main trait and main
-  carry as all of them. A figure close to a limit differs between the parts.
+- A comp keeps the name it was last given on the patch while that name fits. The name fits while one
+  of five equal parts of the comp's boards, taken alone, still gives it. So a carry, a second carry
+  or a named unit has to be past its limit in every part before the name goes.
+- A comp takes the plain name, without the second trait or the unit, when no comp in the list holds
+  it, or when it has at least twice the boards of the one that does. Of two comps that may have it,
+  the one with more boards does. The factor stops two comps of about one size from swapping names.
 
 `comp_ids.py` holds the names beside the ids, in a table that release 0.2.57 and earlier leave as it
 is. Before names were remembered, a comp in 7% of boards had two names on one page, because a comp in

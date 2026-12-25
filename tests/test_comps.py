@@ -4,7 +4,7 @@ import random
 import pytest
 from conftest import A_CORE, B_CORE, FILLERS
 
-from tft_assistant.boards import Board, BoardUnit, RiotTrait
+from tft_assistant.boards import Board, BoardUnit
 from tft_assistant.categories import categories_of
 from tft_assistant.comp_detail import (
     CARRY,
@@ -17,7 +17,6 @@ from tft_assistant.comp_detail import (
     SpecialItem,
     Swap,
     build_notes,
-    is_clear,
     key_units,
     level_ups,
     main_trait,
@@ -336,17 +335,6 @@ def test_carries_within_a_twentieth_of_an_item_of_each_other_are_ordered_by_cost
     ]
 
     assert tuple(key.unit for key in key_units(members, static)) == order
-
-
-@pytest.mark.parametrize(("active", "clear"), [(10, True), (9, False)])
-def test_a_comps_name_is_clear_when_every_fifth_of_its_boards_gives_its_main_trait_and_carry(planted_static, active, clear):
-    """Of 100 boards every fifth is in one part, and `active` of that part's 20 have the trait the other 80 have."""
-    members = [
-        Board("NA1_1", 4, 8, 30, (BoardUnit("B1", 2, ("Edge", "Whisper")),), {"T_B": RiotTrait(4, int(n % 5 > 0 or n < 5 * active), 3)})
-        for n in range(100)
-    ]
-
-    assert is_clear(members, planted_static) == clear
 
 
 def test_an_item_is_critical_when_most_builds_have_it_or_a_common_item_is_clearly_missed(planted_static):

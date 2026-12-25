@@ -47,6 +47,17 @@ def _match(number, boards, played):
     return {"metadata": {"match_id": f"NA1_{number}"}, "info": info}
 
 
+def _page(store, static, tmp_path, monkeypatch):
+    """The lists of the page a build writes, with the ids and names of the builds before it in `tmp_path`."""
+    monkeypatch.setattr(GameSet, "load", lambda number: GameSet(19, "TFTSet19", 1100, (OLD, NEW)))
+    monkeypatch.setattr(GameSet, "roster", lambda self, store: static)
+    monkeypatch.setattr(cli.academy, "guides", lambda number: [])
+    monkeypatch.setattr(cli, "CompIds", lambda: CompIds(tmp_path / "comp-ids.json"))
+    monkeypatch.setattr(cli, "mirror", lambda snapshots, out: "")
+    build_page(store, 19, tmp_path / "site")
+    return json.loads(snapshots_of((tmp_path / "site" / "index.html").read_text()))
+
+
 @pytest.mark.parametrize(
     ("new_matches", "shown", "baseline", "waits"),
     [(124, "19.1", {"kind": "none"}, ["Patch 19.2 waits: it has 992 boards, and the page moves to it at 1000"]), (125, "19.2", {"kind": "patch", "label": "Patch 19.1"}, [])],
@@ -66,15 +77,9 @@ def test_the_page_stays_on_the_old_patch_until_the_new_one_has_1000_boards(
         for at in range(matches):
             eight = [boards[(at * 8 + seat) % len(boards)] for seat in range(8)]
             store.add_match("na1", _match(f"{moment:%d}_{at}", eight, moment + timedelta(seconds=at)))
-    monkeypatch.setattr(GameSet, "load", lambda number: GameSet(19, "TFTSet19", 1100, (OLD, NEW)))
-    monkeypatch.setattr(GameSet, "roster", lambda self, store: planted_static)
-    monkeypatch.setattr(cli.academy, "guides", lambda number: [])
-    monkeypatch.setattr(cli, "CompIds", lambda: CompIds(tmp_path / "comp-ids.json"))
-    monkeypatch.setattr(cli, "mirror", lambda snapshots, out: "")
 
-    build_page(store, 19, tmp_path / "site")
+    first, *others = _page(store, planted_static, tmp_path, monkeypatch)
 
-    first, *others = json.loads(snapshots_of((tmp_path / "site" / "index.html").read_text()))
     assert (first["label"], first["boards"]) == (f"Patch {shown}", 1000)
     assert (first["meta"]["patch"], first["meta"]["baseline"]) == (shown, baseline)
     assert shown == "19.2" or not any("19.2" in snapshot["label"] for snapshot in others)
@@ -83,6 +88,37 @@ def test_the_page_stays_on_the_old_patch_until_the_new_one_has_1000_boards(
         before, after = (sum(board.units[0].character_id == "A1" for board in boards) / 1000 for boards in (old, new))
         comp_a, riser = first["comps"][0], first["meta"]["risers"][0]
         assert (riser["id"], comp_a["share"], riser["share_change"]) == (comp_a["id"], after, pytest.approx(after - before))
+
+
+def test_a_comp_has_one_name_in_the_lists_of_a_patch_and_from_build_to_build_until_it_stops_fitting(
+    planted_boards, planted_static, tmp_path, monkeypatch
+):
+    """Both comps read Alpha A1, and only comp B was played on the patch's last day, where that name is free.
+
+    B's second name stands on its second carry, B3. With 21 of 80 B3s bare it holds too few items over
+    all of B's boards and enough in one fifth of them. With 25 it holds too few in every fifth.
+    """
+    static = dataclasses.replace(
+        planted_static,
+        traits=planted_static.traits | {"T_B": dataclasses.replace(planted_static.traits["T_B"], name="Alpha")},
+        units=planted_static.units | {"B1": dataclasses.replace(planted_static.units["B1"], name="A1")},
+    )
+    monkeypatch.setattr(cli, "MIN_BOARDS", 64)
+    comp_a, comp_b, noise = planted_boards[:96], planted_boards[100:180], planted_boards[180:196]
+
+    def names_of_b(bare):
+        store = Store(":memory:")
+        stripped = [dataclasses.replace(board, units=tuple(dataclasses.replace(unit, items=()) if unit.character_id == "B3" else unit for unit in board.units)) for board in comp_b[:bare]]
+        for boards, moment in ((comp_a, OLD.starts), ([*stripped, *comp_b[bare:], *noise], NEW.announced - timedelta(hours=2))):
+            for at in range(0, len(boards), 8):
+                store.add_match("na1", _match(f"{moment:%d}_{at:03}", boards[at : at + 8], moment + timedelta(seconds=at)))
+        lists = [snapshot for snapshot in _page(store, static, tmp_path, monkeypatch) if snapshot["label"].startswith("Patch 19.1")]
+        assert len(lists) > 1
+        return {comp["name"] for snapshot in lists for comp in snapshot["comps"] if "B1" in comp["core"]}
+
+    assert names_of_b(bare=0) == {"Alpha Hunters"}
+    assert names_of_b(bare=21) == {"Alpha Hunters"}
+    assert names_of_b(bare=25) == {"Alpha A1 · B2"}
 
 
 def test_a_patch_with_no_boards_yet_ends_the_comps_command_with_a_message(planted_static, monkeypatch):

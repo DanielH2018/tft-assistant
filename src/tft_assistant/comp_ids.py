@@ -7,7 +7,7 @@ each id last had, and a comp takes the id of the remembered core it shares the m
 
 A comp's name depends on the comps beside it, because two comps of one list never share a name, and
 on figures that move with every match. So the file also remembers the name each id was last given
-on each patch, and a comp keeps it until another one clearly wins.
+on each patch. A comp keeps it while it fits, and gives it up to a comp with twice its boards.
 
 The names are in a table of their own beside the sets' tables. Release 0.2.57 and earlier write
 back a table they do not know, so they can read the file and lose nothing in it.
@@ -74,12 +74,14 @@ class Wish:
     comp_id: str
     boards: int
     names: tuple[str, ...]
-    """The names that fit it, the best first."""
-    clear: bool
-    """These names clearly win over a remembered one that is not among them."""
+    """The names its boards give it, the best first."""
+    fits: Mapping[str, str]
+    """Each name it may keep, with the plain name it is a longer form of. A plain name is its own."""
 
 
 _NAMES = "names"
+_TAKES = 2
+"""A comp takes a name from one that holds it when it has this many times its boards."""
 
 
 class CompIds:
@@ -121,20 +123,25 @@ class CompIds:
         """The name of each comp of a list, by its id, and the file updated to hold them.
 
         The first list of a patch in a build settles the name of each comp in it, and the patch's
-        later lists use that name. A comp not settled yet keeps the name it was last given on the
-        patch while that name fits it or its wish is not clear. Otherwise it takes the best name
-        that is free. The comp with the most boards chooses first, so of two comps that want
-        one name the bigger has it.
+        later lists use that name. A comp holds the name it was last given on the patch while that
+        name fits it. It asks for the plain form of that name first, then for the name itself, and
+        then for its other names. A name another comp of the list holds is free only to a comp with
+        `_TAKES` times that one's boards, so two comps of about one size do not swap names. Of the
+        comps that may have a name, the one with the most boards has it.
         """
         tables = self._read()
         kept: dict[str, str] = tables.setdefault(_NAMES, {}).setdefault(str(set_number), {}).setdefault(patch, {})
         settled = self._settled.setdefault((set_number, patch), {})
-        for wish in sorted(wishes, key=lambda wish: -wish.boards):
-            if wish.comp_id in settled:
-                continue
-            last = kept.get(wish.comp_id)
-            stays = last is not None and (last in wish.names or not wish.clear)
-            free = (name for name in ((last,) if stays else ()) + wish.names if name not in settled.values())
-            kept[wish.comp_id] = settled[wish.comp_id] = next(free, wish.names[0])
+        waiting = [wish for wish in sorted(wishes, key=lambda wish: -wish.boards) if wish.comp_id not in settled]
+        held = {wish.comp_id: kept[wish.comp_id] for wish in waiting if kept.get(wish.comp_id) in wish.fits}
+        boards = {wish.comp_id: wish.boards for wish in waiting}
+        for wish in waiting:
+            last = held.pop(wish.comp_id, None)
+            taken = {*settled.values(), *(name for comp_id, name in held.items() if wish.boards < _TAKES * boards[comp_id])}
+            wanted = wish.names if last is None else (wish.fits[last], last, *wish.names)
+            settled[wish.comp_id] = next((name for name in wanted if name not in taken), wish.names[0])
+            for comp_id in [comp_id for comp_id, name in kept.items() if name == settled[wish.comp_id]]:
+                del kept[comp_id]
+            kept[wish.comp_id] = settled[wish.comp_id]
         self._write(tables)
         return {wish.comp_id: settled[wish.comp_id] for wish in wishes}

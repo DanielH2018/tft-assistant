@@ -6,6 +6,7 @@ between them. A change that removes or renames a field raises `SCHEMA`.
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Sequence
 from datetime import datetime
 from importlib.metadata import version
@@ -16,7 +17,7 @@ from tft_assistant.categories import TRAIT, categories_of
 from tft_assistant.comp_detail import TANK, ItemPick, Swap
 from tft_assistant.comp_ids import CompIds, Wish
 from tft_assistant.academy import GUIDE_URL, Guide, guide_for
-from tft_assistant.comps import MIN_UNITS, Comp, CompReport, recognised_by
+from tft_assistant.comps import MIN_UNITS, Comp, CompReport, Identity, recognised_by
 from tft_assistant.context import Trend, recent_days
 from tft_assistant.item_groups import ItemGroup, find_item_groups
 from tft_assistant.item_stats import find_item_stats
@@ -51,28 +52,31 @@ def _as_a_group(trait_name: str) -> str:
 
 
 def _wishes(comps: Sequence[Comp], comp_ids: Sequence[str], static: StaticData) -> list[Wish]:
-    """The names each comp could have, best first.
+    """The names each comp could have.
 
-    The best is its main trait and its main carry. When a bigger comp has that, the trait its two
-    carries share replaces the carry, and after that it adds a core unit: the costliest one that no
-    bigger comp of the same best name has.
+    The best is its main trait and its main carry, its plain name. For when another comp has that,
+    the trait its two carries share replaces the carry, and after that a core unit is added: the
+    costliest of those the fewest comps of the same plain name have. A name fits a comp while one of
+    the equal parts of its boards still gives it that name.
     """
 
     def trait_name(trait: str | None) -> str:
         return static.traits[trait].name if trait in static.traits else ""
 
-    wishes: list[Wish] = []
-    bigger: dict[str, set[str]] = {}
-    for comp, comp_id in sorted(zip(comps, comp_ids), key=lambda entry: -entry[0].boards):
-        main, carry = trait_name(comp.main_trait), static.units[comp.carries[0]].name if comp.carries else ""
-        names = [f"{main} {carry}".strip() or "Unnamed"]
-        theirs = bigger.setdefault(names[0], set())
-        if comp.carry_trait in static.traits and comp.carry_trait != comp.main_trait:
-            names.append(f"{main} {_as_a_group(trait_name(comp.carry_trait))}")
-        others = sorted((unit for unit in comp.core if unit not in comp.carries[:1]), key=lambda unit: unit in theirs)
-        names += [f"{names[0]} · {static.units[unit].name}" for unit in others]
-        theirs.update(comp.core)
-        wishes.append(Wish(comp_id, comp.boards, tuple(names), comp.clear))
+    def names(identity: Identity) -> list[str]:
+        main, carry = trait_name(identity.main_trait), static.units[identity.carries[0]].name if identity.carries else ""
+        plain = f"{main} {carry}".strip() or "Unnamed"
+        by_trait = identity.carry_trait in static.traits and identity.carry_trait != identity.main_trait
+        others = sorted((unit for unit in identity.core if unit not in identity.carries[:1]), key=lambda unit: having[plain, unit])
+        return [plain, *([f"{main} {_as_a_group(trait_name(identity.carry_trait))}"] if by_trait else []), *(f"{plain} · {static.units[unit].name}" for unit in others)]
+
+    having: Counter[tuple[str, str]] = Counter()
+    having.update([(names(comp)[0], unit) for comp in comps for unit in comp.core])
+    wishes = []
+    for comp, comp_id in zip(comps, comp_ids):
+        own = names(comp)
+        fits = {name: given[0] for given in [*map(names, comp.parts), own] for name in given}
+        wishes.append(Wish(comp_id, comp.boards, tuple(own), fits))
     return wishes
 
 
