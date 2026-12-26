@@ -97,6 +97,15 @@ def test_an_augments_text_has_no_markup():
     assert static.augments["A_Crit"].description == "Gain 3% Critical Strike Chance.\nOnce per game."
 
 
+def test_a_picture_named_with_a_plus_has_an_address_data_dragon_answers():
+    image = {"full": "A_Gold+.png", "group": "tft-augment"}
+    files = {**FILES, "tft-augments": {"data": {"A_Gold": {"name": "Gold+", "description": "", "image": image}}}}
+
+    static = roster("16.23.1", files, COMMUNITY, Observed(), "TFTSet19")
+
+    assert static.augments["A_Gold"].icon == "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-augment/A_Gold%2B.png"
+
+
 def test_an_emblem_belongs_to_the_trait_of_its_name_whatever_the_capitals():
     static = roster("16.23.1", FILES, COMMUNITY, Observed(), "TFTSet19")
 

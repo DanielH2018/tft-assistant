@@ -19,6 +19,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from functools import cached_property
 from typing import Any
+from urllib.parse import quote
 
 from tft_assistant.descriptions import render
 from tft_assistant.static_data import (
@@ -141,7 +142,7 @@ class Observed:
 
 def _image(version: str, record: Mapping[str, Any], key: str = "full") -> str | None:
     image = record.get("image") or {}
-    return IMAGE_URL.format(version=version, group=image["group"], file=image[key]) if image.get(key) else None
+    return IMAGE_URL.format(version=version, group=image["group"], file=quote(image[key])) if image.get(key) else None
 
 
 def _range_and_role(community: Mapping[str, Any]) -> dict[str, tuple[float, str | None]]:

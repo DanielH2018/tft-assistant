@@ -8,11 +8,13 @@ WIDEST = pytest.mark.browser_context_args(viewport={"width": 430, "height": 932}
 SIDEWAYS = pytest.mark.browser_context_args(viewport={"width": 844, "height": 390}, is_mobile=True, has_touch=True)
 TABS = ["Meta", "Comps", "Items", "Planner", "Augments", "Explorer"]
 
-# How far the page scrolls sideways, and what sticks out of the screen's right edge.
+# How far the page scrolls sideways, and what sticks out of the screen's right edge. A phone's
+# `innerWidth` grows with what sticks out, so the screen's width is the root's `clientWidth`.
 PAST_THE_EDGE = """() => {
+  const width = document.documentElement.clientWidth;
   const shown = [...document.querySelectorAll("body *")].filter((one) => one.getClientRects().length);
-  const past = shown.filter((one) => one.getBoundingClientRect().right > innerWidth + 1);
-  return [document.documentElement.scrollWidth - innerWidth, past.map((one) => one.outerHTML.slice(0, 80))];
+  const past = shown.filter((one) => one.getBoundingClientRect().right > width + 1);
+  return [document.documentElement.scrollWidth - width, past.map((one) => one.outerHTML.slice(0, 80))];
 }"""
 
 
@@ -32,6 +34,21 @@ def test_every_tab_and_a_comp_fit_the_screen_at_full_size(app, held):
     expect(app.detail.locator("h1")).to_be_visible()
     assert_fits(app)
     assert app.page.locator("#sheet").evaluate("(sheet) => sheet.currentCSSZoom") == 1
+
+
+@UPRIGHT
+def test_a_flex_group_of_six_long_named_units_fits_the_screen(app):
+    app.rows.first.tap()
+    group = app.page.locator(".package").first
+    group.evaluate(
+        """(group) => {
+          const unit = group.querySelector(".unit");
+          unit.querySelector(".unit-name").textContent = "Mordekaiser";
+          while (group.querySelectorAll(".unit").length < 6) unit.after(unit.cloneNode(true));
+        }"""
+    )
+
+    assert_fits(app)
 
 
 @UPRIGHT
