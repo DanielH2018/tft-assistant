@@ -1,9 +1,13 @@
 """The Explorer tab: its filters, checked against the boards the page was built from, and its tables."""
 
 import re
+from decimal import ROUND_HALF_UP, Decimal
 
+import made_up_set
 import pytest
 from playwright.sync_api import expect
+
+from tft_assistant.explorer import write
 
 
 @pytest.fixture
@@ -208,8 +212,27 @@ def test_one_unit_in_the_filters_lists_its_stars_and_the_items_it_holds(explorer
 
 
 def test_the_page_says_when_the_boards_do_not_load(app):
-    app.page.route("**/explorer/*.json", lambda route: route.fulfill(status=404))
+    app.page.route("**/explorer/*", lambda route: route.fulfill(status=404))
 
     app.tab("Explorer")
 
     expect(app.detail).to_contain_text("The boards did not load. Reload the page")
+
+
+def test_the_page_tallies_filtered_boards_as_the_build_tallies_every_board(explorer, tmp_path):
+    """The build counts the tables the tab opens with and the page counts the filtered ones, so the two must agree."""
+    kept = [board for board in explorer.site.boards[0] if board.level == 9]
+    tallies = write(kept, explorer.live, made_up_set.static_data(), tmp_path)["explorer_opening"]
+
+    def shown(share, digits):
+        return str((Decimal(share) * 10**digits).quantize(Decimal(1), ROUND_HALF_UP) / 10**digits)
+
+    keep_filter(explorer, "level 9")
+    expect_boards(explorer, kept)
+    for title, asked in (("Units", tallies["units"]), ("Traits", tallies["traits"])):
+        rows = table(explorer, title).locator("tbody tr")
+        cells = [[cell.strip() for cell in row.locator("td:visible").all_inner_texts()][1:3] for row in rows.all()]
+        listed = sorted((tally for tally in asked.values() if tally[0] >= max(20, 0.005 * len(kept))), key=lambda tally: -tally[0])
+        expected = [[f"{shown(boards / len(kept) * 100, 0)}%", f"{Decimal(shown(placed / boards, 2)):.2f}"] for boards, placed, *_ in listed]
+        assert len(cells) > 5
+        assert sorted(cells) == sorted(expected)

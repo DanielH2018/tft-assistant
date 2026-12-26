@@ -183,7 +183,7 @@ def build_page(store: Store, set_number: int, out: Path) -> None:
                 guides=guides,
             )
         )
-        snapshots[-1]["explorer"] = explorer.write(found, static, out)
+        snapshots[-1] |= explorer.write(found, snapshots[-1], static, out)
         if standing == game_set.selection(patch=live.name):
             live_snapshot, live_report = snapshots[-1], report
         elif live_report and previous and standing == game_set.selection(patch=previous.name):

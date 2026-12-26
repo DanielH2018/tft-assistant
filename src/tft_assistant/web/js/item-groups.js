@@ -2,7 +2,7 @@
 
 import { SORTS } from "js/comp-list.js";
 import { nameOf } from "js/edits.js";
-import { columnCells, columnHeadings, columnOrder, explored, loadExplorer, tally } from "js/explorer-boards.js";
+import { columnCells, columnHeadings, columnOrder, explored, loadedBoards, loadExplorer, Tally } from "js/explorer-boards.js";
 import { el, esc, pct, tipOf } from "js/html.js";
 import { renderItems } from "js/items.js";
 import { MAXIMIZE } from "js/layout.js";
@@ -40,26 +40,33 @@ const PAIRS_SHOWN = 40;
 Object.assign(state, { pairSort: "play", pairAscending: false });
 function bothItemsHtml([first, second], phrases) {
   loadExplorer();
-  const boards = explored.get(snap().explorer);
-  if (boards === "loading") return `<p class="empty">Loading the boards…</p>`;
-  if (!Array.isArray(boards)) return null;
-  const pairs = new Map();
-  const both = new Map();
-  for (const board of boards) {
-    const firsts = [...new Set(board.units.filter((unit) => unit.items.includes(first)).map((unit) => unit.id))];
-    const seconds = [...new Set(board.units.filter((unit) => unit.items.includes(second)).map((unit) => unit.id))];
+  if (explored.get(snap().explorer) === "loading") return `<p class="empty">Loading the boards…</p>`;
+  const boards = loadedBoards();
+  if (!boards) return null;
+  const { units: names, unitsAt, unit, itemsAt, item } = boards;
+  const [one, two] = [first, second].map((asked) => boards.items.indexOf(asked));
+  const pairs = new Tally(boards, names.length ** 2);
+  const both = new Tally(boards, 1);
+  for (let board = 0; board < boards.count; board += 1) {
+    const firsts = [];
+    const seconds = [];
+    for (let at = unitsAt[board]; at < unitsAt[board + 1]; at += 1) {
+      for (let held = itemsAt[at]; held < itemsAt[at + 1]; held += 1) {
+        if (item[held] === one) firsts.push(unit[at]);
+        if (item[held] === two) seconds.push(unit[at]);
+      }
+    }
     if (!firsts.length || !seconds.length) continue;
-    tally(both, "all", board);
-    for (const a of firsts) for (const b of seconds) tally(pairs, `${a}|${b}`, board);
+    both.add(0, board);
+    for (const a of firsts) for (const b of seconds) pairs.add(a * names.length + b, board);
   }
-  if (!both.size) return `<p class="empty">No board holds both items.</p>`;
-  const total = both.get("all");
+  const total = both.row(0);
+  if (!total[0]) return `<p class="empty">No board holds both items.</p>`;
   const [holding, placed] = total;
   const floor = Math.max(PAIR_BOARDS, PAIR_SHARE * holding);
   const holder = (id, items) => `<span class="pair-unit to-filter" data-filter="${esc(unitOf(id).name)}" ${tipOf("Click to list the comps that field it.")}>${unitTile(id, "s")}<span class="pair-name row-name">${esc(unitOf(id).name)}</span><span class="pair-items">${items.map((item) => itemIcon(item)).join("")}</span></span>`;
   const order = columnOrder(state.pairSort);
-  const rows = [...pairs]
-    .map(([key, row]) => [key.split("|"), row])
+  const rows = [...pairs.byKey((pair) => [names[Math.floor(pair / names.length)], names[pair % names.length]])]
     .filter(([units, row]) => row[0] >= floor && phrases.every((phrase) => units.some((id) => unitPasses(id, phrase))))
     .sort((a, b) => (state.pairAscending ? -1 : 1) * order(a, b))
     .slice(0, PAIRS_SHOWN)

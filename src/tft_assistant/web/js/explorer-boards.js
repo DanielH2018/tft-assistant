@@ -7,63 +7,49 @@ import { snap, state } from "js/state.js";
 import { render } from "js/views.js";
 
 // Each board file by its path: its boards, "loading" or "failed". The page loads the file when a tab
-// that reads it first opens: a line a board, as `explorer.py` writes them.
+// that reads it first opens.
 export const explored = new Map();
 
-// The traits a board has active, as trait → the breakpoint its count reaches. An emblem counts on
-// a unit that lacks its trait.
-function boardTraits(units) {
-  const s = snap();
-  const counts = new Map();
-  const seen = new Set();
-  for (const unit of units) {
-    const own = s.units[unit.id].traits;
-    if (!seen.has(unit.id)) for (const trait of own) counts.set(trait, (counts.get(trait) || 0) + 1);
-    seen.add(unit.id);
-    for (const item of unit.items) {
-      const trait = s.items[item].emblem_of;
-      if (trait && !own.includes(trait)) counts.set(trait, (counts.get(trait) || 0) + 1);
-    }
-  }
-  const active = new Map();
-  for (const [trait, count] of counts) {
-    const reached = ((s.traits[trait] || {}).breakpoints || []).filter((at) => at <= count).pop();
-    if (reached) active.set(trait, reached);
-  }
-  return active;
+// Where each run of a column starts, from how long each run is. The last number is where the last ends.
+function starts(lengths, length) {
+  const found = new Uint32Array(lengths.length + 1);
+  for (let at = 0; at < lengths.length; at += 1) found[at + 1] = found[at] + length(lengths[at]);
+  return found;
 }
 
-function decodeBoards(doc) {
-  const s = snap();
-  const symbols = new Map([...doc.alphabet].map((symbol, number) => [symbol, number]));
-  const two = (line, at) => symbols.get(line[at]) * symbols.size + symbols.get(line[at + 1]);
-  const boards = doc.boards
-    .split("\n")
-    .filter(Boolean)
-    .map((line) => {
-      const units = [];
-      for (let at = 2; at < line.length; ) {
-        const code = symbols.get(line[at + 2]);
-        const held = code % 4;
-        const id = doc.units[two(line, at)];
-        const items = [];
-        for (let n = 0; n < held; n += 1) {
-          const item = doc.items[two(line, at + 3 + 2 * n)];
-          if (s.items[item]) items.push(s.items[item].radiant_of && s.items[s.items[item].radiant_of] ? s.items[item].radiant_of : item);
-        }
-        if (s.units[id]) units.push({ id, stars: Math.floor(code / 4), items });
-        at += 3 + 2 * held;
-      }
-      return { placement: Number(line[0]), level: symbols.get(line[1]), units, traits: boardTraits(units) };
-    });
+// The boards of a file, as `explorer.py` lays it out. A selection holds up to 160,000 boards, so they stay
+// columns of numbers and no board is an object. A board is its place in the columns. `units`, `items` and
+// `traits` are the names their numbers stand for, a trait's with the breakpoint it reaches. The units of
+// `board` are at `unitsAt[board]` up to `unitsAt[board + 1]`. The items of the unit at `at` are at
+// `itemsAt[at]` up to `itemsAt[at + 1]`, and the traits of `board` go by `traitsAt` in the same way.
+function decodeBoards(buffer) {
+  const headed = 4 + new DataView(buffer).getUint32(0, true);
+  const { boards: count, units, items, traits } = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, headed - 4)));
+  let read = headed;
+  const column = (length, names = []) => {
+    const Numbers = names.length > 256 ? Uint16Array : Uint8Array;
+    const from = read;
+    read += length * Numbers.BYTES_PER_ELEMENT;
+    return new Numbers(buffer.slice(from, read));
+  };
+  const placement = column(count);
+  const level = column(count);
+  const unitsAt = starts(column(count), (held) => held);
+  const unit = column(unitsAt[count], units);
+  const starsAndItems = column(unit.length);
+  const itemsAt = starts(starsAndItems, (both) => both & 3);
+  const item = column(itemsAt[unit.length], items);
+  const traitsAt = starts(column(count), (active) => active);
+  const trait = column(traitsAt[count], traits);
+
   const levels = new Map();
-  for (const board of boards) {
-    const [count, sum] = levels.get(board.level) || [0, 0];
-    levels.set(board.level, [count + 1, sum + board.placement]);
+  for (let board = 0; board < count; board += 1) {
+    const seen = levels.get(level[board]) || [0, 0];
+    levels.set(level[board], [seen[0] + 1, seen[1] + placement[board]]);
   }
-  boards.overall = boards.reduce((sum, board) => sum + board.placement, 0) / (boards.length || 1);
-  for (const board of boards) board.apart = board.placement - levels.get(board.level)[1] / levels.get(board.level)[0];
-  return boards;
+  const usual = [];
+  for (const [at, [boards, placed]] of levels) usual[at] = placed / boards;
+  return { count, units, items, traits, placement, level, usual, unitsAt, unit, stars: starsAndItems.map((both) => both >> 2), itemsAt, item, traitsAt, trait };
 }
 
 export function loadExplorer() {
@@ -71,21 +57,53 @@ export function loadExplorer() {
   if (!path || explored.has(path)) return;
   explored.set(path, "loading");
   fetch(path)
-    .then((reply) => (reply.ok ? reply.json() : Promise.reject(new Error(`the server answered ${reply.status}`))))
-    .then((doc) => explored.set(path, decodeBoards(doc)))
+    .then((reply) => (reply.ok ? reply : Promise.reject(new Error(`the server answered ${reply.status}`))))
+    .then((reply) => new Response(reply.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer())
+    .then((buffer) => explored.set(path, decodeBoards(buffer)))
     .catch(() => explored.set(path, "failed"))
-    .then(() => (state.view === "planner" ? renderPlanner() : ["explorer", "items"].includes(state.view) && render()));
+    .then(() => {
+      if (state.view === "planner") return renderPlanner();
+      // The Explorer's opening tables do not come from the file, so without a filter they stay as they are.
+      const filtered = state.exploreFilters.length || state.exploreFilter;
+      if (state.view === "items" || (state.view === "explorer" && (filtered || explored.get(path) === "failed"))) render();
+    });
+}
+// The boards of the open snapshot, or null while they are not here.
+export function loadedBoards() {
+  const boards = explored.get(snap().explorer);
+  return boards && boards.count !== undefined ? boards : null;
 }
 
-// How many boards hold each thing and how they place, as key → [boards, placements summed, top 4s, wins].
-export function tally(counts, key, board) {
-  const row = counts.get(key) || [0, 0, 0, 0, 0];
-  row[0] += 1;
-  row[4] += board.apart;
-  row[1] += board.placement;
-  row[2] += Number(board.placement <= 4);
-  row[3] += Number(board.placement === 1);
-  counts.set(key, row);
+// How many boards hold each thing and how they place, over things that have numbers from 0 to `size`.
+// A board counts once for a thing however often it is added for it, as long as its adds come together.
+export class Tally {
+  constructor(boards, size) {
+    this.boards = boards;
+    this.rows = new Float64Array(size * 5);
+    this.last = new Int32Array(size).fill(-1);
+  }
+  add(thing, board) {
+    if (this.last[thing] === board) return;
+    this.last[thing] = board;
+    const { placement, level, usual } = this.boards;
+    const place = placement[board];
+    const row = thing * 5;
+    this.rows[row] += 1;
+    this.rows[row + 1] += place;
+    if (place <= 4) this.rows[row + 2] += 1;
+    if (place === 1) this.rows[row + 3] += 1;
+    this.rows[row + 4] += place - usual[level[board]];
+  }
+  row(thing) {
+    return [...this.rows.subarray(thing * 5, thing * 5 + 5)];
+  }
+  // The things on any board, as key → [boards, placements summed, top 4s, wins, placements summed as
+  // distances from the usual one of the board's level].
+  byKey(keyOf) {
+    const found = new Map();
+    for (let thing = 0; thing < this.last.length; thing += 1) if (this.last[thing] >= 0) found.set(keyOf(thing), this.row(thing));
+    return found;
+  }
 }
 
 // The columns of figures of a table of tallies: each one's key, its heading and its order.
@@ -112,7 +130,8 @@ export const columnHeadings = (attribute, sorted, ascending, against) =>
 export function columnCells(row, total) {
   const avg = row[1] / row[0];
   // An adjusted average is a distance from the boards of the same level, shown from the average of every board.
-  const base = explored.get(snap().explorer).overall;
+  const every = snap().explorer_opening.all;
+  const base = every[1] / every[0];
   return `<td>${pct(row[0] / total[0])}</td><td>${avg.toFixed(2)}</td><td class="adj">${(base + row[4] / row[0]).toFixed(2)}</td>
     ${deltaCell(avg - total[1] / total[0])}<td>${pct(row[2] / row[0])}</td><td>${pct(row[3] / row[0])}</td>`;
 }

@@ -3,7 +3,7 @@
 import { activeTraits } from "js/boards.js";
 import { SORTS } from "js/comp-list.js";
 import { nameOf } from "js/edits.js";
-import { explored } from "js/explorer-boards.js";
+import { loadedBoards } from "js/explorer-boards.js";
 import { pct } from "js/html.js";
 import { builtBy, holdersOf, itemName, rosterUnits, traitName, unitOf } from "js/lookups.js";
 import { COMP_PART } from "js/planner-board.js";
@@ -47,30 +47,42 @@ const SUGGESTED = 8;
 const LIKE_BOARDS = 20;
 const LIKE_SHARE = 0.05;
 export function plannerContext(units) {
-  const boards = explored.get(snap().explorer);
+  const boards = loadedBoards();
   const on = new Set(units);
-  if (!Array.isArray(boards) || !on.size) return null;
-  const like = boards.filter((board) => [...on].every((id) => board.units.some((unit) => unit.id === id)));
-  if (like.length < LIKE_BOARDS) return null;
+  if (!boards || !on.size) return null;
+  const { units: names, placement, unitsAt, unit } = boards;
+  const wanted = [...on].map((id) => names.indexOf(id));
   const buyable = new Set(rosterUnits());
-  const adds = new Map();
+  const addable = names.map((id) => !on.has(id) && buyable.has(id));
+  const added = names.map(() => [0, 0]);
   const rests = new Map();
   const extra = new Map();
   let placed = 0;
-  for (const board of like) {
-    const rest = [...new Set(board.units.map((unit) => unit.id))].filter((id) => !on.has(id) && buyable.has(id)).sort();
-    placed += board.placement;
+  let like = 0;
+  for (let board = 0; board < boards.count; board += 1) {
+    const fielded = unit.subarray(unitsAt[board], unitsAt[board + 1]);
+    if (!wanted.every((id) => fielded.includes(id))) continue;
+    // A board's units are in the order of their numbers, so copies of one stand together.
+    const rest = fielded.filter((id, at) => addable[id] && id !== fielded[at - 1]);
+    like += 1;
+    placed += placement[board];
     extra.set(rest.length, (extra.get(rest.length) || 0) + 1);
     for (const id of rest) {
-      const seen = adds.get(id) || [0, 0];
-      adds.set(id, [seen[0] + 1, seen[1] + board.placement]);
+      added[id][0] += 1;
+      added[id][1] += placement[board];
     }
     if (rest.length < 2) continue;
-    const seen = rests.get(rest.join(",")) || { add: rest, boards: 0, placed: 0 };
-    rests.set(rest.join(","), { ...seen, boards: seen.boards + 1, placed: seen.placed + board.placement });
+    const key = rest.join(",");
+    const seen = rests.get(key);
+    if (seen) {
+      seen.boards += 1;
+      seen.placed += placement[board];
+    } else rests.set(key, { add: Array.from(rest, (id) => names[id]), boards: 1, placed: placement[board] });
   }
-  const room = Math.max(0, ...[...extra].filter(([, count]) => count / like.length >= 0.1).map(([size]) => size));
-  return { on: on.size, boards: like.length, avg: placed / like.length, adds, rests, extra, room };
+  if (like < LIKE_BOARDS) return null;
+  const adds = new Map(names.map((id, number) => [id, added[number]]).filter(([, [count]]) => count));
+  const room = Math.max(0, ...[...extra].filter(([, count]) => count / like >= 0.1).map(([size]) => size));
+  return { on: on.size, boards: like, avg: placed / like, adds, rests, extra, room };
 }
 // The selected items a unit holds on real boards, as [item, share of its itemised boards,
 // placement with it], from its item group, the most held first.
