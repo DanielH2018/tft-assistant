@@ -697,7 +697,7 @@ The sources serve pictures of up to 256 pixels, 15 MB of them for Set 19. The pa
 16 to 48 pixels, so the copies are WebP pictures of at most 144 pixels, which the sharpest phones
 draw 48 pixels with. They come to 2.3 MB, and look the same. The build takes an image library, Pillow,
 for this.
-||||||| parent of 6297b40 (Hide low play rate comps behind a switch, and list a comp's subcomps under it)
+
 ### Low play rates and subcomps
 
 Two switches sit under the filter box, and the browser keeps both.
