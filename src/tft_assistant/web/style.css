@@ -549,6 +549,8 @@ table.stats tbody tr.picked { background: var(--surface0); }
   body[data-view="planner"] main :is(header, .flow > section) { order: 4; flex: none; margin: 0 12px; }
   body[data-view="planner"] main :is(header, .flow > [data-section="Board"], .flow > [data-section="Traits"]) { order: 2; }
 
+  .package { flex-wrap: wrap; }
+
   /* Comps and Augments show the list, or the page of the one that was tapped. */
   body:not(.reading):is([data-view="comps"], [data-view="augments"]) main { display: none; }
   body.reading:is([data-view="comps"], [data-view="augments"]) :is(.bar, #switches, #head, #comps, #augments, #health, #version) { display: none; }
