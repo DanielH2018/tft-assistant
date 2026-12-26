@@ -1,35 +1,49 @@
 """Write a selection's boards beside the page, for the explorer to filter in the browser.
 
 The explorer asks questions the comp list cannot answer, such as how a unit does with one item,
-so it needs every board and not an analysis of them. A board is written as a short line of
-text: about 50 bytes, so 70,000 boards are a file of a few megabytes that the page loads only
-when its Explorer tab opens. A line holds a placement, a level, units, their stars and their
-items, and nothing about the player.
+so it needs every board and not an analysis of them. A selection holds up to 160,000 boards, and
+a browser that makes objects of them freezes for a second. So the file holds columns of small
+numbers, which the page reads in place as typed arrays, and it holds what the page would
+otherwise work out for each board: the active traits, and each radiant item as its base.
 
-    line   = placement level unit*
-    unit   = unit-number(2) stars-and-item-count(1) item-number(2)*
+The tables the Explorer tab opens with count every board, so `write` counts them here too and the
+page shows them before it has the file.
 
-Every number is written in `ALPHABET`, one symbol or two. `stars-and-item-count` is the stars
-times four plus the number of items. A unit or an item the set's data does not know is left
-out, as the analysis leaves it out.
+The file, compressed with gzip, which the page undoes itself:
+
+    header length    four bytes, the lowest first
+    header           JSON: how many boards, and the names that the numbers below stand for
+    placement        a number a board
+    level            a number a board
+    unit count       a number a board
+    unit             a number a unit, board after board
+    stars and items  a number a unit: the stars times four plus how many items it holds
+    item             a number an item, unit after unit
+    trait count      a number a board
+    trait            a number an active trait: its place in the header's list of [trait, breakpoint]
+
+A number is one byte, or two bytes, the lowest first, in a column whose list of names is longer
+than 256. The boards are in the order of their units, which takes a third off the file. Nothing
+in it is about the player. A unit or an item the page does not name is left out.
 """
 
 from __future__ import annotations
 
+import gzip
 import hashlib
 import json
 import time
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 from typing import Any
 
 from tft_assistant.boards import Board
 from tft_assistant.static_data import StaticData
+from tft_assistant.traits import count_traits
 
 EXPLORER_DIR = "explorer"
-
-ALPHABET = "".join(chr(code) for code in range(35, 127) if code != 92)
-"""The printable characters a JSON string holds without an escape: no quote and no backslash."""
 
 _MOST_ITEMS = 3
 
@@ -37,40 +51,130 @@ _KEPT_SECONDS = 24 * 3600
 """How long a board file outlives the last build that named it, for the pages opened before that build."""
 
 
-def _two(number: int) -> str:
-    return ALPHABET[number // len(ALPHABET)] + ALPHABET[number % len(ALPHABET)]
+@dataclass(frozen=True, slots=True)
+class _Row:
+    """A board as the explorer counts it."""
+
+    units: tuple[tuple[str, int, tuple[str, ...]], ...]
+    """Each unit with its stars and its items, in the order of the names."""
+    placement: int
+    level: int
+    traits: tuple[tuple[str, int], ...]
+    """Each active trait with the breakpoint its count reaches."""
 
 
-def encode(boards: Sequence[Board], static: StaticData) -> dict[str, Any]:
-    """The boards as the document the explorer reads: the unit and item ids, then a line a board."""
-    units = sorted(static.units)
-    items = sorted(static.items)
-    unit_number = {unit: number for number, unit in enumerate(units)}
-    item_number = {item: number for number, item in enumerate(items)}
-    lines = []
-    for board in boards:
-        line = [str(board.placement), ALPHABET[board.level]]
-        for unit in board.units:
-            if unit.character_id not in unit_number:
-                continue
-            held = [item_number[item] for item in unit.items if item in item_number][:_MOST_ITEMS]
-            line.append(_two(unit_number[unit.character_id]) + ALPHABET[unit.stars * 4 + len(held)])
-            line.extend(_two(item) for item in held)
-        lines.append("".join(line))
-    return {"alphabet": ALPHABET, "units": units, "items": items, "boards": "\n".join(lines)}
+def _reader(snapshot: dict[str, Any], static: StaticData) -> Callable[[Board], _Row]:
+    """What reads a board as a row of the names `snapshot` holds."""
+    units, items = snapshot["units"], snapshot["items"]
+    based = {item: entry["radiant_of"] if entry["radiant_of"] in items else item for item, entry in items.items()}
+
+    # Boards repeat each other's builds and traits, so each is made once and shared.
+    @cache
+    def known(unit: str, stars: int, held: tuple[str, ...]) -> tuple[str, int, tuple[str, ...]]:
+        return unit, stars, tuple(sorted([based[item] for item in held if item in based][:_MOST_ITEMS]))
+
+    @cache
+    def active(fielded: frozenset[tuple[str, tuple[str, ...]]]) -> tuple[tuple[str, int], ...]:
+        counted = [count for count in count_traits(fielded, static) if count.tier]
+        return tuple(sorted((count.trait.api_name, count.trait.breakpoints[count.tier - 1].min_units) for count in counted))
+
+    def read(board: Board) -> _Row:
+        kept = sorted(known(unit.character_id, unit.stars, unit.items) for unit in board.units if unit.character_id in units)
+        fielded = frozenset((unit, tuple(item for item in worn if items[item]["emblem_of"])) for unit, _, worn in kept)
+        return _Row(tuple(kept), board.placement, board.level, active(fielded))
+
+    return read
 
 
-def write(boards: Sequence[Board], static: StaticData, site: Path) -> str:
-    """Write the boards under `site` and return the file's path relative to the page.
+def _column(numbers: Iterable[int], names: Sequence[Any] = ()) -> bytes:
+    if len(names) <= 256:
+        return bytes(numbers)
+    return b"".join(number.to_bytes(2, "little") for number in numbers)
 
-    The file is named by a digest of its content, so two selections of the same matches share
-    one file and a browser may keep it for good.
+
+def _encode(rows: Sequence[_Row]) -> bytes:
+    rows = sorted(rows, key=lambda row: ([unit for unit, _, _ in row.units], row.placement, row.level, row.units))
+    held = [unit for row in rows for unit in row.units]
+    units = sorted({unit for unit, _, _ in held})
+    items = sorted({item for _, _, worn in held for item in worn})
+    traits = sorted({trait for row in rows for trait in row.traits})
+    unit_number, item_number, trait_number = ({name: at for at, name in enumerate(names)} for names in (units, items, traits))
+    header = json.dumps({"boards": len(rows), "units": units, "items": items, "traits": traits}, separators=(",", ":")).encode()
+    return b"".join(
+        [
+            len(header).to_bytes(4, "little"),
+            header,
+            _column(row.placement for row in rows),
+            _column(row.level for row in rows),
+            _column(len(row.units) for row in rows),
+            _column((unit_number[unit] for unit, _, _ in held), units),
+            _column(stars * 4 + len(worn) for _, stars, worn in held),
+            _column((item_number[item] for _, _, worn in held for item in worn), items),
+            _column(len(row.traits) for row in rows),
+            _column((trait_number[trait] for row in rows for trait in row.traits), traits),
+        ]
+    )
+
+
+def _opening(rows: Sequence[_Row]) -> dict[str, Any]:
+    """The tallies of every board, which the page makes itself for the boards that pass a filter.
+
+    A tally is a list: boards, placements summed, top 4s, wins, and how far the placements are
+    from the average of the boards that ended at the same level, summed.
     """
-    content = json.dumps(encode(boards, static), separators=(",", ":")).encode()
-    path = f"{EXPLORER_DIR}/{hashlib.sha256(content).hexdigest()[:20]}.json"
+    levels: dict[int, list[int]] = {}
+    for row in rows:
+        levels.setdefault(row.level, []).append(row.placement)
+    usual = {level: sum(places) / len(places) for level, places in levels.items()}
+    every = [0, 0, 0, 0, 0.0]
+    units: dict[str, list[float]] = {}
+    items: dict[str, list[float]] = {}
+    traits: dict[tuple[str, int], list[float]] = {}
+
+    def tally_of(table: dict[Any, list[float]], key: Any) -> list[float]:
+        tally = table.get(key)
+        if tally is None:
+            tally = table[key] = [0, 0, 0, 0, 0.0]
+        return tally
+
+    for row in rows:
+        apart = row.placement - usual[row.level]
+        tallies = [every]
+        tallies += [tally_of(units, unit) for unit in {unit for unit, _, _ in row.units}]
+        tallies += [tally_of(items, item) for item in {item for _, _, worn in row.units for item in worn}]
+        tallies += [tally_of(traits, trait) for trait in row.traits]
+        for tally in tallies:
+            tally[0] += 1
+            tally[1] += row.placement
+            tally[2] += row.placement <= 4
+            tally[3] += row.placement == 1
+            tally[4] += apart
+
+    def told(tally: Sequence[float]) -> list[float]:
+        return [*tally[:4], round(tally[4], 2)]
+
+    return {
+        "all": told(every),
+        "units": {unit: told(tally) for unit, tally in sorted(units.items())},
+        "items": {item: told(tally) for item, tally in sorted(items.items())},
+        "traits": {f"{at} {trait}": told(tally) for (trait, at), tally in sorted(traits.items())},
+    }
+
+
+def write(boards: Sequence[Board], snapshot: dict[str, Any], static: StaticData, site: Path) -> dict[str, Any]:
+    """Write the boards under `site`, and return what the snapshot tells the explorer.
+
+    `explorer` is the file's path relative to the page. The file is named by a digest of its
+    content, so two selections of the same matches share one file and a browser may keep it for
+    good. `explorer_opening` is the tallies of every board.
+    """
+    rows = list(map(_reader(snapshot, static), boards))
+    # The time of writing stays out of the file, so the same boards make the same file.
+    content = gzip.compress(_encode(rows), 9, mtime=0)
+    path = f"{EXPLORER_DIR}/{hashlib.sha256(content).hexdigest()[:20]}.gz"
     (site / EXPLORER_DIR).mkdir(parents=True, exist_ok=True)
     (site / path).write_bytes(content)
-    return path
+    return {"explorer": path, "explorer_opening": _opening(rows)}
 
 
 def prune(site: Path, kept: Iterable[str]) -> None:

@@ -9,7 +9,24 @@ import { state } from "js/state.js";
 
 // A unit is dragged from its hex to another hex of the same board.
 let heldHex = null;
+// Whether the reader has pressed a unit and not let go of it, and what to draw once they have.
+let pressed = false;
+let waiting = null;
+// Draws now, or once the unit the reader holds is down: a board drawn again under it loses the drag.
+export function drawAfterDrag(draw) {
+  if (pressed) waiting = draw;
+  else draw();
+}
+function letGo() {
+  heldHex = null;
+  pressed = false;
+  const draw = waiting;
+  waiting = null;
+  if (draw) draw();
+}
 export function startDragging() {
+  el("detail").addEventListener("pointerdown", (event) => (pressed = Boolean(event.target.closest(".hex[draggable]"))));
+  document.addEventListener("pointerup", letGo);
   el("detail").addEventListener("dragstart", (event) => {
     const hex = event.target.closest(".hex[draggable]");
     if (!hex) return;
@@ -27,7 +44,7 @@ export function startDragging() {
     event.preventDefault();
     if (state.view === "planner") movePlanned(heldHex, hex.dataset.hex);
     else moveUnit(openedComp(), heldHex, hex.dataset.hex);
-    heldHex = null;
+    letGo();
   });
-  el("detail").addEventListener("dragend", () => (heldHex = null));
+  el("detail").addEventListener("dragend", letGo);
 }

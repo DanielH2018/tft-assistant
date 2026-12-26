@@ -1,72 +1,125 @@
+import gzip
 import json
 import os
 import time
+from itertools import islice
 
 from tft_assistant.boards import Board, BoardUnit
-from tft_assistant.explorer import ALPHABET, encode, prune, write
-from tft_assistant.static_data import Item, StaticData, Unit
+from tft_assistant.explorer import prune, write
+from tft_assistant.static_data import Breakpoint, Item, StaticData, Trait, Unit
 
 STATIC = StaticData(
-    units={name: Unit(name, name, 2, (), 1.0, None) for name in ("Ahri", "Zyra")},
-    traits={},
-    items={name: Item(name, name, (), None, None, False) for name in ("Cap", "Edge")},
+    units={name: Unit(name, name, 2, traits, 1.0, None) for name, traits in {"Ahri": ("Mage",), "Zyra": ("Mage", "Fae"), "Dummy": ()}.items()},
+    traits={name: Trait(name, name, (Breakpoint(2, 2, 1), Breakpoint(3, 9, 3))) for name in ("Mage", "Fae")},
+    items={
+        "Cap": Item("Cap", "Cap", (), None, None, False),
+        "Edge": Item("Edge", "Edge", (), None, None, False),
+        "Radiant Cap": Item("Radiant Cap", "Radiant Cap", (), None, "Cap", False),
+        "Fae Emblem": Item("Fae Emblem", "Fae Emblem", (), "Fae", None, False),
+        "Rare": Item("Rare", "Rare", (), None, None, False),
+    },
 )
+SNAPSHOT = {
+    "units": {name: {} for name in ("Ahri", "Zyra")},
+    "items": {
+        name: {"emblem_of": item.emblem_of, "radiant_of": item.radiant_of} for name, item in STATIC.items.items() if name != "Rare"
+    },
+}
 
 
 def board(placement, level, *units):
     return Board("NA1_1", placement, level, 30, tuple(BoardUnit(name, stars, tuple(items)) for name, stars, items in units), {})
 
 
-def decode(document):
-    """Read the document as the page's script does."""
-    symbols = {symbol: number for number, symbol in enumerate(document["alphabet"])}
+def read(content):
+    """The boards of a file, read as the page's script reads it: (placement, level, units, traits)."""
+    raw = gzip.decompress(content)
+    end = 4 + int.from_bytes(raw[:4], "little")
+    header, numbers = json.loads(raw[4:end]), iter(raw[end:])
 
-    def two(text):
-        return symbols[text[0]] * len(symbols) + symbols[text[1]]
+    def column(length, names=()):
+        size = 2 if len(names) > 256 else 1
+        found = (int.from_bytes(bytes(islice(numbers, size)), "little") for _ in range(length))
+        return iter([names[number] if names else number for number in found])
 
-    boards = []
-    for line in document["boards"].split("\n"):
-        units, at = [], 2
-        while at < len(line):
-            stars, held = divmod(symbols[line[at + 2]], 4)
-            items = [document["items"][two(line[at + 3 + 2 * n : at + 5 + 2 * n])] for n in range(held)]
-            units.append((document["units"][two(line[at : at + 2])], stars, items))
-            at += 3 + 2 * held
-        boards.append((int(line[0]), symbols[line[1]], units))
-    return boards
+    def runs(lengths):
+        """A column of names cut into runs of these lengths."""
+        lengths = list(lengths)
+        return lambda names: (lambda cells: [list(islice(cells, length)) for length in lengths])(column(sum(lengths), names))
+
+    count = header["boards"]
+    placements, levels = list(column(count)), list(column(count))
+    fielded = list(column(count))
+    units = column(sum(fielded), header["units"])
+    stars_and_items = list(column(sum(fielded)))
+    held = iter(runs(both % 4 for both in stars_and_items)(header["items"]))
+    stars = iter(both // 4 for both in stars_and_items)
+    traits = runs(column(count))(header["traits"])
+    assert next(numbers, None) is None
+    return [
+        (placement, level, [(next(units), next(stars), next(held)) for _ in range(size)], active)
+        for placement, level, size, active in zip(placements, levels, fielded, traits)
+    ]
 
 
-def test_a_board_reads_back_with_its_placement_level_units_stars_and_items():
+def written(boards, site, snapshot=SNAPSHOT, static=STATIC):
+    return read((site / write(boards, snapshot, static, site)["explorer"]).read_bytes())
+
+
+def test_a_board_reads_back_with_its_units_stars_items_and_active_traits(tmp_path):
     boards = [
-        board(1, 9, ("Zyra", 3, ["Cap", "Edge", "Cap"]), ("Ahri", 1, [])),
+        board(1, 9, ("Zyra", 3, ["Edge", "Cap", "Edge"]), ("Ahri", 1, ["Fae Emblem"])),
         board(8, 10, ("Ahri", 2, ["Edge"])),
     ]
 
-    assert decode(encode(boards, STATIC)) == [
-        (1, 9, [("Zyra", 3, ["Cap", "Edge", "Cap"]), ("Ahri", 1, [])]),
-        (8, 10, [("Ahri", 2, ["Edge"])]),
+    assert written(boards, tmp_path) == [
+        (8, 10, [("Ahri", 2, ["Edge"])], []),
+        (1, 9, [("Ahri", 1, ["Fae Emblem"]), ("Zyra", 3, ["Cap", "Edge", "Edge"])], [["Fae", 2], ["Mage", 2]]),
     ]
 
 
-def test_a_unit_or_an_item_the_set_does_not_know_is_left_out():
-    boards = [board(4, 8, ("Dummy", 1, ["Cap"]), ("Ahri", 2, ["From another set", "Cap"]))]
+def test_a_unit_or_an_item_the_page_does_not_name_is_left_out(tmp_path):
+    boards = [board(4, 8, ("Dummy", 1, ["Cap"]), ("Ahri", 2, ["From another set", "Rare", "Cap"]))]
 
-    assert decode(encode(boards, STATIC)) == [(4, 8, [("Ahri", 2, ["Cap"])])]
+    assert written(boards, tmp_path) == [(4, 8, [("Ahri", 2, ["Cap"])], [])]
 
 
-def test_the_document_is_json_whose_board_lines_need_no_escape():
-    assert '"' not in ALPHABET and "\\" not in ALPHABET
-    document = encode([board(1, 9, ("Zyra", 3, ["Cap"]))], STATIC)
+def test_a_radiant_item_counts_as_its_base(tmp_path):
+    assert written([board(4, 8, ("Ahri", 2, ["Radiant Cap"]))], tmp_path) == [(4, 8, [("Ahri", 2, ["Cap"])], [])]
 
-    assert json.loads(json.dumps(document)) == document
-    assert json.dumps(document["boards"]) == f'"{document["boards"]}"'
+
+def test_a_set_of_more_than_256_items_reads_back(tmp_path):
+    names = [f"Item {number:03}" for number in range(300)]
+    static = StaticData(units=STATIC.units, traits=STATIC.traits, items={name: Item(name, name, (), None, None, False) for name in names})
+    snapshot = SNAPSHOT | {"items": {name: {"emblem_of": None, "radiant_of": None} for name in names}}
+    boards = [board(1, 9, ("Ahri", 2, [name])) for name in names]
+
+    assert [units[0][2] for _, _, units, _ in written(boards, tmp_path, snapshot, static)] == [[name] for name in names]
+
+
+def test_the_opening_tallies_count_a_board_once_for_each_thing_on_it(tmp_path):
+    boards = [
+        board(1, 9, ("Zyra", 3, ["Cap", "Cap"]), ("Zyra", 1, ["Radiant Cap"]), ("Ahri", 1, [])),
+        board(5, 9, ("Ahri", 2, ["Cap"])),
+        board(6, 8, ("Ahri", 2, [])),
+    ]
+
+    opening = write(boards, SNAPSHOT, STATIC, tmp_path)["explorer_opening"]
+
+    # Boards, placements summed, top 4s, wins, and placements summed as distances from the level's average.
+    assert opening == {
+        "all": [3, 12, 1, 1, 0],
+        "units": {"Ahri": [3, 12, 1, 1, 0], "Zyra": [1, 1, 1, 1, -2]},
+        "items": {"Cap": [2, 6, 1, 1, 0]},
+        "traits": {"2 Mage": [1, 1, 1, 1, -2]},
+    }
 
 
 def test_the_same_boards_are_one_file_and_a_file_no_snapshot_names_is_removed_after_a_day(tmp_path):
-    first = write([board(1, 9, ("Zyra", 3, []))], STATIC, tmp_path)
-    again = write([board(1, 9, ("Zyra", 3, []))], STATIC, tmp_path)
-    recent = write([board(2, 9, ("Zyra", 3, []))], STATIC, tmp_path)
-    old = write([board(3, 9, ("Zyra", 3, []))], STATIC, tmp_path)
+    def path_of(placement):
+        return write([board(placement, 9, ("Zyra", 3, []))], SNAPSHOT, STATIC, tmp_path)["explorer"]
+
+    first, again, recent, old = path_of(1), path_of(1), path_of(2), path_of(3)
     two_days_ago = time.time() - 2 * 86400
     for path in (first, old):
         os.utime(tmp_path / path, (two_days_ago, two_days_ago))

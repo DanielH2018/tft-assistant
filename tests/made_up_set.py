@@ -369,7 +369,7 @@ def write_site(out: Path, scratch: Path) -> Site:
             floors={"kr": "diamond I"},
             guides=[GUIDE],
         )
-        snapshots.append(snapshot | {"explorer": explorer.write(boards, static, out)})
+        snapshots.append(snapshot | explorer.write(boards, snapshot, static, out))
     live = snapshots[0]
     last_patch = LastPatch(PREVIOUS, len(dealt[1]), reports[0].count(dealt[1]))
     live["meta"] = meta_read(live, last_patch, Patch(LIVE.removeprefix("Patch "), NOW, "https://notes.invalid/"))

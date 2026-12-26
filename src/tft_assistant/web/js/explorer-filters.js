@@ -29,7 +29,6 @@ function namedUnit(text) {
   const unit = named(explorableUnits(), (starred ? starred[2] || starred[3] : text).trim(), explorerName);
   return unit ? { unit, stars: starred ? Number(starred[1] || starred[4]) : null } : null;
 }
-const starsPass = (unit, condition) => unit.id === condition.unit && (!condition.stars || unit.stars === condition.stars);
 const explorableUnits = () => Object.fromEntries(Object.entries(snap().units).filter(([, unit]) => unit.playable));
 // A filter, or null when it names nothing. A filter is one of:
 //   a unit's name          boards that field the unit
@@ -76,10 +75,31 @@ export function exploreCondition(phrase) {
   const [, condition] = found.find(([name]) => name.toLowerCase() === text) || found[0] || [];
   return condition || null;
 }
-export function boardPasses(board, condition) {
-  if (condition.kind === "level") return board.level === condition.level;
-  if (condition.kind === "unit") return board.units.some((unit) => starsPass(unit, condition));
-  if (condition.kind === "item") return board.units.some((unit) => unit.items.includes(condition.item));
-  if (condition.kind === "holds") return board.units.some((unit) => starsPass(unit, condition) && unit.items.includes(condition.item));
-  return (board.traits.get(condition.trait) || 0) >= condition.at;
+// What tells whether a board, by its place in the columns of `boards`, passes a condition.
+export function boardTest(boards, condition) {
+  const { units, items, traits, level, unitsAt, unit, stars, itemsAt, item, traitsAt, trait } = boards;
+  if (condition.kind === "level") return (board) => level[board] === condition.level;
+  if (condition.kind === "trait") {
+    const reaches = traits.map(([name, at]) => name === condition.trait && at >= condition.at);
+    return (board) => {
+      for (let at = traitsAt[board]; at < traitsAt[board + 1]; at += 1) if (reaches[trait[at]]) return true;
+      return false;
+    };
+  }
+  const askedUnit = condition.unit ? units.indexOf(condition.unit) : null;
+  const askedItem = condition.item ? items.indexOf(condition.item) : null;
+  const unitPasses = (at) => askedUnit === null || (unit[at] === askedUnit && (!condition.stars || stars[at] === condition.stars));
+  if (askedItem === null) {
+    return (board) => {
+      for (let at = unitsAt[board]; at < unitsAt[board + 1]; at += 1) if (unitPasses(at)) return true;
+      return false;
+    };
+  }
+  return (board) => {
+    for (let at = unitsAt[board]; at < unitsAt[board + 1]; at += 1) {
+      if (!unitPasses(at)) continue;
+      for (let held = itemsAt[at]; held < itemsAt[at + 1]; held += 1) if (item[held] === askedItem) return true;
+    }
+    return false;
+  };
 }

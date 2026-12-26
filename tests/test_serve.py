@@ -32,20 +32,47 @@ def test_the_page_is_served_beside_the_api(site):
 
 def test_a_browser_keeps_an_icon_for_good_and_asks_again_for_the_page(site, tmp_path):
     (tmp_path / "site" / "icons").mkdir()
-    (tmp_path / "site" / "icons" / "0123.png").write_bytes(b"a picture")
+    (tmp_path / "site" / "icons" / "0123.webp").write_bytes(b"a picture")
 
     (tmp_path / "site" / "explorer").mkdir()
-    (tmp_path / "site" / "explorer" / "0123.json").write_bytes(b"{}")
+    (tmp_path / "site" / "explorer" / "0123.gz").write_bytes(b"boards")
 
-    paths = ("icons/0123.png", "explorer/0123.json", "index.html", "icons/gone.png")
+    paths = ("icons/0123.webp", "explorer/0123.gz", "index.html", "icons/gone.webp")
     kept = {path: httpx.get(f"{site}/{path}").headers["Cache-Control"] for path in paths}
 
     assert kept == {
-        "icons/0123.png": "public, max-age=31536000, immutable",
-        "explorer/0123.json": "public, max-age=31536000, immutable",
+        "icons/0123.webp": "public, max-age=31536000, immutable",
+        "explorer/0123.gz": "public, max-age=31536000, immutable",
         "index.html": "no-cache",
-        "icons/gone.png": "no-cache",
+        "icons/gone.webp": "no-cache",
     }
+
+
+def test_a_browser_that_reads_brotli_gets_the_builds_copy_of_the_page(site, tmp_path):
+    page = build.build_site([], tmp_path / "site")
+
+    def answer(coding):
+        reply = httpx.get(site, headers={"Accept-Encoding": coding})
+        assert reply.text == page.read_text()
+        assert reply.headers["Content-Type"].startswith("text/html")
+        return reply.headers.get("Content-Encoding"), int(reply.headers["Content-Length"])
+
+    assert answer("gzip, br;q=0.9") == ("br", (tmp_path / "site" / "index.html.br").stat().st_size)
+    assert answer("gzip") == (None, page.stat().st_size)
+
+    page.write_text("<p>a page an older build wrote</p>")
+    assert answer("br")[0] is None
+
+
+def test_small_answers_on_one_connection_do_not_wait_for_each_other(site, tmp_path):
+    """A body held back until its headers are acknowledged takes 40 ms, so 50 of them take two seconds."""
+    (tmp_path / "site" / "icon.webp").write_bytes(b"a small picture")
+    with httpx.Client() as reader:
+        reader.get(f"{site}/icon.webp")
+        start = time.monotonic()
+        for _ in range(50):
+            reader.get(f"{site}/icon.webp")
+        assert time.monotonic() - start < 1
 
 
 def test_the_health_answer_is_small_and_says_whether_the_site_has_a_page(site, tmp_path):
@@ -159,7 +186,7 @@ def dev(tmp_path, web):
     """The address of a dev server over a source server, whose site was built from one snapshot."""
     build.build_site([{"label": "Patch 19.1", "note": "</script> stays in the data"}], tmp_path / "site")
     (tmp_path / "site" / "icons").mkdir()
-    (tmp_path / "site" / "icons" / "0123.png").write_bytes(b"a picture")
+    (tmp_path / "site" / "icons" / "0123.webp").write_bytes(b"a picture")
     source = _running(server(tmp_path / "site", Edits(tmp_path / "edits.db"), 0))
     source_address = f"http://127.0.0.1:{source.server_address[1]}"
     running = _running(dev_server(source_address, Edits(tmp_path / "scratch.db"), 0))
@@ -183,8 +210,8 @@ def test_the_dev_page_shows_an_edit_to_the_page_files_on_the_next_load(dev, web)
 def test_the_dev_server_passes_the_source_files_through(dev):
     address, _ = dev
 
-    assert httpx.get(f"{address}/icons/0123.png").content == b"a picture"
-    assert httpx.get(f"{address}/icons/gone.png").status_code == 404
+    assert httpx.get(f"{address}/icons/0123.webp").content == b"a picture"
+    assert httpx.get(f"{address}/icons/gone.webp").status_code == 404
 
 
 def test_notes_written_on_the_dev_page_never_reach_the_source(dev):

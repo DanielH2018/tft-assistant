@@ -7,6 +7,7 @@ so a deployment puts it behind a login.
 An icon's name is a digest of its picture, and a board file's of its content, so a browser may
 keep either for good. The page names
 the icons of its own build, so a browser asks whether the page changed each time it loads it.
+A browser that reads Brotli gets the copy of the page that the build compressed.
 
     GET /api/edits/<set>              every edit of the set: {comp id: {field: text}}
     PUT /api/edits/<set>/<comp id>    {field: text, ...}; an empty text removes the field
@@ -40,7 +41,7 @@ from typing import Any
 import httpx
 
 from tft_assistant import build
-from tft_assistant.build import render_page, snapshots_of, web_stamp
+from tft_assistant.build import PAGE, PAGE_BROTLI, render_page, snapshots_of, web_stamp
 from tft_assistant.edits import Conflict, Edits
 from tft_assistant.explorer import EXPLORER_DIR
 from tft_assistant.icons import ICON_DIR
@@ -95,6 +96,9 @@ def _sent_edit(body: bytes) -> tuple[dict[str, str], dict[str, list[str]]]:
 class _Handler(SimpleHTTPRequestHandler):
     # A page shows some two hundred icons, and a proxy in front asks for them over one connection.
     protocol_version = "HTTP/1.1"
+    # An answer goes out as its headers, then its body. Nagle's algorithm holds a small body back until
+    # the reader has acknowledged the headers, which a reader may put off for 40 ms.
+    disable_nagle_algorithm = True
 
     def __init__(self, *args: Any, edits: Edits, **kwargs: Any) -> None:
         self._edits = edits
@@ -113,15 +117,39 @@ class _Handler(SimpleHTTPRequestHandler):
         super().send_response(code, message)
         if self.path.startswith("/api/"):
             return
+        if self._asks_for_page():
+            self.send_header("Vary", "Accept-Encoding")
+        if code == HTTPStatus.OK and self._sends_brotli():
+            self.send_header("Content-Encoding", "br")
         named_by_content = code == HTTPStatus.OK and self.path.startswith((f"/{ICON_DIR}/", f"/{EXPLORER_DIR}/"))
         self.send_header("Cache-Control", "public, max-age=31536000, immutable" if named_by_content else "no-cache")
+
+    def _asks_for_page(self) -> bool:
+        return self.path.split("?")[0] in ("/", f"/{PAGE}")
+
+    def _sends_brotli(self) -> bool:
+        """Whether the answer is the page's Brotli copy: the browser reads it, and it is of this page.
+
+        A build writes the copy after the page, so an older copy is of an earlier page.
+        """
+        read = {coding.split(";")[0].strip() for coding in self.headers.get("Accept-Encoding", "").split(",")}
+        if not self._asks_for_page() or "br" not in read:
+            return False
+        page, copy = (Path(self.directory) / name for name in (PAGE, PAGE_BROTLI))
+        return copy.exists() and page.exists() and copy.stat().st_mtime_ns >= page.stat().st_mtime_ns
+
+    def translate_path(self, path: str) -> str:
+        return str(Path(self.directory) / PAGE_BROTLI) if self._sends_brotli() else super().translate_path(path)
+
+    def guess_type(self, path: Any) -> str:
+        return "text/html" if self._sends_brotli() else super().guess_type(path)
 
     def do_GET(self) -> None:
         if not self.path.startswith("/api/"):
             super().do_GET()
             return
         if self.path == "/api/health":
-            built = (Path(self.directory) / "index.html").exists()
+            built = (Path(self.directory) / PAGE).exists()
             self._reply(HTTPStatus.OK if built else HTTPStatus.SERVICE_UNAVAILABLE, {"page": built})
             return
         asked = _SET_EDITS.fullmatch(self.path)

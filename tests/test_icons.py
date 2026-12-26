@@ -1,6 +1,15 @@
+import io
+
 import httpx
+from PIL import Image
 
 from tft_assistant.icons import mirror
+
+
+def picture(colour, side=32):
+    held = io.BytesIO()
+    Image.new("RGBA", (side, side), colour).save(held, "PNG")
+    return held.getvalue()
 
 
 def snapshot_of(*urls):
@@ -10,29 +19,32 @@ def snapshot_of(*urls):
 
 def test_a_mirrored_icon_is_a_file_in_the_site_that_the_snapshot_points_at(tmp_path):
     snapshot = snapshot_of("https://icons.test/a.png", "https://icons.test/b.png")
-    pictures = {"https://icons.test/a.png": b"picture a", "https://icons.test/b.png": b"picture b"}
+    pictures = {"https://icons.test/a.png": picture("red", 32), "https://icons.test/b.png": picture("blue", 256)}
 
     line = mirror([snapshot], tmp_path / "site", fetch=pictures.__getitem__, cache=tmp_path / "cache")
 
     paths = [unit["icon"] for unit in snapshot["units"].values()]
-    assert [(tmp_path / "site" / path).read_bytes() for path in paths] == [b"picture a", b"picture b"]
+    shown = [Image.open(tmp_path / "site" / path) for path in paths]
+    assert [(copy.format, copy.size) for copy in shown] == [("WEBP", (32, 32)), ("WEBP", (144, 144))]
+    assert [max("RGB", key=lambda band: copy.convert("RGB").getpixel((9, 9))["RGB".index(band)]) for copy in shown] == ["R", "B"]
     assert snapshot["traits"]["T"]["icon"] is None
     assert line == "2 icons in the site"
 
 
 def test_an_icon_that_cannot_be_downloaded_keeps_its_address(tmp_path):
-    snapshot = snapshot_of("https://icons.test/a.png", "https://icons.test/gone.png")
+    snapshot = snapshot_of("https://icons.test/a.png", "https://icons.test/gone.png", "https://icons.test/no-picture.png")
 
     def fetch(url):
         if url.endswith("gone.png"):
             raise httpx.ConnectError("no route")
-        return b"picture a"
+        return picture("red") if url.endswith("a.png") else b"<p>Not found</p>"
 
     line = mirror([snapshot], tmp_path / "site", fetch=fetch, cache=tmp_path / "cache")
 
     assert snapshot["units"]["U1"]["icon"] == "https://icons.test/gone.png"
+    assert snapshot["units"]["U2"]["icon"] == "https://icons.test/no-picture.png"
     assert snapshot["units"]["U0"]["icon"].startswith("icons/")
-    assert line == "1 icons in the site, 1 left at their source"
+    assert line == "1 icons in the site, 2 left at their source"
 
 
 def test_a_second_build_downloads_nothing_and_removes_the_icons_it_no_longer_names(tmp_path):
@@ -40,7 +52,7 @@ def test_a_second_build_downloads_nothing_and_removes_the_icons_it_no_longer_nam
 
     def fetch(url):
         downloads.append(url)
-        return url.encode()
+        return picture("red" if url.endswith("a.png") else "blue")
 
     both = snapshot_of("https://icons.test/a.png", "https://icons.test/b.png")
     mirror([both], tmp_path / "site", fetch=fetch, cache=tmp_path / "cache")

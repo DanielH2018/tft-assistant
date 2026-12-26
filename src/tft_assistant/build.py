@@ -4,12 +4,19 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
+import brotli
+
 WEB_DIR = Path(__file__).parent / "web"
+
+PAGE = "index.html"
+PAGE_BROTLI = "index.html.br"
+"""The page compressed as far as Brotli goes, which takes seconds: too long to do for each reader."""
 
 _SNAPSHOTS_OPEN = '<script id="snapshots" type="application/json">'
 
@@ -82,13 +89,23 @@ def snapshots_of(page: str) -> str:
     return page[start : page.index("</script>", start)]
 
 
+def _put(target: Path, content: bytes) -> None:
+    """Write a file in one step, so the server never reads half of it."""
+    partial = target.with_name(f"{target.name}.partial")
+    partial.write_bytes(content)
+    os.replace(partial, target)
+
+
 def build_site(snapshots: Sequence[dict[str, Any]], out_dir: Path) -> Path:
-    """Write `index.html` under `out_dir` and return its path.
+    """Write `index.html` under `out_dir`, and its Brotli copy, and return the page's path.
 
     The snapshots travel inside the page as JSON, so the page needs no server beside the file.
+    The copy is the later of the two files, which is how `serve` knows that it is of this page.
     """
     data = json.dumps(list(snapshots), separators=(",", ":")).replace("</", "<\\/")
     out_dir.mkdir(parents=True, exist_ok=True)
-    target = out_dir / "index.html"
-    target.write_text(render_page(data))
-    return target
+    page = render_page(data).encode()
+    compressed = brotli.compress(page, quality=11, lgwin=24)
+    _put(out_dir / PAGE, page)
+    _put(out_dir / PAGE_BROTLI, compressed)
+    return out_dir / PAGE
