@@ -30,7 +30,7 @@ function searchedNames(comp) {
 // comps that pass every kept filter and the one being typed.
 export function visibleComps() {
   const filters = [...state.filters, state.filter].map((filter) => filter.trim().toLowerCase()).filter(Boolean);
-  const comps = snap().comps.map((comp) => [comp, searchedNames(comp)]);
+  const comps = snap().comps.map((comp) => [comp, filters.length ? searchedNames(comp) : []]);
   const passing = (phrase) => {
     const words = phrase.split(/\s+/);
     const named = comps.filter(([, names]) => names.some((name) => name.includes(phrase)));

@@ -1,5 +1,6 @@
 // Every board of the open snapshot, from the file beside the page, and tallies over them.
 
+import { drawAfterDrag } from "js/dragging.js";
 import { ADJ_TIP, deltaCell } from "js/figures.js";
 import { pct, tipOf } from "js/html.js";
 import { renderPlanner } from "js/planner.js";
@@ -10,10 +11,11 @@ import { render } from "js/views.js";
 // that reads it first opens.
 export const explored = new Map();
 
-// Where each run of a column starts, from how long each run is. The last number is where the last ends.
-function starts(lengths, length) {
+// Where each run of a column starts, from how long each run is: the lowest bits of a number that `bits`
+// covers. The last number is where the last run ends.
+function starts(lengths, bits = 255) {
   const found = new Uint32Array(lengths.length + 1);
-  for (let at = 0; at < lengths.length; at += 1) found[at + 1] = found[at] + length(lengths[at]);
+  for (let at = 0; at < lengths.length; at += 1) found[at + 1] = found[at] + (lengths[at] & bits);
   return found;
 }
 
@@ -34,22 +36,26 @@ function decodeBoards(buffer) {
   };
   const placement = column(count);
   const level = column(count);
-  const unitsAt = starts(column(count), (held) => held);
+  const unitsAt = starts(column(count));
   const unit = column(unitsAt[count], units);
   const starsAndItems = column(unit.length);
-  const itemsAt = starts(starsAndItems, (both) => both & 3);
+  const itemsAt = starts(starsAndItems, 3);
   const item = column(itemsAt[unit.length], items);
-  const traitsAt = starts(column(count), (active) => active);
+  const traitsAt = starts(column(count));
   const trait = column(traitsAt[count], traits);
 
-  const levels = new Map();
+  const stars = new Uint8Array(unit.length);
+  for (let at = 0; at < unit.length; at += 1) stars[at] = starsAndItems[at] >> 2;
+
+  // The average placement of the boards that ended at each level.
+  const ended = new Uint32Array(256);
+  const placed = new Uint32Array(256);
   for (let board = 0; board < count; board += 1) {
-    const seen = levels.get(level[board]) || [0, 0];
-    levels.set(level[board], [seen[0] + 1, seen[1] + placement[board]]);
+    ended[level[board]] += 1;
+    placed[level[board]] += placement[board];
   }
-  const usual = [];
-  for (const [at, [boards, placed]] of levels) usual[at] = placed / boards;
-  return { count, units, items, traits, placement, level, usual, unitsAt, unit, stars: starsAndItems.map((both) => both >> 2), itemsAt, item, traitsAt, trait };
+  const usual = Float64Array.from(ended, (boards, at) => placed[at] / boards);
+  return { count, units, items, traits, placement, level, usual, unitsAt, unit, stars, itemsAt, item, traitsAt, trait };
 }
 
 export function loadExplorer() {
@@ -62,7 +68,7 @@ export function loadExplorer() {
     .then((buffer) => explored.set(path, decodeBoards(buffer)))
     .catch(() => explored.set(path, "failed"))
     .then(() => {
-      if (state.view === "planner") return renderPlanner();
+      if (state.view === "planner") return drawAfterDrag(() => state.view === "planner" && renderPlanner());
       // The Explorer's opening tables do not come from the file, so without a filter they stay as they are.
       const filtered = state.exploreFilters.length || state.exploreFilter;
       if (state.view === "items" || (state.view === "explorer" && (filtered || explored.get(path) === "failed"))) render();
@@ -78,21 +84,22 @@ export function loadedBoards() {
 // A board counts once for a thing however often it is added for it, as long as its adds come together.
 export class Tally {
   constructor(boards, size) {
-    this.boards = boards;
+    this.placement = boards.placement;
+    this.level = boards.level;
+    this.usual = boards.usual;
     this.rows = new Float64Array(size * 5);
     this.last = new Int32Array(size).fill(-1);
   }
   add(thing, board) {
     if (this.last[thing] === board) return;
     this.last[thing] = board;
-    const { placement, level, usual } = this.boards;
-    const place = placement[board];
+    const place = this.placement[board];
     const row = thing * 5;
     this.rows[row] += 1;
     this.rows[row + 1] += place;
     if (place <= 4) this.rows[row + 2] += 1;
     if (place === 1) this.rows[row + 3] += 1;
-    this.rows[row + 4] += place - usual[level[board]];
+    this.rows[row + 4] += place - this.usual[this.level[board]];
   }
   row(thing) {
     return [...this.rows.subarray(thing * 5, thing * 5 + 5)];

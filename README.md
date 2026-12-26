@@ -79,6 +79,27 @@ key and no network: `tests/made_up_set.py` invents a set and runs its boards thr
 own analysis. To watch a test, add `--headed --slowmo 500`, which needs the whole browser: `uv run
 playwright install chromium`.
 
+### The page's speed
+
+`tests/test_page_speed.py` holds a limit on what each common action costs a reader: how much of the
+script runs, and how many requests, bytes and page elements it takes. Those counts are the same on
+every run, so a change that goes past a limit fails the tests. To see the counts, and the times that go
+with them, run `tests/page_speed.py`:
+
+```sh
+uv run python tests/page_speed.py                                    # the invented set, as the tests read it
+uv run python tests/page_speed.py --source http://<serve-host>:8080  # a real page
+uv run python tests/page_speed.py --source http://<serve-host>:8080 --slow   # the same on a slow phone
+```
+
+- **The Explorer opens from tables the build counts.** The page fetches its board file, of up to
+  160,000 boards, behind the open tab, and reads it for a filter. The file is columns of numbers that
+  the page reads as typed arrays: `explorer.py` has the layout.
+- **Icons are WebP copies at three times the size the page draws them.** An icon drawn larger than
+  48 pixels needs a larger `_LARGEST_SIDE` in `icons.py`.
+- **`tft serve` sends the page's Brotli copy,** `index.html.br`, to a browser that reads it. Another
+  file server works too, and sends the page as it compresses it.
+
 ## Scout a tournament lobby
 
 `tft scout` writes one HTML report on the players of your lobby on a competetft.com stage. It

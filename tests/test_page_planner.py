@@ -139,6 +139,24 @@ def test_a_unit_drags_while_the_comps_filter_leaves_no_comp(comps):
     expect(hex_at("1,1")).to_have_attribute("data-unit", "Moss")
 
 
+def test_the_boards_arriving_in_the_middle_of_a_drag_do_not_drop_the_unit(app):
+    held = []
+    app.page.route("**/explorer/*", held.append)
+    app.tab("Planner")
+    add(app, "Moss")
+    hex_at = lambda place: app.detail.locator(f'.planner-board [data-hex="{place}"]')
+
+    hex_at("0,3").hover()
+    app.page.mouse.down()
+    hex_at("1,1").hover()
+    with app.page.expect_response("**/explorer/*"):
+        held[0].continue_()
+    app.page.wait_for_timeout(200)
+    app.page.mouse.up()
+
+    expect(hex_at("1,1")).to_have_attribute("data-unit", "Moss")
+
+
 def test_a_suggested_units_card_names_the_picked_item_it_holds(planner):
     planner.detail.locator('[data-select-item="Hunter\'s Fang"]').click()
 

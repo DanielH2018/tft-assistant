@@ -693,9 +693,10 @@ most once a week, keeps the download in the cache directory, and removes the cop
 names. An icon that cannot be downloaded keeps its Community Dragon address, so the page still
 shows it.
 
-The copies are the 128-pixel pictures as Community Dragon serves them. The page draws them at
-16 to 48 pixels, so smaller copies would cut the first load, at the cost of an image library in
-the build. Not done: after the first load a browser has them all.
+The sources serve pictures of up to 256 pixels, 15 MB of them for Set 19. The page draws them at
+16 to 48 pixels, so the copies are WebP pictures of at most 144 pixels, which the sharpest phones
+draw 48 pixels with. They come to 2.3 MB, and look the same. The build takes an image library, Pillow,
+for this.
 ||||||| parent of 6297b40 (Hide low play rate comps behind a switch, and list a comp's subcomps under it)
 ### Low play rates and subcomps
 
@@ -1162,9 +1163,10 @@ on the boards that pass. It answers what the comp list cannot, such as how a uni
 item.
 
 The query runs in the browser. A build writes each selection's boards to
-`explorer/<digest>.json` beside the page (`explorer.py`): a line a board, about 52 bytes, with
-its placement, level, units, stars and items, and nothing about the player. 108,760 boards are
-5.7 MB. The page loads the file when the tab first opens. The file is named by its content, so
+`explorer/<digest>.gz` beside the page (`explorer.py`): a column of numbers for each of placement,
+level, units, stars, items and active traits, about 13 bytes a board, and nothing about the player.
+160,000 boards are 2.1 MB. The page holds the tables of every board, which the build counts, so the tab
+opens at once. It loads the file behind them, and a filter waits for it. The file is named by its content, so
 two selections of the same matches share one and a browser keeps it. A file goes a day after the
 last build that named it, so a page opened before a newer build still loads its boards. A page
 opened from a file cannot load it, and says so. The other choice was a query in the API. It would have put the
