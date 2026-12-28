@@ -79,7 +79,7 @@ def test_a_trait_taken_from_the_suggestions_filters_by_the_trait(explorer):
     explorer.page.locator("#filter").press_sequentially("ember")
     explorer.page.locator("#suggestions li", has=explorer.page.locator(".note", has_text="trait")).click()
 
-    expect(explorer.page.locator("#chips .filter-chip")).to_have_text([re.compile("^1 Ember")])
+    expect(explorer.page.get_by_label("Units of Ember")).to_have_value("2")
     expect_boards(explorer, [board for board in explorer.site.boards[0] if ember_is_active(board)])
 
 
@@ -133,7 +133,8 @@ def test_a_click_on_a_row_adds_it_to_the_filters(explorer):
     row(explorer, "Units", "Leviathan").click()
     row(explorer, "Traits", "4 Storm").click()
 
-    expect(explorer.page.locator("#chips .filter-chip")).to_have_text([re.compile("Leviathan"), re.compile("4 Storm")])
+    expect(explorer.page.locator("#chips .filter-chip")).to_have_text([re.compile("^Leviathan"), re.compile("^Storm")])
+    expect(explorer.page.get_by_label("Units of Storm")).to_have_value("4")
     expect(row(explorer, "Units", "Leviathan")).to_have_count(0)
 
 
@@ -235,3 +236,108 @@ def test_the_page_tallies_filtered_boards_as_the_build_tallies_every_board(explo
         expected = [[f"{shown(boards / len(kept) * 100, 0)}%", f"{Decimal(shown(placed / boards, 2)):.2f}"] for boards, placed, *_ in listed]
         assert len(cells) > 5
         assert sorted(cells) == sorted(expected)
+
+
+def test_a_filters_menus_narrow_it(explorer):
+    menu = explorer.page.get_by_label
+    fields = lambda board, **asked: any(all(getattr(unit, key) == value for key, value in asked.items()) for unit in board.units)
+    boards = explorer.site.boards[0]
+
+    keep_filter(explorer, "brindle")
+    menu("Star level of Brindle").select_option("3")
+    expect_boards(explorer, [board for board in boards if fields(board, character_id="Brindle", stars=3)])
+    menu("Star level of Brindle").select_option("")
+    expect_boards(explorer, [board for board in boards if fields(board, character_id="Brindle")])
+    explorer.page.locator("#chips [data-remove]").click()
+
+    keep_filter(explorer, "longshot")
+    menu("Unit that holds Longshot").select_option(label="Cinder")
+    expect_boards(explorer, [board for board in boards if any(unit.character_id == "Cinder" and holds(unit, "Longshot") for unit in board.units)])
+    menu("Unit that holds Longshot").select_option("")
+    expect_boards(explorer, [board for board in boards if any(holds(unit, "Longshot") for unit in board.units)])
+    explorer.page.locator("#chips [data-remove]").click()
+
+    keep_filter(explorer, "storm")
+    menu("Units of Storm").select_option("4")
+    expect_boards(explorer, [board for board in boards if board.riot_traits.get("Storm") and board.riot_traits["Storm"].units >= 4])
+
+
+def test_the_empty_box_lists_every_name_when_it_is_clicked_and_closes_once_one_is_taken(explorer):
+    names = explorer.page.locator("#suggestions li")
+    explorer.page.locator("#filter").click()
+
+    playable = [unit for unit in explorer.live["units"].values() if unit["playable"]]
+    assert names.count() == len(playable) + len(explorer.live["traits"]) + len(explorer.live["item_stats"])
+    names.first.click()
+
+    expect(names).to_have_count(0)
+    expect(explorer.page.locator("#chips .filter-chip")).to_have_count(1)
+
+
+def test_a_delta_compares_the_boards_with_a_unit_with_the_boards_without_it(explorer):
+    places = {True: [], False: []}
+    for board in explorer.site.boards[0]:
+        places[any(unit.character_id == "Leviathan" for unit in board.units)].append(board.placement)
+    apart = sum(places[True]) / len(places[True]) - sum(places[False]) / len(places[False])
+
+    cells = row(explorer, "Units", "Leviathan").locator("td:visible")
+    expect(cells.nth(3)).to_have_text(f"{apart:+.2f}")
+    expect(cells.nth(6)).to_have_text(f"{len(places[True]):,}")
+
+
+def test_the_split_by_stars_gives_each_star_level_of_a_unit_a_row(explorer):
+    explorer.page.get_by_text("Split units by stars").click()
+
+    for stars in (2, 3):
+        fielding = [board for board in explorer.site.boards[0] if any(unit.character_id == "Brindle" and unit.stars == stars for unit in board.units)]
+        expect(row(explorer, "Units", f"{stars} star Brindle").locator("td:visible").nth(6)).to_have_text(f"{len(fielding):,}")
+
+    explorer.page.get_by_text("Split units by stars").click()
+    expect(row(explorer, "Units", "Brindle")).to_be_visible()
+
+
+def test_the_fewest_boards_a_row_needs_and_the_search_choose_the_rows(explorer):
+    rows = table(explorer, "Units").locator("tbody tr")
+    counts = rows.locator("td:visible:last-child")
+    explorer.page.locator("#explore-floor").select_option("500")
+    assert min(int(text.replace(",", "")) for text in counts.all_inner_texts()) >= 500
+    explorer.page.locator("#explore-floor").select_option("")
+
+    explorer.page.locator("#explore-find").press_sequentially("levia")
+    expect(rows).to_have_count(1)
+    expect(explorer.page.locator("#explore-find")).to_be_focused()
+    rows.click()
+    expect(explorer.page.locator("#explore-find")).to_have_value("")
+
+
+def test_the_address_keeps_the_filters_and_back_undoes_the_last_one(explorer):
+    keep_filter(explorer, "cinder: longshot")
+    one = explorer.page.locator("#explore .big").inner_text()
+    keep_filter(explorer, "level 9")
+    chips = explorer.page.locator("#chips .filter-chip")
+    expect(chips).to_have_count(2)
+
+    explorer.page.reload()
+    expect(chips).to_have_count(2)
+    explorer.page.go_back()
+
+    expect(chips).to_have_count(1)
+    expect(explorer.page.locator("#explore .big")).to_have_text(one)
+    explorer.tab("Comps")
+    assert "?" not in explorer.page.url
+
+
+@pytest.mark.browser_context_args(viewport={"width": 1280, "height": 900})
+def test_a_page_with_room_for_one_table_shows_the_one_its_button_names(explorer):
+    expect(table(explorer, "Units")).to_be_visible()
+    expect(table(explorer, "Items")).to_be_hidden()
+
+    explorer.page.locator(".explore-tabs").get_by_role("button", name="Items").click()
+
+    expect(table(explorer, "Items")).to_be_visible()
+    expect(table(explorer, "Units")).to_be_hidden()
+
+    explorer.page.set_viewport_size({"width": 1920, "height": 900})
+    expect(table(explorer, "Units")).to_be_visible()
+    expect(table(explorer, "Items")).to_be_visible()
+    expect(explorer.page.locator(".explore-tabs")).to_be_hidden()

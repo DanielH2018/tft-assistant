@@ -11,7 +11,8 @@ import { startDragging } from "js/dragging.js";
 import { startEarlyBoards } from "js/early-boards.js";
 import { loadEdits } from "js/edits.js";
 import { startExplorer } from "js/explorer.js";
-import { startFilterBox } from "js/filter-box.js";
+import { startExplorerChips } from "js/explorer-chips.js";
+import { renderFilters, startFilterBox } from "js/filter-box.js";
 import { startHover } from "js/hover.js";
 import { el } from "js/html.js";
 import { startItemGroups } from "js/item-groups.js";
@@ -25,7 +26,7 @@ import { startRoster } from "js/roster.js";
 import { startSavedBoards } from "js/saved-boards.js";
 import { startSections } from "js/sections.js";
 import { SNAPSHOTS } from "js/state.js";
-import { render, startViews } from "js/views.js";
+import { startViews } from "js/views.js";
 
 startLayout();
 startPhone();
@@ -42,6 +43,7 @@ startPlanner();
 startSavedBoards();
 startEarlyBoards();
 startExplorer();
+startExplorerChips();
 startDragging();
 startFilterBox();
 startCompList();
@@ -51,7 +53,7 @@ startAugments();
 startAugmentPicker();
 startAugmentsTab();
 if (SNAPSHOTS.length) {
-  render();
+  renderFilters();
   loadEdits();
 }
 else el("detail").innerHTML = `<p class="empty">No snapshot yet. A snapshot needs 1,000 boards of the live patch, and a new store gets them within its first crawl.</p>`;

@@ -135,3 +135,17 @@ def test_a_wide_window_keeps_the_list_beside_the_comp_and_no_back_button(app):
     expect(app.detail.locator("h1")).to_be_visible()
     expect(app.page.locator("#back")).to_be_hidden()
     assert app.page.evaluate("history.length") == app.page.evaluate("(document.querySelector('#comps li').click(), history.length)")
+
+
+@UPRIGHT
+def test_the_explorer_shows_its_figures_then_the_one_table_its_button_names(app):
+    app.tab("Explorer")
+    tables = app.page.locator(".explore-table:visible caption")
+    expect(tables).to_have_text(["Units"])
+    top = lambda selector: app.page.locator(selector).first.bounding_box()["y"]
+    assert top("#filters") < top(".explore-figures") < top(".explore-tabs") < top(".explore-table:visible")
+
+    app.page.locator(".explore-tabs").get_by_role("button", name="Traits").tap()
+
+    expect(tables).to_have_text(["Traits"])
+    assert_fits(app)

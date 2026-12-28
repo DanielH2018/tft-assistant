@@ -486,7 +486,7 @@ filters leave holds it, so taking a suggestion never empties the list.
 
 The arrow keys move through the suggestions, Enter or Tab takes the marked one as a kept
 filter, a click takes any, and Escape closes them. Enter with none marked keeps the typed text,
-as before. While names are suggested the arrow keys leave the comp list alone, and a focused menu,
+as before. A click in the explorer's empty box lists every name it can take. While names are suggested the arrow keys leave the comp list alone, and a focused menu,
 such as the patch menu, keeps them too.
 
 ### Filtering the item groups
@@ -1163,7 +1163,10 @@ match store's memory in the server that otherwise serves files and a small edit 
 A filter is a unit, an item, a trait (`4 elderwood` asks for that count), `level 8`, or
 `unit: item` for a unit that holds an item. A unit takes a star level, `3 star yunara` or
 `yunara 3*`, also before a colon. With one unit in the filters a fourth table lists that
-unit's star levels. There is no filter for boards without a thing: the owner declined one on
+unit's star levels. A kept filter shows its picture and a menu for each thing it can narrow: a
+unit's star level, the unit that holds an item, and a trait's count (`js/explorer-chips.js`). The
+page's address holds the filters (`js/address.js`), so a reload and a bookmark keep them and the
+back button takes back the last one. There is no filter for boards without a thing: the owner declined one on
 2026-11-28. Two units can share a name, as Set 19's two Akalis do. The explorer then names each with
 a trait only it has, `Akali (True Damage)`, in its rows, its filters and its suggestions. The bare
 name still finds one of them. A text that is the whole name of a unit, an item or a trait finds
@@ -1171,15 +1174,21 @@ that one, a unit before an item before a trait when two have the name. Any other
 first of the three, in that order, whose name holds it. A filter that names nothing is struck through and
 ignored. The side panel shows the boards that pass, with their average placement, top 4 and win
 rates. The pane has three tables, Units, Items and Traits. A row gives its play rate under the
-filter, its placement, the difference from the average of the boards that pass, top 4 and win.
+filter, its placement, its delta, top 4, win and the number of boards. The delta compares the
+boards that hold the row's thing with the boards that pass without it. A thing on most boards is
+most of the average, so a delta from that average would come out near zero.
 The names switch hides a row's name and leaves its picture, here and in the Items tab's table of
-holders; the hover card still names it. A trait keeps its name: its picture alone does not tell one trait from another. The items table has the kind buttons of the Items tab's stats, and an item too rare for a row there is under Other. Both tables open on Craftable, the items a player chooses to build. A row's average placement and its delta from the boards' own average are two columns. The units and the items tables fill the page side by side. The traits table and the star
-levels table are short, so they sit in the list pane under the figures, where the pane was
-empty. A click on a row adds it as a filter, and a column sorts both ways. The units table leaves out a unit
+holders; the hover card still names it. A trait keeps its name: its picture alone does not tell one trait from another. The items table has the kind buttons of the Items tab's stats, and an item too rare for a row there is under Other. Both tables open on Craftable, the items a player chooses to build. The units and the items tables stand side by side in a page with room for two. A narrower page shows
+one, and two buttons choose it. The traits table and the star levels table are short, so they sit in
+the list pane under the figures. A phone shows one table of the four, under a button for each. A click on a row adds it as a filter, and a column sorts both ways. The units table leaves out a unit
 the filters name: it is on every board that passes, so its row would say nothing. With one unit in the
 filters, a switch limits the items table to the items that unit holds.
 
-A row needs 20 boards and 0.5% of the boards that pass. A board's active traits come from
+A switch splits the units table by star level, a row for each. A search box above the tables finds
+their rows by name. A table shows its first 40 rows and a last row that opens the rest.
+
+A row needs 20 boards and 0.5% of the boards that pass, unless the reader picks another number in the
+"min. boards" menu. A board's active traits come from
 Riot's own tally, so they include what an emblem, a unit's own rule or an augment adds. The step
 is the last breakpoint the tally's unit count reaches. A radiant item counts as its base, and an
 item the snapshot's item table lacks, one on fewer than 50 boards that no comp names, is left out.

@@ -1,5 +1,6 @@
 // The tabs, and what drawing the open one takes.
 
+import { readAddress } from "js/address.js";
 import { renderAugments } from "js/augments-tab.js";
 import { isListed, renderComps, visibleComps } from "js/comp-list.js";
 import { renderExplorer } from "js/explorer.js";
@@ -33,6 +34,7 @@ export function setView(view) {
 }
 
 export function startViews() {
+  if (readAddress()) state.view = "explorer";
   el("selection").innerHTML = SNAPSHOTS.map((s, index) => `<option value="${index}">${esc(s.label)}</option>`).join("");
   el("selection").addEventListener("change", (event) => {
     state.snapshot = Number(event.target.value);
