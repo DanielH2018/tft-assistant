@@ -246,7 +246,7 @@ def scout_lobby(stage: str, me: str, source: str, given_ids: dict[str, str], gam
     print(f"{lobby.heat}, station {lobby.station}: {', '.join(lobby.players)}", flush=True)
     page = httpx.get(source.rstrip("/") + "/", timeout=60.0)
     page.raise_for_status()
-    meta = Meta.of(json.loads(snapshots_of(page.text))[0])
+    meta = Meta.of(json.loads(snapshots_of(page.text))[0], set_number)
     report = scout(
         RiotClient(load_key()),
         lobby,

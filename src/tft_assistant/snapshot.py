@@ -21,7 +21,7 @@ from tft_assistant.comps import MIN_UNITS, Comp, CompReport, Identity, recognise
 from tft_assistant.context import Trend, recent_days
 from tft_assistant.item_groups import ItemGroup, find_item_groups
 from tft_assistant.item_stats import find_item_stats
-from tft_assistant.positioning import usual_row
+from tft_assistant.positioning import built_as_tanks, usual_row
 from tft_assistant.riot import APEX_TIERS
 from tft_assistant.static_data import StaticData
 from tft_assistant.store import Selection
@@ -382,6 +382,8 @@ def build_snapshot(
     traits |= {static.items[item].emblem_of for item in items if item in static.items and static.items[item].emblem_of in static.traits}
     traits |= {name.removeprefix(TRAIT) for comp in comps for name in comp["categories"] if name.startswith(TRAIT)}
 
+    tanks = built_as_tanks(boards, static)
+
     return {
         "schema": SCHEMA,
         "version": version("tft-assistant"),
@@ -426,7 +428,7 @@ def build_snapshot(
                 "playable": static.units[unit].playable,
                 "icon": static.units[unit].icon,
                 "planner_code": static.units[unit].planner_code,
-                "row": usual_row(static.units[unit]),
+                "row": usual_row(static.units[unit], unit in tanks),
                 "ability": static.units[unit].ability,
             }
             for unit in sorted(units)

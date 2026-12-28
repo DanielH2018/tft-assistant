@@ -373,6 +373,22 @@ def build_notes(members: Sequence[Board], unit: str, static: StaticData) -> tupl
     return tuple(notes)
 
 
+def items_held(boards: Sequence[Board], static: StaticData) -> tuple[Counter[str], Counter[str], Counter[str]]:
+    """For each unit: the boards it holds a finished item on, those items, and the defensive ones."""
+    itemised: Counter[str] = Counter()
+    held: Counter[str] = Counter()
+    defensive: Counter[str] = Counter()
+    for board in boards:
+        builds: dict[str, set[str]] = {}
+        for unit in board.units:
+            builds.setdefault(unit.character_id, set()).update(static.finished_items(unit.items))
+        for unit, build in builds.items():
+            itemised[unit] += bool(build)
+            held[unit] += len(build)
+            defensive[unit] += sum(static.items[item].is_defensive for item in build)
+    return itemised, held, defensive
+
+
 def itemised_units(members: Sequence[Board], static: StaticData) -> tuple[list[str], list[str]]:
     """The carries among a comp's boards and its tanks, the main one of each first.
 
@@ -383,15 +399,7 @@ def itemised_units(members: Sequence[Board], static: StaticData) -> tuple[list[s
     defensive; it needs only `_TANK_ITEMS`, because a comp spreads its defensive items over more
     than one unit.
     """
-    held: Counter[str] = Counter()
-    defensive: Counter[str] = Counter()
-    for board in members:
-        builds: dict[str, set[str]] = {}
-        for unit in board.units:
-            builds.setdefault(unit.character_id, set()).update(static.finished_items(unit.items))
-        for unit, build in builds.items():
-            held[unit] += len(build)
-            defensive[unit] += sum(static.items[item].is_defensive for item in build)
+    _, held, defensive = items_held(members, static)
 
     def itemised(floor: float) -> list[str]:
         return [unit for unit, count in held.most_common() if count / len(members) >= floor and unit in static.units]

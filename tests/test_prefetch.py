@@ -1,9 +1,11 @@
+import json
+
 from tft_assistant import prefetch as prefetch_module
 from tft_assistant import tactics_tools
 from tft_assistant.competetft import Lobby
 from tft_assistant.prefetch import Windows, prefetch
 from tft_assistant.riot import Rank
-from tft_assistant.scout import IdBook, MatchCache, scout
+from tft_assistant.scout import IdBook, MatchCache, resolve, scout
 
 from test_scout import SET, FakeRiot, gold, meta_with, payload
 
@@ -93,3 +95,14 @@ def test_a_rerun_and_a_lobby_scout_after_the_prefetch_fetch_no_match_and_guess_n
     assert riot.fetched == []
     assert riot.looked_up == ["Self#HOME"]
     assert [seat.profile.games if seat.profile else None for seat in report.opponents] == [2, 1, None]
+
+
+def test_a_window_read_for_another_set_is_read_again_and_not_kept(tmp_path):
+    riot = field_riot()
+    identity = resolve(riot, "Self", "Self#HOME")
+    path = tmp_path / "w.jsonl"
+    path.write_text(json.dumps({"puuid": "gone", "set": SET.number - 1, "ids": ["OLD1"]}) + "\n"
+                    + json.dumps({"puuid": "me", "set": SET.number - 1, "ids": ["OLD2"]}) + "\n")
+
+    assert Windows(path).ids(riot, identity, SET, 30) == ["M1", "M2"]
+    assert [json.loads(line) for line in path.read_text().splitlines()] == [{"puuid": "me", "set": SET.number, "ids": ["M1", "M2"]}]

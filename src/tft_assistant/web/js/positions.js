@@ -56,8 +56,8 @@ export function boardHtml(comp) {
   const mine = Object.keys(ownPlaces(comp)).length > 0;
   const how = edits ? "Drag a unit to another hex to place it; the page keeps your places for this comp." : "";
   const about = mine
-    ? "Your own places for these units. A unit you have not placed stands in the row of its attack range."
-    : "The core and the picked flex units, each in the row of its attack range.";
+    ? "Your own places for these units. A unit you have not placed stands in its derived row."
+    : "The core and the picked flex units, each in its derived row.";
   const reset = mine ? `<button id="reset-board" ${tipOf("Forget your places for this comp and show the derived ones.")}>Derived positions</button>` : "";
   return `<div class="board-box"><div class="board" ${tipOf(about, "The front row is at the top.", how)}>${lines.join("")}</div>
     <p class="note">${mine ? "your positions" : "derived positions"} ${reset}<span class="edit-state">${esc(problemOf(comp.id, "board"))}</span></p></div>`;

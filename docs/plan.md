@@ -78,10 +78,12 @@ team planner file stop at `TFTSet18`. Data Dragon 16.23.1 has Set 19, and the se
   one count, as a trait's tiers 1, 2, 4 and 5 do at 3, 5, 3 and 5 units. Each count is then one
   breakpoint, with the style of its lowest tier, and the counts rise. A tier no board has
   reached is left out until one does. Against Set 18, 35 of 36 traits matched.
-- **An item Community Dragon knows keeps its recipe and text.** 123 of the 171 items are there
-  under the same id. The others are mostly Set 19 emblems, whose trait comes from their name.
-- **A unit's range and role are the newest Community Dragon set's** for a unit of the same
-  name. A unit new to the game has neither and stands in the back row.
+- **An item Community Dragon knows keeps its recipe.** 123 of the 171 items are there under the
+  same id. The others are mostly Set 19 emblems, whose trait comes from their name.
+- **No item has stats or text, and no unit a range or role, until Community Dragon describes the
+  set.** Each would be an older set's (rule 7 under *Built to take a new set*). An emblem keeps
+  the line that names its trait, and a unit takes its row from the set's own boards (*Default
+  positions*). The next build after the set is described fills them in.
 - **No team code.** The team planner lists no Set 19, so the planner offers every unit of the
   export and the page hides "Copy team code". The export lists only the units a player buys, so
   a unit counts whether or not a trait was read for it (`Unit.playable`).
@@ -1006,6 +1008,10 @@ one. A tank lists none, because a tank's items fit most front lines.
 
 A match payload records no positions. Until a board is edited by hand, each unit stands in the
 row it usually takes: the row of its attack range, or of its role where the range is missing.
+A unit with neither stands in front when half or more of the finished items it holds on the
+selection's boards are defensive, and at the back otherwise. A unit that holds a finished item on
+fewer than 20 of those boards is not judged, and stands at the back. Items cannot tell a melee
+unit from a ranged one, so a melee unit that holds offensive items stands at the back.
 Tanks stand central in the front row, and carries take a back corner. The board is the comp
 page's last section, Positioning, at full width under the others.
 
@@ -1234,6 +1240,9 @@ selection, snapshot schema
 6. `tft new-set` scaffolds a set directory and reports what the set needs: payload fields and
    static-data fields the tool has not met, unlockable units with no entry, and augments with no
    category.
+7. A number or a text that a set defines is read only from that set's data, and another set's is
+   never shown in its place. `static_data.of_set` is the one reading of Community Dragon's
+   document, which holds every set at once. A recipe is neither, and is read from any set.
 
 Category definitions, predicates, methods and mechanic modules carry across sets. Category
 assignments, the unlock file, edits and saved boards are per set. A finished set stays readable

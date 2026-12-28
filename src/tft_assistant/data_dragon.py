@@ -6,14 +6,14 @@ recipe. Those come from elsewhere:
 
 - A unit's traits and a trait's breakpoints are read from the trait tallies of the set's stored
   boards (`Observed`). A breakpoint is the fewest units any board counted at that tier.
-- An item Community Dragon knows under the same id keeps its recipe, text and stats there.
-- A unit's range and role are those of the unit of the same name in the newest set Community
-  Dragon describes. A unit new to the game has neither.
+- An item Community Dragon knows under the same id keeps its recipe there.
+- An item's text and stats, and a unit's range and role, are numbers and words a set defines.
+  Community Dragon gives them once it describes this set (`static_data.of_set`), and until then
+  there are none. Another set's are never read in their place.
 """
 
 from __future__ import annotations
 
-import re
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
@@ -29,12 +29,15 @@ from tft_assistant.static_data import (
     StaticData,
     Trait,
     Unit,
+    _described,
     _emblem_trait,
     _is_defensive,
     _item_stats,
     _item_text,
     _radiant_base,
     daily,
+    forget,
+    of_set,
 )
 
 VERSIONS_URL = "https://ddragon.leagueoflegends.com/api/versions.json"
@@ -49,13 +52,17 @@ TRAIT_WEIGHT = 0.5
 TRAIT_BOARDS = 30
 """The boards a unit must be on before its traits are read; with fewer, it has none."""
 _LAST_MAX_UNITS = 25
-_SET_MUTATOR = re.compile(r"^TFTSet(\d+)$")
 
 
 def documents() -> tuple[str, dict[str, dict[str, Any]]]:
-    """The newest Data Dragon version and its TFT files, each downloaded at most once a day."""
+    """The newest Data Dragon version and its TFT files, each downloaded at most once a day.
+
+    The files of an older version can be of an older set, so they are deleted once the newest are in.
+    """
     version = daily(VERSIONS_URL, "ddragon-versions.json")[0]
-    return version, {name: daily(DATA_URL.format(version=version, name=name), f"ddragon-{version}-{name}.json") for name in FILES}
+    files = {name: daily(DATA_URL.format(version=version, name=name), f"ddragon-{version}-{name}.json") for name in FILES}
+    forget("ddragon-*-tft-*.json", keep=f"ddragon-{version}-")
+    return version, files
 
 
 @dataclass
@@ -145,16 +152,6 @@ def _image(version: str, record: Mapping[str, Any], key: str = "full") -> str | 
     return IMAGE_URL.format(version=version, group=image["group"], file=quote(image[key])) if image.get(key) else None
 
 
-def _range_and_role(community: Mapping[str, Any]) -> dict[str, tuple[float, str | None]]:
-    """Each unit name's range and role, as the newest set Community Dragon describes has it."""
-    found: dict[str, tuple[float, str | None]] = {}
-    entries = [entry for entry in community["setData"] if _SET_MUTATOR.match(entry["mutator"])]
-    for entry in sorted(entries, key=lambda entry: int(_SET_MUTATOR.match(entry["mutator"]).group(1)), reverse=True):
-        for unit in entry["champions"]:
-            found.setdefault(unit.get("name") or "", ((unit.get("stats") or {}).get("range") or 0.0, unit.get("role")))
-    return found
-
-
 def roster(
     version: str,
     files: Mapping[str, Mapping[str, Any]],
@@ -175,7 +172,11 @@ def roster(
         api_name: Trait(api_name, record.get("name") or api_name, observed.breakpoints(api_name), _image(version, record))
         for api_name, record in files["tft-trait"]["data"].items()
     }
-    placed = _range_and_role(community)
+    entry, listed = of_set(community, mutator)
+    placed = {
+        unit.get("name") or "": ((unit.get("stats") or {}).get("range") or 0.0, unit.get("role"))
+        for unit in (entry["champions"] if entry else ())
+    }
     units = {}
     for api_name, record in files["tft-champion"]["data"].items():
         name = record.get("name") or api_name
@@ -190,13 +191,18 @@ def roster(
             _image(version, record, "icon"),
             in_shop=True,
         )
-    known = {item["apiName"]: item for item in community["items"]}
-    described: dict[str, dict[str, Any]] = {}
-    for item in sorted(community["items"], key=lambda item: not item["apiName"].startswith("TFT_Item_")):
-        if item.get("desc"):
-            described.setdefault((item.get("name") or "").lower(), item)
+    current = {item["apiName"]: item for item in listed}
+    described = _described(listed)
+    # A recipe is no number, and it is the one thing read from a record of any set.
+    recipes = {item["apiName"]: item.get("composition") for item in community["items"]}
     records = {
-        api_name: {**known.get(api_name, {}), "apiName": api_name, "name": record.get("name") or api_name, "image": record.get("image")}
+        api_name: {
+            **current.get(api_name, {}),
+            "apiName": api_name,
+            "name": record.get("name") or api_name,
+            "image": record.get("image"),
+            "composition": recipes.get(api_name),
+        }
         for api_name, record in files["tft-item"]["data"].items()
     }
     by_name = {record["name"].lower(): api_name for api_name, record in records.items()}

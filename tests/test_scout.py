@@ -278,6 +278,15 @@ def test_ranked_boards_skip_other_queues_and_sets_stop_at_the_limit_and_read_a_m
     assert riot.fetched == ["M1", "M2", "M3", "M4"]
 
 
+def test_a_page_of_another_set_lends_the_scout_no_comps():
+    comps = [{"name": "Big Ace", "core": ["A1"], "avg_placement": 4.2}]
+    page = {"label": "Patch 1", "selection": {"set": 18}, "comps": comps, "units": {}, "traits": {}}
+
+    assert [comp.name for comp in Meta.of(page, 18).comps] == ["Big Ace"]
+    with pytest.raises(ValueError, match="set 18, not set 19"):
+        Meta.of(page, 19)
+
+
 def test_a_board_is_the_comp_whose_core_it_fields_best_or_an_off_meta_trait_and_carry():
     meta = meta_with(("Big Ace", ["A1", "A2", "A3", "A4", "A5"], 4.2), ("Small", ["A1", "B1"], 4.5))
 
