@@ -37,7 +37,7 @@ def expect_boards(app, boards):
     """The figures beside the tables are those of these boards."""
     places = [board.placement for board in boards]
     expect(app.page.locator("#explore .big")).to_have_text(f"{len(places):,} boards")
-    expect(app.page.locator("#explore dd")).to_have_text(
+    expect(app.page.locator("#explore dd:not(.against)")).to_have_text(
         [
             f"{sum(places) / len(places):.2f}",
             f"{sum(place <= 4 for place in places) / len(places):.0%}",
@@ -135,13 +135,11 @@ def test_a_tables_row_agrees_with_the_item_stats_of_the_build(explorer):
 
 def test_a_click_on_a_row_adds_it_to_the_filters(explorer):
     row(explorer, "Units", "Leviathan").click()
-    show_table(explorer, "Traits")
     row(explorer, "Traits", "4 Storm").click()
 
     expect(explorer.page.locator("#chips .filter-chip")).to_have_text([re.compile("^Leviathan"), re.compile("^Storm")])
     expect(explorer.page.get_by_label("Units of Storm")).to_have_value("4")
     expect(row(explorer, "Units", "Leviathan")).to_have_count(0)
-    expect(table(explorer, "Traits")).to_be_visible()
 
 
 def test_a_clicked_items_name_reads_as_it_does_in_its_row(explorer):
@@ -251,7 +249,6 @@ def test_the_page_tallies_filtered_boards_as_the_build_tallies_every_board(explo
     keep_filter(explorer, "level 9")
     expect_boards(explorer, kept)
     for title, asked in (("Units", tallies["units"]), ("Traits", tallies["traits"])):
-        show_table(explorer, title)
         rows = table(explorer, title).locator("tbody tr")
         cells = [[cell.strip() for cell in row.locator("td:visible").all_inner_texts()][1:3] for row in rows.all()]
         listed = sorted((tally for tally in asked.values() if tally[0] >= max(20, 0.005 * len(kept))), key=lambda tally: -tally[0])
@@ -349,25 +346,61 @@ def test_the_address_keeps_the_filters_and_back_undoes_the_last_one(explorer):
     assert "?" not in explorer.page.url
 
 
+def test_a_filters_figures_stand_beside_those_of_every_board(explorer):
+    against = explorer.page.locator("#explore .against")
+    bars = explorer.page.locator(".finishes li")
+    expect(against).to_have_text(["", "", ""])
+    expect(bars).to_have_count(0)
+
+    keep_filter(explorer, "level 9")
+
+    every = [board.placement for board in explorer.site.boards[0]]
+    kept = [board.placement for board in explorer.site.boards[0] if board.level == 9]
+    top4, wins = ([sum(place <= last for place in places) / len(places) * 100 for places in (kept, every)] for last in (4, 1))
+    expect(against).to_have_text(
+        [f"{sum(kept) / len(kept) - sum(every) / len(every):+.2f}", f"{top4[0] - top4[1]:+.0f}%", f"{wins[0] - wins[1]:+.0f}%"]
+    )
+    expect(against.first.locator("span")).to_have_class("better")
+    expect(bars).to_have_text([f"{kept.count(place) / len(kept):.0%}{place}" for place in range(1, 9)])
+
+
+def shown_tables(app):
+    return app.page.locator(".explore-tables .explore-table:visible caption")
+
+
+TITLES = {title: re.compile(f"^{title}") for title in ("Units", "Items", "Traits")}
+
+
+def test_a_page_with_room_for_the_three_tables_shows_them_without_buttons(explorer):
+    expect(shown_tables(explorer)).to_have_text(list(TITLES.values()))
+    expect(explorer.page.locator(".explore-tabs")).to_be_hidden()
+
+
 @pytest.mark.browser_context_args(viewport={"width": 1280, "height": 900})
-def test_a_page_with_room_for_one_table_shows_the_one_its_button_names(explorer):
-    shown = explorer.page.locator(".explore-table:visible caption")
-    expect(explorer.page.locator(".explore-tabs button:visible")).to_have_text(["Units", "Items", "Traits"])
-    expect(shown).to_have_text([re.compile("^Units")])
-
-    for title in ("Items", "Traits"):
-        show_table(explorer, title)
-        expect(shown).to_have_text([re.compile(f"^{title}")])
-
-
-def test_a_wide_page_shows_units_beside_items_and_traits_in_their_place(explorer):
-    shown = explorer.page.locator(".explore-table:visible caption")
-    both = [re.compile("^Units"), re.compile("^Items")]
-    expect(explorer.page.locator(".explore-tabs button:visible")).to_have_text(["Units", "Items", "Traits"])
-    expect(shown).to_have_text(both)
+def test_a_page_with_room_for_two_tables_shows_units_beside_items_and_traits_in_their_place(explorer):
+    both = [TITLES["Units"], TITLES["Items"]]
+    expect(explorer.page.locator(".explore-tabs button:visible")).to_have_text(list(TITLES))
+    expect(shown_tables(explorer)).to_have_text(both)
 
     show_table(explorer, "Traits")
-    expect(shown).to_have_text(["Traits"])
+    expect(shown_tables(explorer)).to_have_text(["Traits"])
 
     show_table(explorer, "Items")
-    expect(shown).to_have_text(both)
+    expect(shown_tables(explorer)).to_have_text(both)
+
+
+@pytest.mark.browser_context_args(viewport={"width": 900, "height": 900})
+def test_a_page_with_room_for_one_table_shows_the_one_its_button_names(explorer):
+    for title, caption in TITLES.items():
+        show_table(explorer, title)
+        expect(shown_tables(explorer)).to_have_text([caption])
+
+
+def test_the_explorer_takes_the_width_of_the_list_and_the_next_tab_gives_it_back(explorer):
+    width = explorer.page.viewport_size["width"]
+    assert explorer.detail.bounding_box()["width"] == width
+
+    explorer.tab("Comps")
+
+    assert explorer.detail.bounding_box()["width"] < width
+    expect(explorer.page.locator("#divider")).to_be_visible()

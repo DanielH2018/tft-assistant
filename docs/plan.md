@@ -1195,15 +1195,18 @@ a trait only it has, `Akali (True Damage)`, in its rows, its filters and its sug
 name still finds one of them. A text that is the whole name of a unit, an item or a trait finds
 that one, a unit before an item before a trait when two have the name. Any other text finds the
 first of the three, in that order, whose name holds it. A filter that names nothing is struck through and
-ignored. The side panel shows the boards that pass, with their average placement, top 4 and win
-rates. The page has three tables, Units, Items and Traits, under a row of three buttons. A row gives its play rate under the
+ignored. The Explorer has no list, so its filters and figures lie across the top of the page and the
+tables take its whole width. The figures are the number of boards that pass, their average placement, and
+their top 4 and win rates. With a filter, each stands beside its distance from every board of the
+selection, and eight bars show how often the boards finish at each place. A phone leaves the bars out. The page has three tables, Units, Items and Traits, and a row of buttons that choose between them. A row gives its play rate under the
 filter, its placement, its delta, top 4, win and the number of boards. The delta compares the
 boards that hold the row's thing with the boards that pass without it. A thing on most boards is
 most of the average, so a delta from that average would come out near zero.
 The names switch hides a row's name and leaves its picture, here and in the Items tab's table of
-holders; the hover card still names it. A trait keeps its name: its picture alone does not tell one trait from another. The items table has the kind buttons of the Items tab's stats, and an item too rare for a row there is under Other. Both tables open on Craftable, the items a player chooses to build. The units and the items tables stand side by side in a page with room for two, and both their
-buttons are lit. The Traits button puts the traits table in their place. A narrower page shows the one
-table its button names. The star levels table is short, so it sits in the list pane under the figures.
+holders; the hover card still names it. A trait keeps its name: its picture alone does not tell one trait from another. The items table has the kind buttons of the Items tab's stats, and an item too rare for a row there is under Other. Both tables open on Craftable, the items a player chooses to build. All three stand side by side in a page with room for them, and the buttons go. With room for two, the
+units and the items do and both their buttons are lit, and the Traits button puts the traits table in their
+place. A narrower page shows the one table its button names. The star levels table is short, so it sits
+beside the figures.
 A phone shows one table of the four, under a button for each. A click on a row adds it as a filter, and a column sorts both ways. The units table leaves out a unit
 the filters name: it is on every board that passes, so its row would say nothing. With units in
 the filters, a switch limits the items table to the items those units hold. Two or more units each
