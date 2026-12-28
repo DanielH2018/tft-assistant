@@ -211,6 +211,21 @@ def test_one_unit_in_the_filters_lists_its_stars_and_the_items_it_holds(explorer
     expect(row(explorer, "Items", "Stone Plate")).to_be_visible()
 
 
+def test_two_units_in_the_filters_each_have_a_row_for_the_same_item(explorer):
+    keep_filter(explorer, "pip")
+    keep_filter(explorer, "cinder")
+    both = [board for board in explorer.site.boards[0] if {"Pip", "Cinder"} <= {unit.character_id for unit in board.units}]
+
+    for name in ("Pip", "Cinder"):
+        holding = [board for board in both if any(unit.character_id == name and holds(unit, "Longshot") for unit in board.units)]
+        shown = row(explorer, "Items by unit", f"{name}: Longshot")
+        expect(shown).to_have_text(re.compile(f"Longshot.*{name}", re.DOTALL))
+        expect(shown.locator("td:visible").nth(6)).to_have_text(f"{len(holding):,}")
+
+    explorer.page.get_by_text("Items on these units only").click()
+    expect(row(explorer, "Items", "Longshot")).to_be_visible()
+
+
 def test_the_page_says_when_the_boards_do_not_load(app):
     app.page.route("**/explorer/*", lambda route: route.fulfill(status=404))
 

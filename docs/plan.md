@@ -1204,8 +1204,10 @@ The names switch hides a row's name and leaves its picture, here and in the Item
 holders; the hover card still names it. A trait keeps its name: its picture alone does not tell one trait from another. The items table has the kind buttons of the Items tab's stats, and an item too rare for a row there is under Other. Both tables open on Craftable, the items a player chooses to build. The units and the items tables stand side by side in a page with room for two. A narrower page shows
 one, and two buttons choose it. The traits table and the star levels table are short, so they sit in
 the list pane under the figures. A phone shows one table of the four, under a button for each. A click on a row adds it as a filter, and a column sorts both ways. The units table leaves out a unit
-the filters name: it is on every board that passes, so its row would say nothing. With one unit in the
-filters, a switch limits the items table to the items that unit holds.
+the filters name: it is on every board that passes, so its row would say nothing. With units in
+the filters, a switch limits the items table to the items those units hold. Two or more units each
+have a row of their own for an item, so an item that both hold shows how it does on each. The least
+number of boards applies to each row.
 
 A switch splits the units table by star level, a row for each. A search box above the tables finds
 their rows by name. A table shows its first 40 rows and a last row that opens the rest.

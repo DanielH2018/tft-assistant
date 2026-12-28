@@ -22,17 +22,17 @@ const EXPLORE_SHARE = 0.005;
 const EXPLORE_ROWS = 40;
 const FLOORS = [20, 50, 100, 200, 500, 1000];
 const rowFloor = (total) => state.exploreFloor ?? Math.max(EXPLORE_BOARDS, EXPLORE_SHARE * total[0]);
-// The tallies of the boards that pass every condition. `holder` limits the items to the ones that
-// unit holds, `starred` is the unit whose star levels are counted, and `split` counts each star level
+// The tallies of the boards that pass every condition. `holders` limits the items to the ones those
+// units hold and counts each unit's own, under a key such as "Unit|Item". `starred` is the unit whose star levels are counted, and `split` counts each star level
 // of a unit on its own, under a key such as "2 Unit".
-function exploreStats(boards, conditions, holder, starred, split) {
+function exploreStats(boards, conditions, holders, starred, split) {
   const tests = conditions.map((condition) => boardTest(boards, condition));
   const all = new Tally(boards, 1);
   const units = new Tally(boards, boards.units.length * 8);
-  const items = new Tally(boards, boards.items.length);
+  const items = new Tally(boards, boards.items.length * Math.max(1, holders.length));
   const traits = new Tally(boards, boards.traits.length);
   const levels = new Tally(boards, 64);
-  const holding = holder === null ? null : boards.units.indexOf(holder);
+  const places = boards.units.map((id) => holders.indexOf(id));
   const counted = boards.units.indexOf(starred);
   const { unitsAt, unit, stars, itemsAt, item, traitsAt, trait } = boards;
   for (let board = 0; board < boards.count; board += 1) {
@@ -41,15 +41,16 @@ function exploreStats(boards, conditions, holder, starred, split) {
     for (let at = unitsAt[board]; at < unitsAt[board + 1]; at += 1) {
       units.add(unit[at] * 8 + (split ? stars[at] : 0), board);
       if (unit[at] === counted) levels.add(stars[at], board);
-      if (holding !== null && unit[at] !== holding) continue;
-      for (let held = itemsAt[at]; held < itemsAt[at + 1]; held += 1) items.add(item[held], board);
+      const place = holders.length ? places[unit[at]] : 0;
+      if (place < 0) continue;
+      for (let held = itemsAt[at]; held < itemsAt[at + 1]; held += 1) items.add(place * boards.items.length + item[held], board);
     }
     for (let at = traitsAt[board]; at < traitsAt[board + 1]; at += 1) traits.add(trait[at], board);
   }
   return {
     all: all.row(0),
     units: units.byKey((number) => `${split ? `${number % 8} ` : ""}${boards.units[number >> 3]}`),
-    items: items.byKey((number) => boards.items[number]),
+    items: items.byKey((number) => (holders.length ? `${holders[Math.floor(number / boards.items.length)]}|` : "") + boards.items[number % boards.items.length]),
     traits: traits.byKey((number) => `${boards.traits[number][1]} ${boards.traits[number][0]}`),
     levels: levels.byKey((number) => number),
   };
@@ -124,14 +125,14 @@ export function renderExplorer() {
     el("detail").innerHTML = shell(`<p class="empty">${why}</p>`);
     return;
   }
-  // With one unit in the filters, the items table can list what that unit holds.
+  // With units in the filters, the items table can list what each of them holds.
   const one = [...new Set(conditions.filter((condition) => condition.kind === "unit" || condition.kind === "holds").map((condition) => condition.unit))];
-  const holder = one.length === 1 && state.exploreHolder ? one[0] : null;
-  const { all, units: fielded, items, traits, levels } = counts ? statsOf(boards, conditions, holder, one[0] ?? null, state.exploreSplit) : openingStats();
+  const holders = state.exploreHolder ? one : [];
+  const { all, units: fielded, items, traits, levels } = counts ? statsOf(boards, conditions, holders, one[0] ?? null, state.exploreSplit) : openingStats();
   if (!one.length && state.exploreTable === "stars") state.exploreTable = "units";
   document.body.dataset.exploring = state.exploreTable;
-  const whose = one.length === 1
-    ? `<label class="switch" ${tipOf("On: only the items that unit holds. Off: the items any unit on the board holds.")}><input id="explore-holder" type="checkbox" ${state.exploreHolder ? "checked" : ""}><i></i>Items on ${esc(unitName(one[0]))} only</label>`
+  const whose = one.length
+    ? `<label class="switch" ${tipOf("On: only the items the filters' units hold, each unit with rows of its own. Off: the items any unit on the board holds.")}><input id="explore-holder" type="checkbox" ${state.exploreHolder ? "checked" : ""}><i></i>Items on ${one.length === 1 ? esc(unitName(one[0])) : "these units"} only</label>`
     : "";
   const every = s.explorer_opening.all[0];
   // A key such as "4 Trait" or "2 Unit": its thing, after its number.
@@ -154,17 +155,26 @@ export function renderExplorer() {
        <dl><dt>Average placement</dt><dd>${(all[1] / all[0]).toFixed(2)}</dd><dt>Top 4</dt><dd>${pct(all[2] / all[0])}</dd><dt>Win</dt><dd>${pct(all[3] / all[0])}</dd></dl>${whose}</div>${short}`
     : `<div class="explore-figures"><p class="big">No board</p><p class="note">No board of ${every.toLocaleString()} passes every filter.</p></div>`;
   // The kind buttons of the Items tab's stats. An item too rare for a row there is under "Other".
+  const itemOf = (key) => key.slice(key.indexOf("|") + 1);
+  const holderOf = (key) => key.slice(0, key.indexOf("|"));
   const kindOf = new Map((s.item_stats || []).map((stat) => [stat.item, stat.kind]));
-  const ofKind = new Map([...items].filter(([item]) => state.exploreKind === null || (kindOf.get(item) || "other") === state.exploreKind));
+  const ofKind = new Map([...items].filter(([key]) => state.exploreKind === null || (kindOf.get(itemOf(key)) || "other") === state.exploreKind));
   const kindButtons = `<span class="stat-kinds">${KINDS.map(([kind, label]) => `<button data-explore-kind="${kind || ""}" class="${kind === state.exploreKind ? "on" : ""}">${label}</button>`).join("")}</span>`;
   const unitTable = state.exploreSplit
     ? { name: (key) => `${unitName(thingOf(key))} ${starsAt(key)}`, show: (key) => `${unitTile(thingOf(key), "s")}<span class="row-name">${esc(unitName(thingOf(key)))}</span><span class="row-stars">${starsAt(key)}</span>`, ask: (key) => `${parseInt(key, 10)} star ${unitName(thingOf(key))}` }
     : { name: unitName, show: (id) => `${unitTile(id, "s")}<span class="row-name">${esc(unitName(id))}</span>`, ask: unitName };
-  const itemTable = { name: itemName, show: (item) => `${itemIcon(item)}<span class="row-name">${esc(itemName(item))}</span>`, ask: (item) => (holder ? `${unitName(holder)}: ${itemName(item)}` : itemName(item)) };
+  const itemTable = {
+    name: (key) => (holders.length > 1 ? `${itemName(itemOf(key))} ${unitName(holderOf(key))}` : itemName(itemOf(key))),
+    show: (key) => {
+      const [tile, holder] = holders.length > 1 ? [unitTile(holderOf(key), "s"), `<span class="row-holder row-name">${esc(unitName(holderOf(key)))}</span>`] : ["", ""];
+      return `${itemIcon(itemOf(key))}${tile}<span class="row-name">${esc(itemName(itemOf(key)))}</span>${holder}`;
+    },
+    ask: (key) => (holders.length ? `${unitName(holderOf(key))}: ${itemName(itemOf(key))}` : itemName(key)),
+  };
   const tables = all[0]
     ? `<div class="explore-box">${toolsHtml(one.length === 1)}<div class="explore-tables">
         ${exploreTable({ key: "units", title: "Units", counts: units, total: all, ...unitTable })}
-        ${exploreTable({ key: "items", title: `${holder ? `Items on ${esc(unitName(holder))}` : "Items"}${kindButtons}`, counts: ofKind, total: all, ...itemTable })}
+        ${exploreTable({ key: "items", title: `${holders.length > 1 ? "Items by unit" : holders.length ? `Items on ${esc(unitName(holders[0]))}` : "Items"}${kindButtons}`, counts: ofKind, total: all, ...itemTable })}
       </div></div>`
     : `<p class="empty">Remove a filter to see boards.</p>`;
   el("detail").innerHTML = shell(tables);
