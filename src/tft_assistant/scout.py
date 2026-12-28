@@ -351,7 +351,14 @@ class Meta:
     trait_names: Mapping[str, str]
 
     @classmethod
-    def of(cls, snapshot: Mapping[str, Any]) -> Meta:
+    def of(cls, snapshot: Mapping[str, Any], set_number: int) -> Meta:
+        """The snapshot's comps and names.
+
+        Raises:
+            ValueError: the snapshot is of another set, whose comps say nothing about this one.
+        """
+        if (found := snapshot["selection"]["set"]) != set_number:
+            raise ValueError(f"the source page is of set {found}, not set {set_number}")
         return cls(
             snapshot["label"],
             tuple(MetaComp(c["name"], frozenset(c["core"]), c["avg_placement"]) for c in snapshot["comps"] if c["core"]),

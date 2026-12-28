@@ -164,6 +164,13 @@ def daily(url: str, cache_name: str) -> Any:
     return json.loads(cached.read_bytes())
 
 
+def forget(pattern: str, *, keep: str) -> None:
+    """Delete the cached files that match `pattern`, but for those whose name starts with `keep`."""
+    for cached in CACHE_DIR.glob(pattern):
+        if not cached.name.startswith(keep):
+            cached.unlink()
+
+
 def document(channel: str = "latest") -> dict[str, Any]:
     """Community Dragon's TFT document."""
     return daily(DOCUMENT_URL.format(channel=channel), f"cdragon-{channel}.json")
@@ -173,6 +180,27 @@ def planner_codes(mutator: str, channel: str = "latest") -> dict[str, int]:
     """The number Riot's team planner gives each unit of one set; empty for a set the file lacks."""
     table = daily(PLANNER_URL.format(channel=channel), f"cdragon-planner-{channel}.json")
     return {entry["character_id"]: entry["team_planner_code"] for entry in table.get(mutator, [])}
+
+
+def of_set(document: Mapping[str, Any], mutator: str) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
+    """Community Dragon's entry for one set, and the item records it lists: the one reading of a set's data.
+
+    The document holds every set at once, and an item record does not say which set its numbers
+    are of. So a record the set does not list is not read, and a set the document lacks has no
+    entry and no record. Its numbers and texts stay empty until the document describes it.
+    """
+    entry = next((entry for entry in document["setData"] if entry["mutator"] == mutator), None)
+    listed = set(entry["items"]) if entry else set()
+    return entry, [item for item in document["items"] if item["apiName"] in listed]
+
+
+def _described(records: Iterable[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """The record of each name that has a text, a standard item's before any other's."""
+    described: dict[str, dict[str, Any]] = {}
+    for item in sorted(records, key=lambda item: not item["apiName"].startswith("TFT_Item_")):
+        if item.get("desc"):
+            described.setdefault((item.get("name") or "").lower(), item)
+    return described
 
 
 def _emblem_trait(item: dict[str, Any], traits: Iterable[Trait]) -> str | None:
@@ -313,10 +341,9 @@ class StaticData:
         defensive, offensive = set(defensive_components), set(offensive_components)
         artifact_starts = tuple(artifact_prefixes)
         planner = planner or {}
-        found = [entry for entry in source["setData"] if entry["mutator"] == mutator]
-        if not found:
+        entry, records = of_set(source, mutator)
+        if entry is None:
             raise KeyError(f"no {mutator!r} in the document; it has {sorted(e['mutator'] for e in source['setData'])}")
-        entry = found[0]
         traits = {}
         for trait in entry["traits"]:
             effects = sorted(trait["effects"], key=lambda effect: effect["minUnits"])
@@ -345,13 +372,8 @@ class StaticData:
             )
             for unit in entry["champions"]
         }
-        records = [item for item in source["items"] if item["apiName"] in set(entry["items"])]
         by_name = {(item.get("name") or "").lower(): item["apiName"] for item in records}
-        # The record of each name that has a text, a standard item's before a past set's.
-        described: dict[str, dict[str, Any]] = {}
-        for item in sorted(source["items"], key=lambda item: not item["apiName"].startswith("TFT_Item_")):
-            if item.get("desc"):
-                described.setdefault((item.get("name") or "").lower(), item)
+        described = _described(records)
         built_from = {part for item in records for part in item.get("composition") or ()}
         items = {
             item["apiName"]: Item(

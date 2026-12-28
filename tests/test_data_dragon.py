@@ -1,3 +1,6 @@
+import json
+
+from tft_assistant import data_dragon, static_data
 from tft_assistant.data_dragon import TRAIT_BOARDS, Observed, roster
 
 
@@ -71,21 +74,68 @@ COMMUNITY = {
     ],
     "items": [{"apiName": "I_Stone", "name": "Stoneplate", "composition": ["I_Vest", "I_Vest"], "desc": "Blocks.", "effects": {"Armor": 50}}],
 }
+COMMUNITY["setData"][1]["items"] = ["I_Stone"]
 
 
-def test_a_data_dragon_roster_takes_recipes_from_community_dragon_and_traits_and_places_from_elsewhere():
+def test_a_data_dragon_roster_takes_recipes_from_community_dragon_and_traits_from_the_boards():
     seen = Observed.of([match((["U_Ahri"], [tally("T_Mage", 2, 1)]))] * TRAIT_BOARDS)
 
     static = roster("16.23.1", FILES, COMMUNITY, seen, "TFTSet19")
 
     ahri = static.units["U_Ahri"]
-    assert (ahri.traits, ahri.attack_range, ahri.role, ahri.cost) == (("T_Mage",), 4, "APCarry", 4)
+    assert (ahri.traits, ahri.cost) == (("T_Mage",), 4)
     assert ahri.icon == "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-champion/U_Ahri.png"
     newcomer = static.units["U_New"]
     assert (newcomer.traits, newcomer.attack_range, newcomer.playable) == ((), 0.0, True)
     stone = static.items["I_Stone"]
-    assert (stone.components, stone.description, stone.stats) == (("I_Vest", "I_Vest"), "Blocks.", "+50 Armor")
+    assert stone.components == ("I_Vest", "I_Vest")
     assert (static.augments["A_Gold"].description, static.mutator) == ("Gain 10 gold.", "TFTSet19")
+
+
+def _of_set(document, mutator):
+    """What a set's roster says of one item and one unit, the numbers and words a set defines."""
+    static = roster("16.23.1", FILES, document, Observed(), mutator)
+    stone, ahri = static.items["I_Stone"], static.units["U_Ahri"]
+    return stone.description, stone.stats, ahri.attack_range, ahri.role
+
+
+def test_a_set_change_takes_the_old_sets_numbers_away_and_brings_the_new_sets_in():
+    old = ("Blocks.", "+50 Armor", 4, "APCarry")
+    assert _of_set(COMMUNITY, "TFTSet18") == old
+    assert _of_set(COMMUNITY, "TFTSet19") == ("", "", 0.0, None)
+
+    # The document comes to describe the new set, and its record of the item changes with it.
+    described = {
+        "setData": [*COMMUNITY["setData"], {"mutator": "TFTSet19", "items": ["I_Stone"], "champions": [{"name": "Ahri", "stats": {"range": 3}, "role": "APTank"}]}],
+        "items": [{**COMMUNITY["items"][0], "desc": "Blocks more.", "effects": {"Armor": 60}}],
+    }
+
+    assert _of_set(described, "TFTSet19") == ("Blocks more.", "+60 Armor", 3, "APTank")
+
+
+def test_a_record_the_set_does_not_list_lends_an_item_no_numbers():
+    records = [
+        {"apiName": "TFT_Item_FreeStone", "name": "Stoneplate", "desc": "Free.", "effects": {"Armor": 30}},
+        {"apiName": "TFT_Item_Stone", "name": "Stoneplate", "desc": "Blocks.", "effects": {"Armor": 60}},
+    ]
+    document = {"setData": [{"mutator": "TFTSet19", "items": ["TFT_Item_Stone"], "champions": []}], "items": records}
+
+    stone = roster("16.23.1", FILES, document, Observed(), "TFTSet19").items["I_Stone"]
+
+    assert (stone.description, stone.stats) == ("Blocks.", "+60 Armor")
+
+
+def test_the_files_of_an_older_version_are_deleted_once_the_newest_are_in(monkeypatch, tmp_path):
+    monkeypatch.setattr(static_data, "CACHE_DIR", tmp_path)
+    (tmp_path / "ddragon-versions.json").write_text(json.dumps(["2.1.1"]))
+    for name in data_dragon.FILES:
+        (tmp_path / f"ddragon-1.9.1-{name}.json").write_text("{}")
+        (tmp_path / f"ddragon-2.1.1-{name}.json").write_text("{}")
+
+    data_dragon.documents()
+
+    kept = sorted(path.name for path in tmp_path.iterdir())
+    assert kept == sorted(["ddragon-versions.json", *(f"ddragon-2.1.1-{name}.json" for name in data_dragon.FILES)])
 
 
 def test_an_augments_text_has_no_markup():

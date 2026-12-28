@@ -34,23 +34,26 @@ REQUESTS_PER_HOUR = 3000
 
 
 class Windows:
-    """Each player's match IDs, as `match_window` read them, one JSON line per player."""
+    """Each player's match IDs, as `match_window` read them for a set, one JSON line per player.
+
+    A window spans one set. The file is written with the lines of the set being read alone.
+    """
 
     def __init__(self, path: Path = CACHE_DIR / "windows.jsonl") -> None:
         self._path = path
-        self._ids: dict[str, list[str]] = {}
-        if path.exists():
-            for line in path.read_text().splitlines():
-                kept = json.loads(line)
-                self._ids[kept["puuid"]] = kept["ids"]
+        lines = path.read_text().splitlines() if path.exists() else []
+        self._kept: dict[str, dict[str, Any]] = {kept["puuid"]: kept for kept in map(json.loads, lines)}
 
     def ids(self, client: RiotClient, identity: Identity, game_set: GameSet, games: int) -> list[str]:
-        if identity.puuid not in self._ids:
-            self._ids[identity.puuid] = match_window(client, identity, game_set, games)
+        if self._kept.get(identity.puuid, {}).get("set") != game_set.number:
+            window = match_window(client, identity, game_set, games)
+            self._kept = {puuid: kept for puuid, kept in self._kept.items() if kept.get("set") == game_set.number}
+            self._kept[identity.puuid] = {"puuid": identity.puuid, "set": game_set.number, "ids": window}
             self._path.parent.mkdir(parents=True, exist_ok=True)
-            with self._path.open("a") as out:
-                out.write(json.dumps({"puuid": identity.puuid, "ids": self._ids[identity.puuid]}) + "\n")
-        return self._ids[identity.puuid]
+            partial = self._path.with_name(f"{self._path.name}.partial")
+            partial.write_text("".join(json.dumps(kept) + "\n" for kept in self._kept.values()))
+            partial.replace(self._path)
+        return self._kept[identity.puuid]["ids"]
 
 
 @dataclass(frozen=True)
