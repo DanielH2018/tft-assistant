@@ -7,9 +7,6 @@ import httpx
 from tft_assistant import patch_notes
 from tft_assistant.patch_notes import parse, published
 
-NOTES = "https://teamfighttactics.leagueoflegends.com/en-us/news/game-updates/teamfight-tactics-patch-{}/"
-
-
 def article(slug, published_at):
     return {
         "title": slug,
@@ -32,8 +29,8 @@ def test_a_page_gives_each_patch_with_the_time_its_notes_came_out():
     )
 
     assert parse(html) == (
-        ("19.1", datetime(2026, 12, 1, 19, tzinfo=UTC), NOTES.format("19-1")),
-        ("19.2", datetime(2026, 12, 15, 19, tzinfo=UTC), NOTES.format("19-2")),
+        ("19.1", datetime(2026, 12, 1, 19, tzinfo=UTC)),
+        ("19.2", datetime(2026, 12, 15, 19, tzinfo=UTC)),
     )
 
 
@@ -68,6 +65,6 @@ def test_the_page_is_fetched_when_the_copy_is_old_and_a_failed_fetch_keeps_the_c
         ),
     )
 
-    assert [name for name, _, _ in (*first, *kept, *emptied)] == ["19.1"] * 3
-    assert [name for name, _, _ in renewed] == ["19.2"]
+    assert [name for name, _ in (*first, *kept, *emptied)] == ["19.1"] * 3
+    assert [name for name, _ in renewed] == ["19.2"]
     assert published(19, cache=tmp_path / "never-fetched", fetch=down) == ()

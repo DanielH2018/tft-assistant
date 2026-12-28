@@ -13,7 +13,6 @@ from tft_assistant.serve import dev_server, server
 @pytest.mark.parametrize(
     ("tab", "heading"),
     [
-        ("Meta", "Meta read · Patch 99.2"),
         ("Items", "Item groups"),
         ("Planner", "Planner"),
         ("Augments", "High Water"),

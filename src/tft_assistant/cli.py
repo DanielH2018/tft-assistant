@@ -18,7 +18,6 @@ from tft_assistant.crawl import MIN_PLAYERS, crawl
 from tft_assistant import academy, explorer
 from tft_assistant.edits import Edits
 from tft_assistant.icons import mirror
-from tft_assistant.meta import LastPatch, meta_read
 from tft_assistant.refresh import refresh
 from tft_assistant.riot import CRAWLED_PLATFORMS, RiotClient, load_key
 from tft_assistant.serve import dev_server, server
@@ -152,8 +151,6 @@ def build_page(store: Store, set_number: int, out: Path) -> None:
     started = game_set.patch_at(now)
     if started and started != live.name:
         print(f"Patch {started} waits: it has {held(game_set.selection(patch=started))} boards, and the page moves to it at {MIN_BOARDS}")
-    previous = game_set.patch_before(live)
-    live_snapshot, live_report, last_patch = None, None, None
     ids = CompIds()
     for label, patch, standing in game_set.standing_selections(now, live):
         selection = store.capped(standing, MAX_MATCHES)
@@ -184,13 +181,7 @@ def build_page(store: Store, set_number: int, out: Path) -> None:
             )
         )
         snapshots[-1] |= explorer.write(found, snapshots[-1], out)
-        if standing == game_set.selection(patch=live.name):
-            live_snapshot, live_report = snapshots[-1], report
-        elif live_report and previous and standing == game_set.selection(patch=previous.name):
-            last_patch = LastPatch(label, len(found), live_report.count(found))
         print(f"built {label}: {len(found)} boards, {len(snapshots[-1]['comps'])} comps")
-    if live_snapshot is not None:
-        live_snapshot["meta"] = meta_read(live_snapshot, last_patch, live)
     explorer.prune(out, [snapshot["explorer"] for snapshot in snapshots])
     print(mirror(snapshots, out))
     print(f"wrote {build_site(snapshots, out)}")

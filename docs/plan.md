@@ -183,7 +183,7 @@ midnight UTC of the day the notes come out. The matches between the two moments 
 so they count toward neither. They stay in the store and in the selection of every stored match.
 
 The page moves to a new patch once that patch has started and has 1,000 boards
-(`sets.GameSet.live_patch`). Until then the live patch is the old one: the menu, the Meta tab and
+(`sets.GameSet.live_patch`). Until then the live patch is the old one: the menu and
 every figure name it, and its last 24 hours and 3 days are the ones before its end. Until 0.2.56
 a patch started at midnight UTC of the day of its notes. In a replay of patch 19.2, 98% of the
 boards counted as the new patch were the old one's at first, and 43% a day after North America
@@ -288,7 +288,7 @@ What each figure counts:
 | Figure | Boards |
 |---|---|
 | a comp's boards, play rate, average placement, tier, top 4, win rate, level-adjusted average, trend | every board |
-| the selection's board count and unclassified share, risers and fallers, item stats, item groups, the explorer | every board |
+| the selection's board count and unclassified share, item stats, item groups, the explorer | every board |
 | everything else read from a comp's boards, from its core and its name to its subcomps and its categories | full boards |
 
 The figures of the last row say what the comp looks like, and a board that is not full does not
@@ -352,32 +352,6 @@ standard errors apart, and otherwise the change is within noise.
 The comp list has a Trend column, in points of play rate, with an arrow for a clear direction,
 and it sorts by that change. A comp's page shows the same figure and a line of its play rate
 by day, for each day with 200 boards.
-
-### The Meta tab
-
-The Meta tab is a read of the live patch, as *Selecting data* defines it
-(`meta.py`). The build puts it on the live patch's snapshot, so the tab shows it whatever
-the list selects, and a click on a comp opens that comp on the live patch.
-
-- **Strongest comps** lists the comps of tier S and A, the best average placement first. The
-  ones on under 1% of the boards (`meta.RARE_SHARE`) come after the others, below a "Rarely
-  played" divider and in the same order. It fills the list pane, and the movers fill the detail
-  pane.
-- **Rising and falling comps** list at most 5 comps each, by the change in play rate. Against
-  the previous patch, a comp moves when its play rate changed by the same 2-standard-error rule
-  the trend uses (`context.direction`). Its earlier play rate is the share of the previous
-  patch's boards that join it, by the rule of step 8 above (`comps.CompReport.count`). A build
-  counts them when it analyses the previous patch, and keeps nothing for the next build. The
-  comps found on the previous patch play no part: a comp whose core changed size had no partner
-  among them, so K/DA Ahri read as new on patch 19.2 when it had risen from 0.9% to 9.3%.
-- **New comps** are the ones that clearly rose from under 0.25% of the previous patch's boards
-  (`meta.NEW_SHARE`), the smallest share the first clustering finds a group on. A new comp is not
-  among the risers.
-- **Without a previous patch** in the set's calendar, or when its snapshot has too few boards,
-  a comp moves by its trend. When no comp has a trend either, the tab says so rather
-  than calling every change noise.
-- **The patch notes** link is the calendar entry's `notes`, or Riot's list of patch notes when
-  the entry names none.
 
 ### How item groups are derived
 

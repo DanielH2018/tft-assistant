@@ -19,7 +19,6 @@ LIMITS = {
     "next comp by arrow key": (275_000, 6, 5, 1_250),
     "filter the comps": (200_000, 3, 5, 1_150),
     "clear the filter": (170_000, 3, 5, 1_250),
-    "open Meta": (1_000, 3, 5, 500),
     "open Items": (3_500, 10, 10, 1_050),
     "open Augments": (1_000, 4, 5, 1_000),
     "open Explorer": (65_000, 5, 20, 1_800),
