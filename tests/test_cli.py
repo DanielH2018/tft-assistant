@@ -59,12 +59,12 @@ def _page(store, static, tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    ("new_matches", "shown", "baseline", "waits"),
-    [(124, "19.1", {"kind": "none"}, ["Patch 19.2 waits: it has 992 boards, and the page moves to it at 1000"]), (125, "19.2", {"kind": "patch", "label": "Patch 19.1"}, [])],
+    ("new_matches", "shown", "waits"),
+    [(124, "19.1", ["Patch 19.2 waits: it has 992 boards, and the page moves to it at 1000"]), (125, "19.2", [])],
     ids=["992 boards", "1,000 boards"],
 )
 def test_the_page_stays_on_the_old_patch_until_the_new_one_has_1000_boards(
-    planted_boards, planted_static, tmp_path, monkeypatch, capsys, new_matches, shown, baseline, waits
+    planted_boards, planted_static, tmp_path, monkeypatch, capsys, new_matches, shown, waits
 ):
     """Comp A has 110 of each 210 new boards and 50 of each 150 old ones.
 
@@ -81,13 +81,8 @@ def test_the_page_stays_on_the_old_patch_until_the_new_one_has_1000_boards(
     first, *others = _page(store, planted_static, tmp_path, monkeypatch)
 
     assert (first["label"], first["boards"]) == (f"Patch {shown}", 1000)
-    assert (first["meta"]["patch"], first["meta"]["baseline"]) == (shown, baseline)
     assert shown == "19.2" or not any("19.2" in snapshot["label"] for snapshot in others)
     assert [line for line in capsys.readouterr().out.splitlines() if "waits" in line] == waits
-    if shown == "19.2":
-        before, after = (sum(board.units[0].character_id == "A1" for board in boards) / 1000 for boards in (old, new))
-        comp_a, riser = first["comps"][0], first["meta"]["risers"][0]
-        assert (riser["id"], comp_a["share"], riser["share_change"]) == (comp_a["id"], after, pytest.approx(after - before))
 
 
 def test_a_comp_has_one_name_in_the_lists_of_a_patch_and_from_build_to_build_until_it_stops_fitting(

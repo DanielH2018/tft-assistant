@@ -134,16 +134,6 @@ def test_a_short_board_that_is_like_no_comp_is_in_none(report, planted_boards, p
     assert (after.boards, after.unclassified) == (212, pytest.approx(22 / 212))
 
 
-def test_a_report_counts_another_patchs_boards_toward_its_own_comps(report, planted_boards):
-    """The other patch holds 30 of comp A's boards and the short and unlike ones, and none of comp B's."""
-    own = report.count(planted_boards)
-    others = [board for board in planted_boards if board.units[0].character_id not in ("A1", "B1")]
-    before = report.count([*planted_boards[:30], *others])
-
-    assert [(played.boards, played.avg_placement) for played in own] == [(comp.boards, pytest.approx(comp.avg_placement)) for comp in report.comps]
-    assert [(played.boards, played.avg_placement) for played in before] == [(30, pytest.approx(2.0)), (0, None)]
-
-
 def test_flex_units_played_together_are_a_package_and_packages_never_played_together_share_a_slot(report):
     comp_a, comp_b = report.comps
 
@@ -155,7 +145,7 @@ def test_flex_units_played_together_are_a_package_and_packages_never_played_toge
 def test_too_few_boards_for_any_group_have_no_comp(planted_boards, planted_static, held):
     found = find_comps(planted_boards[:held], planted_static)
 
-    assert (found.comps, found.boards, found.count(planted_boards)) == ((), held, ())
+    assert (found.comps, found.boards) == ((), held)
 
 
 def test_boards_that_resemble_no_comp_are_unclassified(report):

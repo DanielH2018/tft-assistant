@@ -114,15 +114,7 @@ body:not(.adjusted) :is(.c-adj, .adj) { display: none; }
 body[data-view="items"] :is(#switches, #head, #comps, #roster), body[data-view="comps"] :is(#slams, #roster),
 body[data-view="planner"] :is(#filters, #switches, #head, #comps, #slams),
 body[data-view="explorer"] :is(#switches, #head, #comps, #slams, #roster), body:not([data-view="explorer"]) #explore,
-body[data-view="augments"] :is(#switches, #head, #comps, #slams, #roster), body:not([data-view="augments"]) #augments,
-body[data-view="meta"] :is(.bar, #switches, #head, #comps, #slams, #roster, #health), body:not([data-view="meta"]) #meta { display: none; }
-#meta { flex: 1; overflow: auto; padding: 8px 10px 10px; }
-#meta .meta-table { width: 100%; }
-.meta-table td { padding: 3px 6px; vertical-align: middle; }
-.meta-table .meta-core { white-space: nowrap; }
-.meta-table .divider { cursor: default; background: none !important; }
-.meta-table .divider td { padding-top: 14px; color: var(--muted); font-size: 12px; font-weight: 700; }
-#sheet .stats a { color: var(--blue); }
+body[data-view="augments"] :is(#switches, #head, #comps, #slams, #roster), body:not([data-view="augments"]) #augments { display: none; }
 #augments { flex: 1; overflow: auto; padding: 4px 0 10px; }
 #augments .stat-kinds { padding: 0 10px; }
 #augments ol { list-style: none; margin: 0; padding: 0; }
@@ -547,7 +539,7 @@ table.stats tbody tr.picked { background: var(--surface0); }
   main { order: 4; padding: 12px 12px 24px; overflow: visible; }
   #health { order: 5; }
   #version { order: 6; position: static; padding: 0 10px 10px; }
-  :is(#comps, #meta, #augments, #explore, #roster, #slams) { flex: none; overflow: visible; }
+  :is(#comps, #augments, #explore, #roster, #slams) { flex: none; overflow: visible; }
   /* The planner's units come straight after the board and the traits they fill. */
   body[data-view="planner"] :is(main, #sheet, .flow) { display: contents; }
   body[data-view="planner"] main :is(header, .flow > section) { order: 4; flex: none; margin: 0 12px; }
@@ -605,12 +597,12 @@ table.stats tbody tr.picked { background: var(--surface0); }
 
   .explore-tables { grid-template-columns: minmax(0, 1fr); }
   :is(.stats, .explore-table) :is(td, th) { position: static; padding-left: 3px; padding-right: 3px; }
-  .explore-table:not(.meta-table) td { font-size: 14px; }
-  :is(#head > *, #version, .stats-title, .slam b, .stats th, .explore-table caption, .meta-table .tier),
+  .explore-table td { font-size: 14px; }
+  :is(#head > *, #version, .stats-title, .slam b, .stats th, .explore-table caption),
   :is(.stats, .explore-table) th button { font-size: 12px; }
   :is(.stats, .explore-table) th button { padding: 10px 0; white-space: nowrap; }
   /* A table's first column names the row: it takes what the figures leave, and wraps a longer name. */
-  :is(.stats, .explore-table:not(.meta-table)) :is(td, th):first-child { width: 99%; max-width: 0; white-space: normal; line-height: 1.25; }
+  :is(.stats, .explore-table) :is(td, th):first-child { width: 99%; max-width: 0; white-space: normal; line-height: 1.25; }
   :is(.stat-item, .explore-name) .item-icon { flex: none; }
   .stats .num { width: auto; }
   /* The card of an item names its holders. */
@@ -623,18 +615,6 @@ table.stats tbody tr.picked { background: var(--surface0); }
   .group.detailed .group-units, .card-lines { min-width: 0; }
   .suggest-group { flex-wrap: wrap; }
   .suggest-group .group-tiles { min-width: 0; flex-wrap: wrap; }
-
-  /* A comp's row in the meta read takes two lines: its name and figures, then its units and what moved. */
-  .meta-table, .meta-table :is(thead, tbody) { display: block; }
-  .meta-table caption { display: block; }
-  .meta-table tr { display: flex; flex-wrap: wrap; align-items: center; padding: 6px 0; border-top: 1px solid var(--crust); }
-  .meta-table :is(td, th) { flex: 0 0 46px; padding: 2px 0; border: 0; font-size: 13px; }
-  .meta-table :is(td, th):first-child { flex: 1 1 0; min-width: 0; overflow: hidden; }
-  .meta-table :is(td, th):nth-child(2) { order: 1; flex: 1 1 calc(100% - 100px); text-align: left; }
-  .meta-table th:nth-child(2) { visibility: hidden; }
-  .meta-table :is(td, th):nth-child(n + 6) { order: 2; }
-  .meta-table thead tr { padding: 0; }
-  .meta-table .plays { min-height: 30px; font-size: 15px; }
 
   /* A card takes the bottom of the screen, clear of the finger that asked for it. */
   #tip {

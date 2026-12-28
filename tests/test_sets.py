@@ -91,30 +91,23 @@ def test_a_set_file_loads_its_queue_and_a_calendar_of_timezone_aware_starts():
     assert game_set.patch_at(datetime(2026, 11, 20, tzinfo=UTC)) == "18.7"
 
 
-def test_a_calendar_entry_carries_its_patch_notes_when_it_names_them():
-    assert GameSet.load(19).patches[0].notes.endswith("/teamfight-tactics-patch-19-1/")
-    assert GameSet.load(18).patches[0].notes is None
-
-
 def test_published_patch_notes_extend_the_calendar_after_its_first_entry_and_never_replace_one():
-    notes = "https://teamfighttactics.leagueoflegends.com/en-us/news/game-updates/teamfight-tactics-patch-{}/"
     game_set = GameSet.load(
         19,
         published=lambda number: (
-            ("18.7", datetime(2026, 11, 17, tzinfo=UTC), notes.format("18-7")),
-            ("19.1", at(1), "https://elsewhere.test/"),
-            ("19.2", at(15), notes.format("19-2")),
+            ("18.7", datetime(2026, 11, 17, tzinfo=UTC)),
+            ("19.1", at(1)),
+            ("19.2", at(15)),
         ),
     )
 
     assert [patch.name for patch in game_set.patches] == ["19.1", "19.2"]
     assert game_set.patches[0].starts == at(1)
-    assert game_set.patches[0].notes.endswith("/teamfight-tactics-patch-19-1/")
 
 
 def test_a_patchs_notes_end_the_patch_before_and_the_patch_starts_17_and_a_half_hours_later():
     out = at(15) + timedelta(hours=19)
-    game_set = GameSet.load(19, published=lambda number: (("19.2", out, "https://notes.test/"),))
+    game_set = GameSet.load(19, published=lambda number: (("19.2", out),))
     starts = out + timedelta(hours=17.5)
 
     assert game_set.window("19.1") == (at(1), out)

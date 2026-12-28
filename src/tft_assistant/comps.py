@@ -10,9 +10,6 @@ to its subcomps, is read from its full boards.
 Every board then counts. A short board joins the nearest comp by the same rule, so a comp's
 placement, its rates and its trend hold the short boards too, and most of those lose.
 A board that resembles no comp stays unclassified, and that share is the health check on the method.
-
-A report counts another selection's boards by the same rule (`CompReport.count`), so a comp is
-compared with an earlier patch without looking for the comps of that patch.
 """
 
 from __future__ import annotations
@@ -46,7 +43,7 @@ from tft_assistant.comp_detail import (
     tempo,
     typical_traits,
 )
-from tft_assistant.context import Context, Played, Trend
+from tft_assistant.context import Context, Trend
 from tft_assistant.static_data import StaticData
 
 MIN_UNITS = 7
@@ -157,32 +154,12 @@ class Comp(Identity):
 
 
 @dataclass(frozen=True)
-class _Centres:
-    """The centre of each group of boards, how alike a board must be to it, and the group each comp is."""
-
-    centroids: list[np.ndarray]
-    floors: list[float]
-    of_comps: tuple[int, ...]
-    static: StaticData
-
-
-@dataclass(frozen=True)
 class CompReport:
     comps: tuple[Comp, ...]
     """The comp with the most full boards first. The ids are given in this order."""
     boards: int
     """Every board, short ones too."""
     unclassified: float
-    centres: _Centres | None = None
-
-    def count(self, boards: Sequence[Board]) -> tuple[Played, ...]:
-        """What each comp of `comps` has among other boards, each placed as this report's own boards were."""
-        if self.centres is None:
-            return ()
-        vectors = _vectors(boards, _columns(self.centres.static), self.centres.static)
-        members = _members(boards, vectors, self.centres.centroids, self.centres.floors)
-        placed = [[board.placement for board in members[at]] for at in self.centres.of_comps]
-        return tuple(Played(len(places), sum(places) / len(places) if places else None) for places in placed)
 
 
 def recognised_by(units: Iterable[str], static: StaticData) -> set[str]:
@@ -458,16 +435,12 @@ def find_comps(
                 floors.append(floor)
 
     context = Context(boards)
-    found: list[tuple[Comp, int]] = []
-    for at, (members, joining) in enumerate(
-        zip(_members(full, vectors, centroids, floors), _members(short, _vectors(short, columns, static), centroids, floors))
-    ):
+    found: list[Comp] = []
+    for members, joining in zip(_members(full, vectors, centroids, floors), _members(short, _vectors(short, columns, static), centroids, floors)):
         if members:
             comp = _comp(members, joining, context, len(boards), core_share, static)
             shared = len(recognised_by(comp.core, static))
             if shared >= MIN_CORE or shared == PAIR_CORE and comp.full_boards / len(full) >= PAIR_SHARE:
-                found.append((comp, at))
-    found.sort(key=lambda entry: -entry[0].full_boards)
-    comps = tuple(comp for comp, _ in found)
-    centres = _Centres(centroids, floors, tuple(at for _, at in found), static)
-    return CompReport(comps, len(boards), 1 - sum(comp.boards for comp in comps) / len(boards), centres)
+                found.append(comp)
+    comps = tuple(sorted(found, key=lambda comp: -comp.full_boards))
+    return CompReport(comps, len(boards), 1 - sum(comp.boards for comp in comps) / len(boards))

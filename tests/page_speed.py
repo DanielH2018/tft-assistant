@@ -61,7 +61,6 @@ ACTIONS: dict[str, Callable[[Page], None]] = {
     ),
     "filter the comps": _type("level 9"),
     "clear the filter": _type(""),
-    "open Meta": _click("[data-view=meta]"),
     "open Items": _click("[data-view=items]"),
     "open Augments": _click("[data-view=augments]"),
     "open Explorer": _click("[data-view=explorer]"),

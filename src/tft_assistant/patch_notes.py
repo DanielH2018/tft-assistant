@@ -23,8 +23,7 @@ import httpx
 
 from tft_assistant.static_data import CACHE_DIR
 
-SITE = "https://teamfighttactics.leagueoflegends.com"
-URL = f"{SITE}/en-us/news/game-updates/"
+URL = "https://teamfighttactics.leagueoflegends.com/en-us/news/game-updates/"
 
 _MAX_AGE_SECONDS = 6 * 3600
 _CACHE_NAME = "patch-notes.json"
@@ -32,8 +31,8 @@ _DATA = re.compile(r'<script id="__NEXT_DATA__" type="application/json">(.*?)</s
 _SLUG = re.compile(r"/teamfight-tactics-patch-(\d+)-(\d+[a-z]?)/?$")
 
 
-def parse(html: str) -> tuple[tuple[str, datetime, str], ...]:
-    """Each patch the page has notes for, as (name, when the notes came out, notes address), oldest first.
+def parse(html: str) -> tuple[tuple[str, datetime], ...]:
+    """Each patch the page has notes for, as (name, when the notes came out), oldest first.
 
     A page without its data, or with data this cannot read, has none.
     """
@@ -52,7 +51,7 @@ def parse(html: str) -> tuple[tuple[str, datetime, str], ...]:
             continue
         if match:
             name = f"{match[1]}.{match[2]}"
-            patches[name] = (name, published, SITE + url.rstrip("/").removeprefix(SITE) + "/")
+            patches[name] = (name, published)
     return tuple(sorted(patches.values(), key=lambda patch: patch[1]))
 
 
@@ -74,7 +73,7 @@ def _get(url: str) -> str:
     return response.text
 
 
-def published(set_number: int, *, cache: Path | None = None, fetch: Callable[[str], str] = _get) -> tuple[tuple[str, datetime, str], ...]:
+def published(set_number: int, *, cache: Path | None = None, fetch: Callable[[str], str] = _get) -> tuple[tuple[str, datetime], ...]:
     """The set's patches with published notes, from a copy no older than `_MAX_AGE_SECONDS` where one can be had."""
     kept = (cache or CACHE_DIR) / _CACHE_NAME
     if not kept.exists() or time.time() - kept.stat().st_mtime > _MAX_AGE_SECONDS:
@@ -89,11 +88,12 @@ def published(set_number: int, *, cache: Path | None = None, fetch: Callable[[st
         # A page with no patches is a changed page or a failed fetch, and does not replace a copy that has them.
         if found:
             kept.parent.mkdir(parents=True, exist_ok=True)
-            kept.write_text(json.dumps([(name, out.isoformat(), notes) for name, out, notes in found]))
+            kept.write_text(json.dumps([(name, out.isoformat()) for name, out in found]))
     if not kept.exists():
         return ()
     return tuple(
-        (name, datetime.fromisoformat(out), notes)
-        for name, out, notes in json.loads(kept.read_text())
+        (name, datetime.fromisoformat(out))
+        # A copy kept by a release before 0.2.64 has a third column.
+        for name, out, *_ in json.loads(kept.read_text())
         if name.split(".")[0] == str(set_number)
     )

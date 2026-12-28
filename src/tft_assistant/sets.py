@@ -37,8 +37,6 @@ def latest_set_number(sets_dir: Path = SETS_DIR) -> int:
 class Patch:
     name: str
     starts: datetime
-    notes: str | None = None
-    """The address of Riot's notes for the patch, when the calendar names one."""
     announced: datetime | None = None
     """When the notes came out, which ends the patch before. Without it, this patch's start does."""
 
@@ -64,7 +62,7 @@ class GameSet:
         cls,
         number: int,
         sets_dir: Path = SETS_DIR,
-        published: Callable[[int], Sequence[tuple[str, datetime, str]]] = patch_notes.published,
+        published: Callable[[int], Sequence[tuple[str, datetime]]] = patch_notes.published,
     ) -> GameSet:
         """A set's facts, its calendar extended by the patches Riot published notes for since it opens.
 
@@ -73,9 +71,9 @@ class GameSet:
         """
         with (sets_dir / str(number) / "set.toml").open("rb") as file:
             facts = tomllib.load(file)
-        written = {p["name"]: Patch(p["name"], p["starts"], p.get("notes")) for p in facts["patches"]}
+        written = {p["name"]: Patch(p["name"], p["starts"]) for p in facts["patches"]}
         opens = min(patch.starts for patch in written.values())
-        derived = {name: Patch(name, out + ROLLOUT, notes, out) for name, out, notes in published(number) if out > opens}
+        derived = {name: Patch(name, out + ROLLOUT, out) for name, out in published(number) if out > opens}
         patches = sorted((derived | written).values(), key=lambda p: p.starts)
         return cls(
             number,

@@ -7,14 +7,13 @@ import { hoursAgo } from "js/figures.js";
 import { filterKeys, renderFilters } from "js/filter-box.js";
 import { capitalised, el, esc, pct } from "js/html.js";
 import { renderItems } from "js/items.js";
-import { renderMeta } from "js/meta.js";
 import { openPage, showList } from "js/phone.js";
 import { renderPlanner } from "js/planner.js";
 import { snap, SNAPSHOTS, state } from "js/state.js";
 
 // The browser keeps the open view across a reload.
 const VIEW = "tft-assistant.view";
-state.view = ["items", "planner", "explorer", "augments", "meta"].includes(localStorage.getItem(VIEW)) ? localStorage.getItem(VIEW) : "comps";
+state.view = ["items", "planner", "explorer", "augments"].includes(localStorage.getItem(VIEW)) ? localStorage.getItem(VIEW) : "comps";
 // Shows one comp on the comps view. The list's filters go when they would leave the comp out,
 // because the list opens its first comp in place of one it does not hold.
 function openComp(id) {
@@ -43,19 +42,12 @@ export function startViews() {
     const tab = event.target.closest("[data-view]");
     if (tab) setView(tab.dataset.view);
   });
-  // The Meta tab names comps in the list pane too.
-  for (const pane of ["detail", "meta"]) {
-    el(pane).addEventListener("click", (event) => {
-      const opened = event.target.closest("[data-open]");
-      if (!opened) return;
-      openPage(() => {
-        // A comp on the meta read belongs to the live patch's snapshot, whatever the list shows.
-        if (opened.dataset.snapshot) state.snapshot = Number(el("selection").value = opened.dataset.snapshot);
-        openComp(opened.dataset.open);
-      });
-      document.querySelector("#comps li.selected")?.scrollIntoView({ block: "nearest" });
-    });
-  }
+  el("detail").addEventListener("click", (event) => {
+    const opened = event.target.closest("[data-open]");
+    if (!opened) return;
+    openPage(() => openComp(opened.dataset.open));
+    document.querySelector("#comps li.selected")?.scrollIntoView({ block: "nearest" });
+  });
 }
 
 export function render() {
@@ -74,6 +66,6 @@ export function render() {
   // filter finds no other.
   const comps = visibleComps();
   if (!comps.some((comp) => comp.id === state.comp)) state.comp = (comps.find(isListed) || comps[0])?.id ?? null;
-  const views = { items: renderItems, planner: renderPlanner, explorer: renderExplorer, augments: renderAugments, meta: renderMeta };
+  const views = { items: renderItems, planner: renderPlanner, explorer: renderExplorer, augments: renderAugments };
   (views[state.view] || renderComps)();
 }

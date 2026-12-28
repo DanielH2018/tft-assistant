@@ -6,7 +6,7 @@ from playwright.sync_api import expect
 UPRIGHT = pytest.mark.browser_context_args(viewport={"width": 360, "height": 740}, is_mobile=True, has_touch=True)
 WIDEST = pytest.mark.browser_context_args(viewport={"width": 430, "height": 932}, is_mobile=True, has_touch=True)
 SIDEWAYS = pytest.mark.browser_context_args(viewport={"width": 844, "height": 390}, is_mobile=True, has_touch=True)
-TABS = ["Meta", "Comps", "Items", "Planner", "Augments", "Explorer"]
+TABS = ["Comps", "Items", "Planner", "Augments", "Explorer"]
 
 # How far the page scrolls sideways, and what sticks out of the screen's right edge. A phone's
 # `innerWidth` grows with what sticks out, so the screen's width is the root's `clientWidth`.
@@ -66,15 +66,16 @@ def test_a_tapped_comp_takes_the_lists_place_until_back(app):
 
 @UPRIGHT
 def test_the_phones_back_gesture_returns_to_the_tab_a_comp_was_opened_from(app):
-    app.tab("Meta")
-    app.page.locator("#meta [data-open]").first.tap()
+    app.rows.filter(has_text="Ember Cinder").tap()
+    app.page.get_by_role("button", name="Open in planner").tap()
+    app.page.get_by_role("button", name="Open Ember Cinder").tap()
     expect(app.page.locator("#tabs .on")).to_have_text("Comps")
     expect(app.detail.locator("h1")).to_be_visible()
     expect(app.page.locator("#tip")).to_be_hidden()
 
     app.page.go_back()
 
-    expect(app.page.locator("#tabs .on")).to_have_text("Meta")
+    expect(app.page.locator("#tabs .on")).to_have_text("Planner")
 
 
 @UPRIGHT
