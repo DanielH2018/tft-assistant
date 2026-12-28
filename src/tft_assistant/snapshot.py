@@ -464,6 +464,7 @@ def build_snapshot(
                 "desc": static.traits[trait].description,
                 "rows": list(static.traits[trait].rows),
                 "origin": static.traits[trait].origin,
+                "counts_stars": static.traits[trait].counts_stars,
             }
             for trait in sorted(traits)
             if trait in static.traits

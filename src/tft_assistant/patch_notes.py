@@ -83,6 +83,9 @@ def published(set_number: int, *, cache: Path | None = None, fetch: Callable[[st
         except httpx.HTTPError as failure:
             print(f"kept the cached {_CACHE_NAME}: the download failed: {failure}", flush=True)
             found = ()
+        else:
+            if not found:
+                print(f"the patch notes page lists no patch, so it may have changed: {URL}", flush=True)
         # A page with no patches is a changed page or a failed fetch, and does not replace a copy that has them.
         if found:
             kept.parent.mkdir(parents=True, exist_ok=True)

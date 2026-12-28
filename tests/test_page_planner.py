@@ -180,6 +180,33 @@ def test_the_traits_count_the_units_and_an_emblem_adds_one(planner):
     expect(traits.filter(has_text="Ember")).to_have_text("1/2 Ember")
 
 
+def test_a_trait_that_counts_stars_takes_every_unit_as_two_and_the_page_says_so(app):
+    def counting_stars(route):
+        reply = route.fetch()
+        page = re.sub(r'("Ember":\{"name":"Ember".*?"counts_stars":)false', r"\1true", reply.text(), count=1)
+        route.fulfill(response=reply, body=page)
+
+    app.page.route(f"{app.address}/", counting_stars)
+    app.load()
+    app.tab("Planner")
+    ember = app.section("Traits").locator(".trait", has_text="Ember")
+    note = app.section("Traits").locator("p.note")
+
+    add(app, "Moss")
+    expect(note).to_have_count(0)
+
+    add(app, "Coal")
+    expect(ember).to_have_text("2/4 Ember")
+    expect(note).to_contain_text("every unit taken as 2 stars: Ember")
+    # One more unit adds two, so a trait two short of its next step is one unit from it.
+    reasons = app.page.evaluate("async () => (await import('js/planner-advice.js')).suggestions(['Coal'], {}, [], null).flatMap((one) => one.reasons)")
+    assert "Takes Ember to 4." in reasons
+
+    app.section("Emblems").locator('[data-emblem="Ember"]').click()
+    add(app, "Reef")
+    expect(ember).to_have_text("4/6 Ember")
+
+
 def test_a_comps_board_opens_in_the_planner_as_its_page_draws_it_and_leads_back(comps):
     app = comps
     app.open_comp("Ember Cinder")

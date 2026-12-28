@@ -4,7 +4,8 @@ The explorer asks questions the comp list cannot answer, such as how a unit does
 so it needs every board and not an analysis of them. A selection holds up to 160,000 boards, and
 a browser that makes objects of them freezes for a second. So the file holds columns of small
 numbers, which the page reads in place as typed arrays, and it holds what the page would
-otherwise work out for each board: the active traits, and each radiant item as its base.
+otherwise work out for each board: the active traits, from Riot's own tally, and each radiant
+item as its base.
 
 The tables the Explorer tab opens with count every board, so `write` counts them here too and the
 page shows them before it has the file.
@@ -40,8 +41,6 @@ from pathlib import Path
 from typing import Any
 
 from tft_assistant.boards import Board
-from tft_assistant.static_data import StaticData
-from tft_assistant.traits import count_traits
 
 EXPLORER_DIR = "explorer"
 
@@ -60,12 +59,12 @@ class _Row:
     placement: int
     level: int
     traits: tuple[tuple[str, int], ...]
-    """Each active trait with the breakpoint its count reaches."""
+    """Each active trait with the breakpoint Riot's count of it reaches."""
 
 
-def _reader(snapshot: dict[str, Any], static: StaticData) -> Callable[[Board], _Row]:
+def _reader(snapshot: dict[str, Any]) -> Callable[[Board], _Row]:
     """What reads a board as a row of the names `snapshot` holds."""
-    units, items = snapshot["units"], snapshot["items"]
+    units, items, traits = snapshot["units"], snapshot["items"], snapshot["traits"]
     based = {item: entry["radiant_of"] if entry["radiant_of"] in items else item for item, entry in items.items()}
 
     # Boards repeat each other's builds and traits, so each is made once and shared.
@@ -74,14 +73,15 @@ def _reader(snapshot: dict[str, Any], static: StaticData) -> Callable[[Board], _
         return unit, stars, tuple(sorted([based[item] for item in held if item in based][:_MOST_ITEMS]))
 
     @cache
-    def active(fielded: frozenset[tuple[str, tuple[str, ...]]]) -> tuple[tuple[str, int], ...]:
-        counted = [count for count in count_traits(fielded, static) if count.tier]
-        return tuple(sorted((count.trait.api_name, count.trait.breakpoints[count.tier - 1].min_units) for count in counted))
+    def active(tally: tuple[tuple[str, int], ...]) -> tuple[tuple[str, int], ...]:
+        # The step comes from the count and not from Riot's tier, because several tiers can share one count.
+        reached = ((trait, [at for at in traits[trait]["breakpoints"] if at <= count]) for trait, count in tally if trait in traits)
+        return tuple((trait, points[-1]) for trait, points in reached if points)
 
     def read(board: Board) -> _Row:
         kept = sorted(known(unit.character_id, unit.stars, unit.items) for unit in board.units if unit.character_id in units)
-        fielded = frozenset((unit, tuple(item for item in worn if items[item]["emblem_of"])) for unit, _, worn in kept)
-        return _Row(tuple(kept), board.placement, board.level, active(fielded))
+        tally = tuple(sorted((trait, line.units) for trait, line in board.riot_traits.items() if line.tier))
+        return _Row(tuple(kept), board.placement, board.level, active(tally))
 
     return read
 
@@ -161,14 +161,14 @@ def _opening(rows: Sequence[_Row]) -> dict[str, Any]:
     }
 
 
-def write(boards: Sequence[Board], snapshot: dict[str, Any], static: StaticData, site: Path) -> dict[str, Any]:
+def write(boards: Sequence[Board], snapshot: dict[str, Any], site: Path) -> dict[str, Any]:
     """Write the boards under `site`, and return what the snapshot tells the explorer.
 
     `explorer` is the file's path relative to the page. The file is named by a digest of its
     content, so two selections of the same matches share one file and a browser may keep it for
     good. `explorer_opening` is the tallies of every board.
     """
-    rows = list(map(_reader(snapshot, static), boards))
+    rows = list(map(_reader(snapshot), boards))
     # The time of writing stays out of the file, so the same boards make the same file.
     content = gzip.compress(_encode(rows), 9, mtime=0)
     path = f"{EXPLORER_DIR}/{hashlib.sha256(content).hexdigest()[:20]}.gz"

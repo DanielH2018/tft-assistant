@@ -44,6 +44,18 @@ def test_a_page_this_cannot_read_has_no_guides():
     assert parse('<script>start({data: "{\\"compSlug\\": broken"})</script>', 18) == ()
 
 
+def test_a_guide_that_cannot_be_read_is_left_out_and_named_and_the_others_are_kept(capsys):
+    untitled = record("Untitled", "A1", ["A1"])
+    del untitled["title"]
+    empty_unit = record("Gap", "A1", ["A1"]) | {"finalComp": [None]}
+    no_tier = record("Tierless", "A1", ["A1"]) | {"tier": None}
+    html = page(untitled, empty_unit, no_tier, None, record("Hunters", "A1", ["A1"]))
+
+    assert [guide.title for guide in parse(html, 18)] == ["Hunters"]
+    said = capsys.readouterr().out.splitlines()
+    assert [line.split(", ", 1)[1].split(":")[0] for line in said] == ["'untitled'", "'gap'", "'tierless'", "'number 4'"]
+
+
 def test_the_page_is_fetched_when_the_copy_is_old_and_a_failed_fetch_keeps_the_copy(tmp_path):
     def down(url):
         raise httpx.ConnectError("no route")

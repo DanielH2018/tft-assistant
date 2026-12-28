@@ -6,7 +6,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from tft_assistant.riot import APEX_TIERS, RiotClient
+from tft_assistant.riot import APEX_TIERS, AlwaysFails, NotFound, RiotClient
 from tft_assistant.store import Store
 
 
@@ -17,6 +17,9 @@ Late in a set Master and above hold several thousand players on each platform, a
 crawl lists about 2,800 of them, so the lower tiers are never reached. In a set's first days
 those tiers are empty, and this many players still play enough matches to derive comps from.
 """
+
+MOST_FAILING = 5
+"""Matches in a row that may answer 500 on every attempt before the crawl fails."""
 
 
 @dataclass
@@ -53,6 +56,11 @@ def crawl(
 ) -> CrawlReport:
     """Store matches that started at or after `since`, highest tier first, until the budget ends.
 
+    A match Riot does not find, or answers 500 for on every attempt, is left out with a line that
+    says so, and the walk goes on. It asks for that match once, however many players list it. When
+    `MOST_FAILING` matches in a row answer 500, with no match stored between them, the crawl fails
+    with the last `AlwaysFails`, because the fault is then the match endpoint's and not a match's.
+
     The walk covers Master and above. It goes on below Master only while it has listed fewer
     than `min_players` players, so the lower tiers fill in when the top of the ladder is thin
     and drop out again as it fills. The store keeps the lowest tier it listed, for the page to
@@ -75,6 +83,8 @@ def _walk(
 ) -> CrawlReport:
     report = CrawlReport(platform)
     started = clock()
+    skipped: set[str] = set()
+    failing = 0
     for players in client.ladder(platform, below_master=lambda: report.players_listed < min_players):
         report.requests += 1
         for player in players:
@@ -86,9 +96,22 @@ def _walk(
             report.lowest_tier = player.tier
             report.requests += 1
             for match_id in store.missing(ids):
-                store.add_match(platform, client.match(platform, match_id))
-                report.matches_stored += 1
+                if match_id in skipped:
+                    continue
                 report.requests += 1
+                try:
+                    match = client.match(platform, match_id)
+                except (NotFound, AlwaysFails) as failure:
+                    if isinstance(failure, AlwaysFails):
+                        failing += 1
+                        if failing == MOST_FAILING:
+                            raise
+                    skipped.add(match_id)
+                    print(f"{platform}: skipped match {match_id}: {failure}", flush=True)
+                    continue
+                store.add_match(platform, match)
+                report.matches_stored += 1
+                failing = 0
     report.seconds = clock() - started
     report.finished_ladder = True
     return report

@@ -17,6 +17,7 @@ import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import httpx
 
@@ -55,7 +56,8 @@ def parse(html: str, set_number: int) -> tuple[Guide, ...]:
     """The published guides of one set that a tier list page carries, in the page's order.
 
     The page holds its data as JSON inside a JavaScript string. A page without that string, or
-    with one this cannot read, has no guides.
+    with one this cannot read, has no guides. A guide that cannot be read is left out, with a
+    line that names it, and the others are kept.
     """
     at = html.find(_MARKER)
     if at < 0:
@@ -70,20 +72,30 @@ def parse(html: str, set_number: int) -> tuple[Guide, ...]:
         records = json.loads(json.loads(html[start : end + 1]))["guides"]
     except (ValueError, KeyError, TypeError):
         return ()
-    return tuple(
-        Guide(
-            record["title"],
-            record["compSlug"],
-            record["tier"],
-            (record.get("mainChampion") or {}).get("apiName", ""),
-            frozenset(unit["apiName"] for unit in record.get("finalComp") or ()),
-            tuple(augment["apiName"] for augment in record.get("augments") or () if not augment.get("disabled")),
-            tuple(record.get("augmentTypes") or ()),
-            (record.get("augmentsTip") or "").strip(),
-            tuple((note["stage"], note["tip"].strip()) for note in record.get("tips") or () if note.get("stage") and (note.get("tip") or "").strip()),
-        )
-        for record in records
-        if record.get("set") == set_number and record.get("isPublic") and record.get("tier") in _TIERS
+    if not isinstance(records, list):
+        return ()
+    found = []
+    for place, record in enumerate(records, 1):
+        try:
+            if record.get("set") == set_number and record.get("isPublic") and record.get("tier") in _TIERS:
+                found.append(_guide(record))
+        except (AttributeError, KeyError, TypeError) as failure:
+            named = isinstance(record, dict) and (record.get("compSlug") or record.get("title"))
+            print(f"skipped a TFT Academy guide that could not be read, {named or f'number {place}'!r}: {failure!r}", flush=True)
+    return tuple(found)
+
+
+def _guide(record: dict[str, Any]) -> Guide:
+    return Guide(
+        record["title"],
+        record["compSlug"],
+        record["tier"],
+        (record.get("mainChampion") or {}).get("apiName", ""),
+        frozenset(unit["apiName"] for unit in record.get("finalComp") or ()),
+        tuple(augment["apiName"] for augment in record.get("augments") or () if not augment.get("disabled")),
+        tuple(record.get("augmentTypes") or ()),
+        (record.get("augmentsTip") or "").strip(),
+        tuple((note["stage"], note["tip"].strip()) for note in record.get("tips") or () if note.get("stage") and (note.get("tip") or "").strip()),
     )
 
 
@@ -102,9 +114,10 @@ def guides(set_number: int, *, cache: Path | None = None, fetch: Callable[[str],
         except httpx.HTTPError:
             html = ""
         # A page with no guides is a changed page or a failed fetch, and does not replace a copy that has them.
-        if parse(html, set_number):
+        if found := parse(html, set_number):
             kept.parent.mkdir(parents=True, exist_ok=True)
             kept.write_text(html)
+            return found
     return parse(kept.read_text(), set_number) if kept.exists() else ()
 
 

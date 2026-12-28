@@ -70,6 +70,8 @@ class Trait:
     """What each breakpoint gives, in the order of `breakpoints`."""
     origin: bool = False
     """An origin, as the set file names it. Every other trait is a class."""
+    counts_stars: bool = False
+    """The trait counts each unit's star level and not the unit, as the set file names it."""
 
 
 @dataclass(frozen=True)

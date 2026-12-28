@@ -138,8 +138,8 @@ export function suggestions(units, emblems, items, context) {
       }
     }
   }
-  for (const { trait, count, next } of activeTraits(units, emblems)) {
-    if (next - count !== 1) continue;
+  for (const { trait, count, next, each } of activeTraits(units, emblems)) {
+    if (!next || next - count > each) continue;
     for (const id of buyable) if (unitOf(id).traits.includes(trait)) add(id, 0.5, `Takes ${traitName(trait)} to ${next}.`);
   }
   const fromComps = [...found.values()]

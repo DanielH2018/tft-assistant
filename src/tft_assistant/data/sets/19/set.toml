@@ -52,6 +52,10 @@ origins = [
     "DA_Zeri19_UniqueTrait",
 ]
 
+# A trait that counts each unit's star level and not the unit. A match's tally counts it so. The
+# planner holds no star levels, so it takes every unit as two stars.
+star_traits = ["DA_KDA19"]
+
 # The static data marks no item as an artifact. An artifact's API name starts with one of these.
 artifact_prefixes = ["DA_Artifact_", "DA_Item_Artifact_"]
 

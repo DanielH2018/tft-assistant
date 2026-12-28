@@ -56,6 +56,8 @@ class GameSet:
     """Where the roster comes from: "community-dragon", or "data-dragon" for a set it lacks."""
     origins: frozenset[str] = frozenset()
     """The traits that are origins. No source marks one, so the set file names them."""
+    star_traits: frozenset[str] = frozenset()
+    """The traits that count each unit's star level. No source marks one, so the set file names them."""
 
     @classmethod
     def load(
@@ -85,6 +87,7 @@ class GameSet:
             tuple(facts.get("artifact_prefixes", ())),
             facts.get("source", "community-dragon"),
             frozenset(facts.get("origins", ())),
+            frozenset(facts.get("star_traits", ())),
         )
 
     def roster(self, store: Store) -> StaticData:
@@ -114,11 +117,15 @@ class GameSet:
                 planner_codes(self.static_data),
                 self.artifact_prefixes,
             )
-        return self.mark_origins(static)
+        return self.mark_traits(static)
 
-    def mark_origins(self, static: StaticData) -> StaticData:
-        """`static` with each trait the set file names as an origin marked as one."""
-        return replace(static, traits={name: replace(trait, origin=name in self.origins) for name, trait in static.traits.items()})
+    def mark_traits(self, static: StaticData) -> StaticData:
+        """`static` with each trait marked as the set file names it: an origin, or one that counts stars."""
+        traits = {
+            name: replace(trait, origin=name in self.origins, counts_stars=name in self.star_traits)
+            for name, trait in static.traits.items()
+        }
+        return replace(static, traits=traits)
 
     def window(self, patch: str) -> tuple[datetime, datetime | None]:
         """The matches that are a patch's: from its start until the next patch's notes come out, or open-ended."""
