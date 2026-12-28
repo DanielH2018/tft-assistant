@@ -10,9 +10,6 @@ to its subcomps, is read from its full boards.
 Every board then counts. A short board joins the nearest comp by the same rule, so a comp's
 placement, its rates and its trend hold the short boards too, and most of those lose.
 A board that resembles no comp stays unclassified, and that share is the health check on the method.
-
-A report counts another selection's boards by the same rule (`CompReport.count`), so a comp is
-compared with an earlier patch without looking for the comps of that patch.
 """
 
 from __future__ import annotations
