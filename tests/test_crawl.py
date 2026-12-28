@@ -58,6 +58,20 @@ def test_a_match_that_cannot_be_fetched_is_skipped_and_asked_for_once(failure, c
     assert "skipped match NA1_lost" in capsys.readouterr().out
 
 
+def test_a_crawl_fails_when_matches_in_a_row_always_fail():
+    class Down(FakeClient):
+        def match(self, platform, match_id):
+            super().match(platform, match_id)
+            raise AlwaysFails("still failed")
+
+    client = Down({"a": [f"NA1_{number}" for number in range(8)]})
+
+    with pytest.raises(AlwaysFails):
+        crawl(client, Store(":memory:"), "na1", since=0, budget_seconds=60)
+
+    assert len(client.fetched) == 5
+
+
 def test_crawl_stops_listing_players_when_the_budget_ends():
     client = FakeClient({"a": ["NA1_1"], "b": ["NA1_2"]})
     ticks = iter([0, 0, 90, 90])
