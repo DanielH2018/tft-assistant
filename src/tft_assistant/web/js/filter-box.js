@@ -10,9 +10,9 @@ import { unitName, unitOf } from "js/lookups.js";
 import { snap, state } from "js/state.js";
 import { render } from "js/views.js";
 
-// The filter box belongs to the view: the comps view filters its comps, and the items view
-// filters the units of the item groups. Each keeps its own filters and its own typed text.
-export const filterKeys = () => ({ items: ["groupFilters", "groupFilter"], explorer: ["exploreFilters", "exploreFilter"], augments: ["augmentFilters", "augmentFilter"] })[state.view] || ["filters", "filter"];
+// The filter box belongs to the view: the comps view filters its comps, the items view
+// filters the units of the item groups, and the Tables view filters the augments. Each keeps its own filters and its own typed text.
+export const filterKeys = () => ({ items: ["groupFilters", "groupFilter"], explorer: ["exploreFilters", "exploreFilter"], tables: ["augmentFilters", "augmentFilter"] })[state.view] || ["filters", "filter"];
 
 export function renderFilters() {
   const [kept] = filterKeys();
@@ -20,7 +20,7 @@ export function renderFilters() {
   el("chips").innerHTML = state[kept]
     .map((filter, index) => `<span class="filter-chip ${drawn(filter, index) === null ? "unmatched" : ""}">${drawn(filter, index) ?? esc(filter)}<button data-remove="${index}" data-tip="Remove this filter">×</button></span>`)
     .join("");
-  const asks = { items: "unit, cost or trait", explorer: "unit, item, trait, level 8, 3 star unit, or unit: item", augments: "name, text, trait or tier" }[state.view] || "unit, trait, item, augment or level";
+  const asks = { items: "unit, cost or trait", explorer: "unit, item, trait, level 8, 3 star unit, or unit: item", tables: "name, text, trait or tier" }[state.view] || "unit, trait, item, augment or level";
   el("filter").placeholder = state[kept].length ? "add a filter" : asks;
   keepAddress();
   render();
@@ -55,7 +55,7 @@ function completable() {
       augment: comps.flatMap(augmentsOf),
     }),
     items: () => ({ unit: grouped, trait: grouped.flatMap((id) => unitOf(id).traits) }),
-    augments: () => ({ augment: Object.keys(s.augments), trait: Object.values(s.augments).flatMap((augment) => augment.traits) }),
+    tables: () => ({ augment: Object.keys(s.augments), trait: Object.values(s.augments).flatMap((augment) => augment.traits) }),
     explorer: () => ({ unit: Object.keys(explorableUnits()), trait: Object.keys(s.traits), item: (s.item_stats || []).map((stat) => stat.item) }),
   }[state.view];
   if (!ids) return [];

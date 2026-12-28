@@ -15,7 +15,7 @@ from tft_assistant.serve import dev_server, server
     [
         ("Items", "Item groups"),
         ("Planner", "Planner"),
-        ("Augments", "High Water"),
+        ("Tables", "Game"),
         ("Explorer", "Explorer"),
     ],
 )

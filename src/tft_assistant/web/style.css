@@ -115,7 +115,28 @@ body:not(.adjusted) :is(.c-adj, .adj) { display: none; }
 body[data-view="items"] :is(#switches, #head, #comps, #roster), body[data-view="comps"] :is(#slams, #roster),
 body[data-view="planner"] :is(#filters, #switches, #head, #comps, #slams),
 body[data-view="explorer"] :is(#switches, #head, #comps, #slams, #roster), body:not([data-view="explorer"]) #explore,
-body[data-view="augments"] :is(#switches, #head, #comps, #slams, #roster), body:not([data-view="augments"]) #augments { display: none; }
+body[data-view="tables"] :is(#switches, #head, #comps, #slams, #roster), body:not([data-view="tables"]) #tables, body:not([data-tables="augments"]) #augments { display: none; }
+/* The box and its switches are for the augments: the other tables are short. */
+body[data-view="tables"]:not([data-tables="augments"]) .bar > :not(#selection) { display: none; }
+#tables { padding: 4px 10px 0; }
+#tables ol { list-style: none; margin: 0; padding: 0; }
+#tables li button { all: unset; box-sizing: border-box; width: 100%; padding: 6px 0; cursor: pointer; border-bottom: 1px solid var(--crust); }
+#tables li button:hover { background: var(--surface0); }
+.odds { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.odds :is(td, th) { padding: 4px 14px 4px 0; text-align: left; vertical-align: top; }
+.odds thead th { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.odds tbody :is(td, th) { border-top: 1px solid var(--surface0); font-weight: 400; }
+.odds tbody th { white-space: nowrap; }
+.odds tbody th .note { display: block; white-space: normal; }
+.odds + .note a { color: var(--mauve); }
+.odds td.none { color: var(--muted); }
+.rewards { list-style: none; margin: 0; padding: 0; }
+.rewards li { display: flex; gap: 8px; padding: 1px 0; }
+.rewards b { flex: none; width: 52px; font-weight: 600; }
+.rewards li > span { display: flex; flex-wrap: wrap; gap: 2px 14px; }
+.reward { display: inline-flex; align-items: center; gap: 5px; }
+.reward .item-icon { width: 22px; height: 22px; border-radius: 4px; }
+.reward .unit-name { display: none; }
 #augments { flex: 1; overflow: auto; padding: 4px 0 10px; }
 #augments .stat-kinds { padding: 0 10px; }
 #augments ol { list-style: none; margin: 0; padding: 0; }
@@ -560,7 +581,7 @@ table.stats tbody tr.picked { background: var(--surface0); }
   main { order: 4; padding: 12px 12px 24px; overflow: visible; }
   #health { order: 5; }
   #version { order: 6; position: static; padding: 0 10px 10px; }
-  :is(#comps, #augments, #explore, #roster, #slams) { flex: none; overflow: visible; }
+  :is(#comps, #tables, #augments, #explore, #roster, #slams) { flex: none; overflow: visible; }
   /* The planner's units come straight after the board and the traits they fill. */
   body[data-view="planner"] :is(main, #sheet, .flow) { display: contents; }
   body[data-view="planner"] main :is(header, .flow > section) { order: 4; flex: none; margin: 0 12px; }
@@ -568,11 +589,11 @@ table.stats tbody tr.picked { background: var(--surface0); }
 
   .package { flex-wrap: wrap; }
 
-  /* Comps and Augments show the list, or the page of the one that was tapped. */
-  body:not(.reading):is([data-view="comps"], [data-view="augments"]) main { display: none; }
-  body.reading:is([data-view="comps"], [data-view="augments"]) :is(.bar, #switches, #head, #comps, #augments, #health, #version) { display: none; }
+  /* Comps and the augments show the list, or the page of the one that was tapped. */
+  body:not(.reading):is([data-view="comps"], [data-tables="augments"]) main { display: none; }
+  body.reading:is([data-view="comps"], [data-tables="augments"]) :is(.bar, #switches, #head, #comps, #tables, #augments, #health, #version) { display: none; }
   body.reading #tabs { position: static; }
-  body.reading:is([data-view="comps"], [data-view="augments"]) #back {
+  body.reading:is([data-view="comps"], [data-tables="augments"]) #back {
     display: block; order: 1; position: sticky; top: 0; z-index: 6; padding: 12px; text-align: left;
     font: inherit; font-weight: 600; color: var(--text); background: var(--mantle); border: 0; border-bottom: 1px solid var(--surface0);
   }
@@ -612,6 +633,11 @@ table.stats tbody tr.picked { background: var(--surface0); }
   section > h2 { padding: 8px 0 8px 1.4em; font-size: 12px; }
   section > h2::before { left: 0; }
   .flow { display: block; }
+  .odds { width: 100%; }
+  .odds :is(td, th) { padding-right: 8px; }
+  .odds tbody th { white-space: normal; min-width: 92px; }
+  #tables li button { padding: 11px 2px; }
+  [data-view="tables"] section { scroll-margin-top: 48px; }
   .info { width: 18px; height: 18px; font-size: 12px; line-height: 16px; }
   :is(.unit-name, .special-label, .needs, .build-item .figures) { font-size: 12px; }
   .note, .figures { font-size: 13px; }

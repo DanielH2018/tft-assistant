@@ -242,6 +242,19 @@ def static_data() -> StaticData:
     )
 
 
+TABLES = [
+    {
+        "slug": "shop-odds", "title": "Shop Odds", "group": "game", "url": "https://tftacademy.com/tools/tables/shop-odds", "patch": "99.2",
+        "columns": ["Level", "1-cost", "2-cost"], "rows": [["1", "100%", "0%"], ["2", "70%", "30%"]],
+    },
+    {
+        "slug": "ember-coals", "title": "Ember Coals", "group": "traits", "url": "https://tftacademy.com/tools/tables/ember-coals", "patch": "99.2",
+        "columns": ["", "Worth in gold", "Reward"],
+        "rows": [[{"text": "10 Coals", "note": "Coal level 1"}, "6", {"rewards": [{"chance": "25%", "things": ["2x Longshot", "4 gold"]}, {"chance": "75%", "things": ["2-star Cinder"]}]}]],
+    },
+]
+"""TFT Academy's tables, as a build reads them."""
+
 GUIDE = Guide(
     "Ember",
     "ember",
@@ -366,7 +379,7 @@ def write_site(out: Path, scratch: Path) -> Site:
             floors={"kr": "diamond I"},
             guides=[GUIDE],
         )
-        snapshots.append(snapshot | explorer.write(boards, snapshot, out))
+        snapshots.append(snapshot | explorer.write(boards, snapshot, out) | {"tables": TABLES})
     mirror(snapshots, out, fetch=_swatch, cache=scratch / "pictures")
     build_site(snapshots, out)
     return Site(out, snapshots, dealt)

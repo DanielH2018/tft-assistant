@@ -6,7 +6,7 @@ for the comp and for each stage. The build reads the
 tier list's page, which carries every guide as data, and gives each comp the guide that
 describes it. The reader's own augments for a comp still come first on the page.
 
-The page is fetched at most once in `_MAX_AGE_SECONDS`. A fetch that fails leaves the last
+A page is fetched at most once in `_MAX_AGE_SECONDS`. A fetch that fails leaves the last
 copy in use, and a build with no copy has no guides: the comps are built all the same.
 """
 
@@ -99,26 +99,34 @@ def _guide(record: dict[str, Any]) -> Guide:
     )
 
 
-def _get(url: str) -> str:
+def get(url: str) -> str:
     response = httpx.get(url, timeout=30.0, follow_redirects=True, headers={"User-Agent": "tft-assistant (a personal comp reference)"})
     response.raise_for_status()
     return response.text
 
 
-def guides(set_number: int, *, cache: Path | None = None, fetch: Callable[[str], str] = _get) -> tuple[Guide, ...]:
-    """The set's published guides, from a copy of the page no older than `_MAX_AGE_SECONDS` where one can be had."""
-    kept = (cache or CACHE_DIR) / _CACHE_NAME
+def kept_page[Found](url: str, name: str, read: Callable[[str], Found | None], *, cache: Path | None = None, fetch: Callable[[str], str] = get) -> Found | None:
+    """What `read` finds in a page, from a copy no older than `_MAX_AGE_SECONDS` where one can be had.
+
+    The copy is the file `name` of the cache. A page `read` finds nothing in is a changed page or a
+    failed fetch, and does not replace a copy.
+    """
+    kept = (cache or CACHE_DIR) / name
     if not kept.exists() or time.time() - kept.stat().st_mtime > _MAX_AGE_SECONDS:
         try:
-            html = fetch(URL)
+            html = fetch(url)
         except httpx.HTTPError:
             html = ""
-        # A page with no guides is a changed page or a failed fetch, and does not replace a copy that has them.
-        if found := parse(html, set_number):
+        if found := read(html):
             kept.parent.mkdir(parents=True, exist_ok=True)
             kept.write_text(html)
             return found
-    return parse(kept.read_text(), set_number) if kept.exists() else ()
+    return read(kept.read_text()) if kept.exists() else None
+
+
+def guides(set_number: int, *, cache: Path | None = None, fetch: Callable[[str], str] = get) -> tuple[Guide, ...]:
+    """The set's published guides."""
+    return kept_page(URL, _CACHE_NAME, lambda html: parse(html, set_number), cache=cache, fetch=fetch) or ()
 
 
 def guide_for(core: Sequence[str], carries: Sequence[str], found: Sequence[Guide]) -> Guide | None:

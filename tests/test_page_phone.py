@@ -6,7 +6,7 @@ from playwright.sync_api import expect
 UPRIGHT = pytest.mark.browser_context_args(viewport={"width": 360, "height": 740}, is_mobile=True, has_touch=True)
 WIDEST = pytest.mark.browser_context_args(viewport={"width": 430, "height": 932}, is_mobile=True, has_touch=True)
 SIDEWAYS = pytest.mark.browser_context_args(viewport={"width": 844, "height": 390}, is_mobile=True, has_touch=True)
-TABS = ["Comps", "Items", "Planner", "Augments", "Explorer"]
+TABS = ["Comps", "Items", "Planner", "Tables", "Explorer"]
 
 # How far the page scrolls sideways, and what sticks out of the screen's right edge. A phone's
 # `innerWidth` grows with what sticks out, so the screen's width is the root's `clientWidth`.
