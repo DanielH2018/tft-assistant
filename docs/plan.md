@@ -480,7 +480,7 @@ and its kind. The names that start with the typed text come first, then the ones
 that starts with it, then the ones that hold it.
 
 A view offers the kinds its filter can match: units, traits, items and augments in the comp
-list, units and traits on the Items tab, augments and traits on the Augments tab, and units,
+list, units and traits on the Items tab, augments and traits among the augments, and units,
 traits and items in the explorer. In the comp list a name is offered only when a comp the kept
 filters leave holds it, so taking a suggestion never empties the list.
 
@@ -626,7 +626,7 @@ row wraps, and only a pane too narrow for the widest thing that cannot wrap draw
 smaller.
 
 A phone gets its own layout, for looking something up. The page scrolls as one, and its text
-keeps its size. Comps and Augments show the list, then the page of the one that was tapped, with
+keeps its size. Comps and the augments show the list, then the page of the one that was tapped, with
 a Back button that the phone's back gesture matches. The other tabs stack their two panes. A tap
 opens a hover card at the bottom of the screen, but a tap on a thing that acts, such as a unit of
 the planner's roster, acts and opens no card. The planner's board takes no drag from a finger.
@@ -886,7 +886,7 @@ any case. What the page shows comes from two places:
 - **The reader says which augments a comp wants.** A comp's edit holds their ids in its
   `augments` field, in the order they were added.
 
-The *Augments* tab lists the augments, with a filter box that reads a name, a text, a trait or a
+The *Tables* tab lists the augments under its *Augments* button, with a filter box that reads a name, a text, a trait or a
 tier, and buttons for the three tiers. An augment's page gives what it does, the comps it is on
 with a box that adds it to another, and the comps of a trait the data ties it to, each with a
 button that adds it. A comp's page has an *Augments* section with the same chips and a button that
@@ -925,7 +925,7 @@ around by Riot's own ids, which are the ids the set's data uses.
 On the page a comp shows its guide's augments until the reader chooses their own. The first
 change copies the guide's list into the reader's edit with that change made, so the reader's
 list starts from the guide's. "Use the guide's", beside the augments, drops the reader's list. The comp list's
-filter and the Augments tab read whichever list shows.
+filter and the augments of the Tables tab read whichever list shows.
 
 The guide's advice is the first of the comp's notes: its tips, a line for each of Stage 2, 3
 and 4, and a line with the order it takes the kinds of augment in, "Take Items, then Econ,
@@ -937,6 +937,29 @@ The build writes no edit: the guide's augments are part of the snapshot, and the
 list stays the reader's. The crawler therefore calls one more host, `tftacademy.com`, whose
 `robots.txt` allows the tier list. The guides are TFT Academy's work, which is one more
 reason the page stays private.
+
+### Tables from TFT Academy
+
+The *Tables* tab holds what a reader looks up in a game and no match can give. *Game* has the shop
+odds, the experience of each level, the augment tiers, the champion pool, the encounters and the
+orb of one encounter. *Trait rewards* has what each trait that pays out gives. *Augments* has the
+set's augments. The list pane names the tables of the open button, and a click on a name scrolls to
+it. The filter box belongs to the augments, so the other two hide it.
+
+No file the build reads holds these numbers for Set 19: Data Dragon lists the encounters by name
+alone, and Community Dragon has no Set 19 data. The build takes them from
+`https://tftacademy.com/tools/tables` (`academy_tables.py`), whose `robots.txt` allows it:
+
+- The tables page carries some tables and an index of all of them. The build follows the index's
+  *Game systems* and *Traits* groups, one page a table, so no code names a table of one set. The
+  *Augments* group, a table for each of 22 single augments, is left out.
+- A table is read as columns and rows. A page of cards, such as a trait's rewards, gives a row for
+  each card, from the label the site gives each reward.
+- A page names its patch. A page of another set gives no table, so an earlier set's odds never show.
+- Each page is read at most once in six hours, and its last copy stays in use when a fetch fails, as
+  with the guides. A table that cannot be read is left out, and the build's log names it.
+- The page draws a unit's or an item's own picture beside a reward it knows by name, and links each
+  table to its source.
 
 ### Comp names
 

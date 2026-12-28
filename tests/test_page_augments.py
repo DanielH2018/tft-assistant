@@ -1,4 +1,4 @@
-"""The Augments tab, and the augments on a comp's page."""
+"""The augments of the Tables tab, and the augments on a comp's page."""
 
 import re
 
@@ -8,7 +8,8 @@ from playwright.sync_api import expect
 
 @pytest.fixture
 def augments(app):
-    app.tab("Augments")
+    app.tab("Tables")
+    app.page.locator("#tables").get_by_role("button", name="Augments").click()
     expect(app.page.locator("#augments li").first).to_be_visible()
     return app
 
@@ -95,7 +96,7 @@ def test_two_quick_clicks_in_the_picker_leave_the_list_another_page_saved(app):
     assert app.stored("Ember Cinder")["augments"] == "Odd Relic,Kindling"
 
 
-def test_the_tab_names_every_comp_whose_augments_were_not_saved(augments):
+def test_an_augments_page_names_every_comp_whose_augments_were_not_saved(augments):
     augments.page.route("**/api/edits/99/*", lambda route: route.fulfill(status=500))
 
     for comp in ("Ember Cinder", "Tide Riptide"):
@@ -120,7 +121,7 @@ def test_a_comp_being_typed_outlives_a_failed_save(augments):
     expect(box).to_have_value("Tide Riptide")
 
 
-def test_an_augment_on_a_comps_page_opens_on_the_augments_tab(app):
+def test_an_augment_on_a_comps_page_opens_among_the_tables(app):
     app.open_comp("Ember Cinder")
 
     on_comp(app).filter(has_text="Kelp Reef").click()

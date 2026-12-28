@@ -18,7 +18,7 @@ const ownAugments = (comp) => ((edits && edits[comp.id] && edits[comp.id].augmen
 export const augmentsOf = (comp) => (ownAugments(comp).length ? ownAugments(comp) : ((comp.guide && comp.guide.augments) || []).filter(augmentOf));
 // Why a comp's augments were not saved, as a line; nothing when they were.
 export const augmentsProblemHtml = (comp) => (comp && problemOf(comp.id, "augments") ? `<span class="note edit-state">${esc(problemOf(comp.id, "augments"))}</span>` : "");
-// The same for every comp whose augments were not saved, for the Augments tab.
+// The same for every comp whose augments were not saved, for an augment's page.
 export const allAugmentsProblemsHtml = () => `<span class="note edit-state">${esc(problemsOf("augments").join(" "))}</span>`;
 function saveAugments(comp, augments) {
   putEdit(comp.id, "augments", augments, () => {

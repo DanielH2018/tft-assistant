@@ -15,7 +15,7 @@ from tft_assistant.boards import boards
 from tft_assistant.build import build_site
 from tft_assistant.comp_ids import CompIds
 from tft_assistant.crawl import MIN_PLAYERS, crawl
-from tft_assistant import academy, explorer
+from tft_assistant import academy, academy_tables, explorer
 from tft_assistant.edits import Edits
 from tft_assistant.icons import mirror
 from tft_assistant.refresh import refresh
@@ -141,7 +141,8 @@ def build_page(store: Store, set_number: int, out: Path) -> None:
     game_set = GameSet.load(set_number)
     static = game_set.roster(store)
     guides = academy.guides(set_number)
-    print(f"{len(guides)} guides from TFT Academy")
+    tables = academy_tables.tables(set_number)
+    print(f"{len(guides)} guides and {len(tables)} tables from TFT Academy")
     now, snapshots, built = datetime.now(UTC), [], {}
 
     def held(selection: Selection) -> int:
@@ -180,7 +181,7 @@ def build_page(store: Store, set_number: int, out: Path) -> None:
                 guides=guides,
             )
         )
-        snapshots[-1] |= explorer.write(found, snapshots[-1], out)
+        snapshots[-1] |= explorer.write(found, snapshots[-1], out) | {"tables": tables}
         print(f"built {label}: {len(found)} boards, {len(snapshots[-1]['comps'])} comps")
     explorer.prune(out, [snapshot["explorer"] for snapshot in snapshots])
     print(mirror(snapshots, out))

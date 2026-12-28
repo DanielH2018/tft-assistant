@@ -26,6 +26,7 @@ import { startRoster } from "js/roster.js";
 import { startSavedBoards } from "js/saved-boards.js";
 import { startSections } from "js/sections.js";
 import { SNAPSHOTS } from "js/state.js";
+import { startTablesTab } from "js/tables-tab.js";
 import { startViews } from "js/views.js";
 
 startLayout();
@@ -52,6 +53,7 @@ startItemGroups();
 startAugments();
 startAugmentPicker();
 startAugmentsTab();
+startTablesTab();
 if (SNAPSHOTS.length) {
   renderFilters();
   loadEdits();

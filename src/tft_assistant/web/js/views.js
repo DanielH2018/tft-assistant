@@ -1,7 +1,6 @@
 // The tabs, and what drawing the open one takes.
 
 import { readAddress } from "js/address.js";
-import { renderAugments } from "js/augments-tab.js";
 import { isListed, renderComps, visibleComps } from "js/comp-list.js";
 import { renderExplorer } from "js/explorer.js";
 import { hoursAgo } from "js/figures.js";
@@ -11,10 +10,15 @@ import { renderItems } from "js/items.js";
 import { openPage, showList } from "js/phone.js";
 import { renderPlanner } from "js/planner.js";
 import { snap, SNAPSHOTS, state } from "js/state.js";
+import { openTables, renderTables } from "js/tables-tab.js";
 
-// The browser keeps the open view across a reload.
+// The browser keeps the open view across a reload, and what the Tables tab shows. The augments had a
+// tab of their own up to 0.2.64, so a browser may still hold its name.
 const VIEW = "tft-assistant.view";
-state.view = ["items", "planner", "explorer", "augments"].includes(localStorage.getItem(VIEW)) ? localStorage.getItem(VIEW) : "comps";
+const TABLES = "tft-assistant.tables";
+const lastView = localStorage.getItem(VIEW);
+state.tables = lastView === "augments" ? "augments" : localStorage.getItem(TABLES);
+state.view = lastView === "augments" ? "tables" : ["items", "planner", "explorer", "tables"].includes(lastView) ? lastView : "comps";
 // Shows one comp on the comps view. The list's filters go when they would leave the comp out,
 // because the list opens its first comp in place of one it does not hold.
 function openComp(id) {
@@ -28,6 +32,7 @@ function openComp(id) {
 export function setView(view) {
   state.view = view;
   localStorage.setItem(VIEW, view);
+  if (state.tables) localStorage.setItem(TABLES, state.tables);
   showList();
   el("filter").value = state[filterKeys()[1]];
   renderFilters();
@@ -54,6 +59,7 @@ export function startViews() {
 
 export function render() {
   document.body.dataset.view = state.view;
+  document.body.dataset.tables = state.view === "tables" ? openTables() : "";
   for (const tab of el("tabs").children) tab.classList.toggle("on", tab.dataset.view === state.view);
   const s = snap();
   const age = s.newest_match ? `newest match ${hoursAgo(s.newest_match)}` : "no matches";
@@ -68,6 +74,6 @@ export function render() {
   // filter finds no other.
   const comps = visibleComps();
   if (!comps.some((comp) => comp.id === state.comp)) state.comp = (comps.find(isListed) || comps[0])?.id ?? null;
-  const views = { items: renderItems, planner: renderPlanner, explorer: renderExplorer, augments: renderAugments };
+  const views = { items: renderItems, planner: renderPlanner, explorer: renderExplorer, tables: renderTables };
   (views[state.view] || renderComps)();
 }

@@ -11,7 +11,7 @@ import { setView } from "js/views.js";
 const PHONE = matchMedia("(max-width: 700px), (max-width: 960px) and (max-height: 500px)");
 export const onPhone = () => PHONE.matches;
 
-export const place = () => ({ view: state.view, comp: state.comp, augment: state.augment, reading: document.body.classList.contains("reading"), top: scrollY });
+export const place = () => ({ view: state.view, comp: state.comp, augment: state.augment, tables: state.tables, reading: document.body.classList.contains("reading"), top: scrollY });
 // The whole page scrolls on a phone, so a view would otherwise open as far down as the last one was.
 export function showList() {
   document.body.classList.remove("reading");
@@ -39,7 +39,7 @@ export function startPhone() {
     const asked = readAddress();
     if (!was || !onPhone()) return asked && setView("explorer");
     keepOpenName();
-    Object.assign(state, { comp: was.comp, augment: was.augment });
+    Object.assign(state, { comp: was.comp, augment: was.augment, tables: was.tables });
     setView(was.view);
     if (was.reading) showPage(was.top);
     else scrollTo(0, was.top);

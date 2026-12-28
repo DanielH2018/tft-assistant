@@ -52,6 +52,7 @@ def _page(store, static, tmp_path, monkeypatch):
     monkeypatch.setattr(GameSet, "load", lambda number: GameSet(19, "TFTSet19", 1100, (OLD, NEW)))
     monkeypatch.setattr(GameSet, "roster", lambda self, store: static)
     monkeypatch.setattr(cli.academy, "guides", lambda number: [])
+    monkeypatch.setattr(cli.academy_tables, "tables", lambda number: [])
     monkeypatch.setattr(cli, "CompIds", lambda: CompIds(tmp_path / "comp-ids.json"))
     monkeypatch.setattr(cli, "mirror", lambda snapshots, out: "")
     build_page(store, 19, tmp_path / "site")

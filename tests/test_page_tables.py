@@ -1,0 +1,43 @@
+"""The Tables tab: the odds and rewards, and the way to the augments."""
+
+import re
+
+from playwright.sync_api import expect
+
+
+def kind(app, name):
+    return app.page.locator("#tables").get_by_role("button", name=name)
+
+
+def test_the_tab_opens_on_the_games_tables_and_its_buttons_open_the_others(app):
+    app.tab("Tables")
+    expect(app.section("Shop Odds").locator("tbody tr")).to_have_text([re.compile(r"1\s*100%\s*0%"), re.compile(r"2\s*70%\s*30%")])
+    expect(app.page.locator("#filter")).to_be_hidden()
+
+    kind(app, "Trait rewards").click()
+    row = app.section("Ember Coals").locator("tbody tr")
+    expect(row).to_have_text(re.compile(r"10 Coals\s*Coal level 1\s*6\s*25%\s*2x Longshot\s*4 gold\s*75%.*2-star Cinder"))
+    expect(row.locator(".reward [data-item='Longshot'], .reward [data-unit='Cinder']")).to_have_count(2)
+    app.load()
+    expect(row).to_be_visible()
+
+    kind(app, "Augments").click()
+    expect(app.page.locator("#augments li").first).to_be_visible()
+    expect(app.page.locator("#filter")).to_be_visible()
+
+
+def test_a_browser_that_was_left_on_the_augments_tab_opens_the_augments(app):
+    app.page.evaluate("() => localStorage.setItem('tft-assistant.view', 'augments')")
+    app.load()
+
+    expect(app.page.locator("#tabs .on")).to_have_text("Tables")
+    expect(app.page.locator("#augments li").first).to_be_visible()
+
+
+def test_a_page_built_without_tables_opens_the_augments(app):
+    app.page.evaluate("() => localStorage.setItem('tft-assistant.view', 'tables')")
+    app.page.route(app.address, lambda route: route.fulfill(response=(got := route.fetch()), body=re.sub(r'"group": ?"(game|traits)"', '"group":"gone"', got.text())))
+    app.load()
+
+    expect(app.page.locator("#tables").get_by_role("button")).to_have_text(["Augments"])
+    expect(app.detail.locator("h1")).to_contain_text("High Water")

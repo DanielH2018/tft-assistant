@@ -1,4 +1,4 @@
-// The Augments tab.
+// The augments of the Tables tab.
 
 import {
   allAugmentsProblemsHtml, askedOf, augmentButtons, augmentIcon, augmentMatches, augmentsOf, setAugment, STAGE_NAMES, TIER_NAMES,
@@ -98,8 +98,8 @@ export function startAugmentsTab() {
     const open = event.target.closest("[data-augment-open]");
     if (!open) return;
     openPage(() => {
-      Object.assign(state, { augment: open.dataset.augmentOpen, augmentFilters: [], augmentFilter: "", augmentTier: null, augmentStage: null });
-      setView("augments");
+      Object.assign(state, { augment: open.dataset.augmentOpen, augmentFilters: [], augmentFilter: "", augmentTier: null, augmentStage: null, tables: "augments" });
+      setView("tables");
     });
   });
   el("detail").addEventListener("keydown", (event) => {
