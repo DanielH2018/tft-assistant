@@ -162,18 +162,47 @@ h1 .augment-icon { width: 36px; height: 36px; }
 .augment-text { max-width: 640px; white-space: pre-line; line-height: 1.5; }
 #explore { flex: 1; overflow: auto; padding: 4px 10px 10px; }
 #explore .big { font-size: 22px; font-weight: 700; margin: 6px 0 0; }
-#explore dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 8px 0; font-variant-numeric: tabular-nums; }
-#explore dt { color: var(--subtext); } #explore dd { margin: 0; }
+#explore dl { display: grid; align-items: baseline; grid-template-columns: auto auto 1fr; gap: 2px 12px; margin: 8px 0; font-variant-numeric: tabular-nums; }
+#explore dt { color: var(--subtext); white-space: nowrap; } #explore dd { margin: 0; }
+#explore .against { font-size: 12.5px; }
+.finishes { list-style: none; display: flex; align-items: flex-end; gap: 5px; margin: 0; padding: 0; font-size: 11px; color: var(--muted); }
+.finishes li { flex: 1; text-align: center; }
+.finishes i { display: block; background: var(--surface2); border-radius: 3px 3px 0 0; }
+.finishes li:nth-child(-n + 4) i { background: var(--mauve); }
+/* The Explorer has no list, so its filters and figures lie across the top and its tables take the whole
+   width. The query is the phone's, turned round. */
+@media not ((max-width: 700px) or ((max-width: 960px) and (max-height: 500px))) {
+  body[data-view="explorer"] { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
+  body[data-view="explorer"] #divider { display: none; }
+  body[data-view="explorer"] aside { display: grid; grid-template: auto auto 1fr / clamp(300px, 28vw, 560px) minmax(0, 1fr); overflow: visible; border-bottom: 1px solid var(--surface0); }
+  body[data-view="explorer"] #tabs { grid-column: 1 / -1; }
+  body[data-view="explorer"] .bar > :is(select, #filters) { flex: 1 1 100%; min-width: 0; }
+  body[data-view="explorer"] #health { grid-area: 3 / 1; border: 0; padding-top: 0; }
+  body[data-view="explorer"] main { padding-left: 14px; }
+  body[data-view="explorer"] #sheet { position: relative; padding-left: 0; }
+  body[data-view="explorer"] main header { position: absolute; top: 8px; right: 0; margin: 0; }
+  .explore-title { display: none; }
+  #explore { grid-area: 2 / 2 / span 2; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 32px; padding: 4px 14px 10px; overflow: visible; }
+  .explore-figures { display: grid; grid-template-columns: auto auto; gap: 0 24px; }
+  .explore-figures > * { grid-column: 1; }
+  .explore-figures .note { margin: 2px 0; }
+  #explore dl { margin: 4px 0; }
+  .finishes { grid-area: 1 / 2 / span 3; align-self: end; width: 220px; }
+  #explore .explore-table { flex: 1 1 360px; width: auto; max-width: 520px; margin: 6px 0 0; }
+}
+/* The star levels need the room of the bars in a window narrower than this. */
+@media (max-width: 1339.9px) { #explore:has(.explore-table) .finishes { display: none; } }
 #filters .filter-chip { max-width: 100%; }
 .filter-chip img { flex: none; width: 20px; height: 20px; border-radius: 3px; margin: 1px 6px 1px -3px; }
 .filter-chip select { font: inherit; font-size: 12px; color: var(--text); background: var(--crust); border: 1px solid var(--surface1); border-radius: 4px; margin-left: 6px; padding: 0 2px; min-width: 40px; max-width: 130px; }
 .filter-chip .note { margin-left: 6px; }
 .filter-chip.unmatched { text-decoration: line-through; color: var(--red); }
-/* Units and Items stand side by side where both fit, and both their buttons are lit. A narrower page shows
-   the one its button names. Traits takes the place of both. */
+/* The three tables stand side by side where they fit, and need no buttons. With room for two, Units and Items
+   do, both their buttons are lit, and Traits takes the place of both. A narrower page shows the one its
+   button names. */
 .explore-box { container-type: inline-size; }
 .explore-tables { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px 36px; align-items: start; }
-.explore-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 4px 0 10px; }
+.explore-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 4px 30px 10px 0; }
 .explore-tools .stat-kinds { margin: 0; }
 .explore-tools :is(input[type="search"], select) { background: var(--crust); color: var(--text); border: 1px solid var(--surface1); border-radius: 4px; font: inherit; padding: 3px 7px; }
 .explore-tools input[type="search"] { width: 150px; }
@@ -182,6 +211,11 @@ body[data-exploring="traits"] :is([data-table="units"], [data-table="items"]), b
 @container (min-width: 960px) {
   .explore-tables { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   body:not([data-exploring="traits"]) .explore-tabs :is([data-explore-table="units"], [data-explore-table="items"]) { color: var(--crust); background: var(--mauve); border-color: var(--mauve); }
+}
+@container (min-width: 1430px) {
+  .explore-tables { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1fr); column-gap: 24px; }
+  body .explore-tables .explore-table[data-table] { display: table; }
+  .explore-tools .explore-tabs { display: none; }
 }
 .row-stars { flex: none; }
 .row-holder { flex: none; color: var(--subtext); }
@@ -659,6 +693,7 @@ table.stats tbody tr.picked { background: var(--surface0); }
   .explore-tools { order: 3; margin: 8px 12px; }
   .explore-tools input[type="search"] { flex: 1; min-width: 110px; }
   .explore-tabs { width: 100%; }
+  .finishes { display: none; }
   .explore-tabs [data-explore-table="stars"] { display: inline-block; }
   .explore-tables, #explore .explore-table { order: 4; margin: 0 12px; }
   #explore .explore-table { width: calc(100% - 24px); }
