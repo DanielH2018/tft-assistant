@@ -12,7 +12,7 @@ import { snap, state } from "js/state.js";
 import { itemIcon, traitCard, unitTile } from "js/tiles.js";
 
 Object.assign(state, { exploreFilters: [], exploreFilter: "", exploreSort: "play", exploreAscending: false, exploreHolder: true, exploreKind: "craftable" });
-// `exploreTable` is the table a narrow page shows, `exploreFloor` the fewest boards a row needs, null for
+// `exploreTable` is the table whose button was clicked, `exploreFloor` the fewest boards a row needs, null for
 // the page's own rule, and `exploreWhole` the tables that show every row.
 Object.assign(state, { exploreTable: "units", exploreSplit: false, exploreFloor: null, exploreFind: "", exploreWhole: new Set() });
 // A row needs this many boards and this share of the boards that pass, so one board does not
@@ -90,7 +90,7 @@ function exploreTable({ key: table, title, counts, total, name, show, ask }) {
   return `<table class="explore-table" data-table="${table}"><caption>${title}</caption><thead><tr><th></th>${head}</tr></thead>
     <tbody>${rows.join("") || `<tr><td colspan="8" class="note">${none}</td></tr>`}</tbody></table>`;
 }
-// What the reader sets for the tables: which one a narrow page shows, a search of their rows, the split
+// What the reader sets for the tables: which one the page shows, a search of their rows, the split
 // of a unit by its stars and the fewest boards a row needs.
 function toolsHtml(hasStars) {
   const tabs = [["units", "Units"], ["items", "Items"], ["traits", "Traits"], ...(hasStars ? [["stars", "Stars"]] : [])];
@@ -143,16 +143,15 @@ export function renderExplorer() {
   const units = new Map([...fielded].filter(([key, row]) => !one.includes(state.exploreSplit ? thingOf(key) : key) || row[0] < all[0]));
   const traitText = (key) => `${parseInt(key, 10)} ${traitName(thingOf(key))}`;
   const traitIcon = (key) => ((s.traits[thingOf(key)] || {}).icon ? `<img src="${esc(s.traits[thingOf(key)].icon)}" alt="" ${traitCard(thingOf(key), { count: parseInt(key, 10) })}>` : "");
-  // The two long tables fill the page. The short ones go under the figures in the list pane,
-  // which is otherwise empty below them. A narrow page shows one of the long ones, and a phone one of all four.
+  // The star levels go under the figures in the list pane, which is otherwise empty below them. The
+  // other tables fill the page, and `style.css` shows the ones the buttons name.
   const stars = one.length === 1
     ? exploreTable({ key: "stars", title: `${esc(unitName(one[0]))} by stars`, counts: levels, total: all, name: String, show: (level) => `${unitTile(one[0], "s")}${"★".repeat(level)}`, ask: (level) => `${level} star ${unitName(one[0])}` })
     : "";
-  const short = `${stars}${exploreTable({ key: "traits", title: "Traits", counts: traits, total: all, name: traitText, show: (key) => `${traitIcon(key)}${esc(traitText(key))}`, ask: traitText })}`;
   el("explore").innerHTML = all[0]
     ? `<div class="explore-figures"><p class="big">${all[0].toLocaleString()} boards</p>
        <p class="note">of ${every.toLocaleString()} in ${esc(s.label)}: ${pct(all[0] / every)}</p>
-       <dl><dt>Average placement</dt><dd>${(all[1] / all[0]).toFixed(2)}</dd><dt>Top 4</dt><dd>${pct(all[2] / all[0])}</dd><dt>Win</dt><dd>${pct(all[3] / all[0])}</dd></dl>${whose}</div>${short}`
+       <dl><dt>Average placement</dt><dd>${(all[1] / all[0]).toFixed(2)}</dd><dt>Top 4</dt><dd>${pct(all[2] / all[0])}</dd><dt>Win</dt><dd>${pct(all[3] / all[0])}</dd></dl>${whose}</div>${stars}`
     : `<div class="explore-figures"><p class="big">No board</p><p class="note">No board of ${every.toLocaleString()} passes every filter.</p></div>`;
   // The kind buttons of the Items tab's stats. An item too rare for a row there is under "Other".
   const itemOf = (key) => key.slice(key.indexOf("|") + 1);
@@ -175,6 +174,7 @@ export function renderExplorer() {
     ? `<div class="explore-box">${toolsHtml(one.length === 1)}<div class="explore-tables">
         ${exploreTable({ key: "units", title: "Units", counts: units, total: all, ...unitTable })}
         ${exploreTable({ key: "items", title: `${holders.length > 1 ? "Items by unit" : holders.length ? `Items on ${esc(unitName(holders[0]))}` : "Items"}${kindButtons}`, counts: ofKind, total: all, ...itemTable })}
+        ${exploreTable({ key: "traits", title: "Traits", counts: traits, total: all, name: traitText, show: (key) => `${traitIcon(key)}${esc(traitText(key))}`, ask: traitText })}
       </div></div>`
     : `<p class="empty">Remove a filter to see boards.</p>`;
   el("detail").innerHTML = shell(tables);
