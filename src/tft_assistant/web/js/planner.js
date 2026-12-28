@@ -7,7 +7,7 @@ import { loadExplorer } from "js/explorer-boards.js";
 import { showTip } from "js/hover.js";
 import { el, esc, pct, redraw, tipOf } from "js/html.js";
 import { fitWidth, MAXIMIZE } from "js/layout.js";
-import { compOf, hasTeamCodes, itemName, traitName, unitOf } from "js/lookups.js";
+import { compOf, hasTeamCodes, itemName, traitName, unitName, unitOf } from "js/lookups.js";
 import { plannerContext, selectedOn, suggestedGroups, suggestions, unitAdvice } from "js/planner-advice.js";
 import {
   addPlanned, clearPlanner, keepEmblems, keepItems, keepPlanner, plannedComp, plannerBoard, plannerEmblems,
@@ -66,14 +66,14 @@ function plannerHtml(board) {
     })
     .join("");
   const fielded = [...new Set(units)]
-    .sort((a, b) => unitOf(b).cost - unitOf(a).cost || unitOf(a).name.localeCompare(unitOf(b).name))
+    .sort((a, b) => unitOf(b).cost - unitOf(a).cost || unitName(a).localeCompare(unitName(b)))
     .map((id) => {
       const { items, comps } = unitAdvice(id);
       const held = items.map(([item, share, avg]) => itemIcon(item, { note: `${itemName(item)}: on ${pct(share)} of its itemised boards, placing ${avg.toFixed(2)} there.` })).join("");
       const plays = comps
         .map(([comp, role]) => `<span class="plays" data-plan-comp="${comp.id}" ${tipOf(`${role} in ${nameOf(comp)}.`, "Click to put its core on the board.")}><span class="tier t${comp.tier}">${comp.tier}</span>${esc(nameOf(comp))}</span>`)
         .join("");
-      return `<div class="fielded">${unitTile(id, "s")}<span class="suggest-name">${esc(unitOf(id).name)}</span>
+      return `<div class="fielded">${unitTile(id, "s")}<span class="suggest-name">${esc(unitName(id))}</span>
         <span class="fielded-items">${held || `<span class="note">no usual items</span>`}</span><span class="fielded-comps">${plays}</span></div>`;
     })
     .join("");

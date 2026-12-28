@@ -464,3 +464,28 @@ def test_an_early_board_opens_in_the_planner_and_shows_as_yours_once_saved(comps
     expect(yours.locator("[data-unit]")).to_have_count(5)
     assert sorted(yours.locator("[data-unit]").evaluate_all(named)) == sorted(units)
     expect(app.section("Saved boards")).to_have_count(0)
+
+
+def test_two_units_of_one_name_carry_the_names_the_explorer_gives_them(app):
+    def one_name(route):
+        reply = route.fetch()
+        page = re.sub(r'"name":"Nix \((?:Ember|Tide)\)"', '"name":"Nix"', reply.text())
+        route.fulfill(response=reply, body=page)
+
+    app.page.route(f"{app.address}/", one_name)
+    app.load()
+    app.tab("Planner")
+    names = ["Nix (Ember)", "Nix (Tide)"]
+    for name in names:
+        label = app.page.locator(f'#roster [data-pick="{name}"] .unit-name').first
+        expect(label).to_have_text(name)
+        assert label.evaluate("(e) => e.scrollWidth <= e.clientWidth"), f"{name} is cut off"
+
+    add(app, *names)
+
+    expect(app.section("On the board").locator(".fielded .suggest-name")).to_have_text(names)
+    app.detail.locator('.planner-board [data-unit="Nix (Tide)"]').hover()
+    expect(app.page.locator("#tip .tip-title")).to_have_text("Nix (Tide)")
+    app.section("Traits").locator(".trait", has_text="Archer").hover()
+    for name in names:
+        expect(app.page.locator("#tip").get_by_alt_text(name, exact=True)).to_have_count(1)

@@ -5,7 +5,7 @@ import { SORTS } from "js/comp-list.js";
 import { nameOf } from "js/edits.js";
 import { loadedBoards } from "js/explorer-boards.js";
 import { pct } from "js/html.js";
-import { builtBy, holdersOf, itemName, rosterUnits, traitName, unitOf } from "js/lookups.js";
+import { builtBy, holdersOf, itemName, rosterUnits, traitName, unitName, unitOf } from "js/lookups.js";
 import { COMP_PART } from "js/planner-board.js";
 import { snap } from "js/state.js";
 
@@ -124,7 +124,7 @@ export function suggestions(units, emblems, items, context) {
   for (const [comp, shared, , held, built, close] of closestComps(units, items)) {
     const why = [
       shared.length && `this board holds ${shared.length} of its ${comp.core.length} core units`,
-      held.length && `${unitOf(held[0]).name} holds items for its carry`,
+      held.length && `${unitName(held[0])} holds items for its carry`,
       built.length && `it builds ${built.map(itemName).join(" and ")}`,
     ].filter(Boolean);
     for (const id of comp.core) add(id, 2 * close, `In the core of ${nameOf(comp)}: ${why.join(", ")}.`);
@@ -193,7 +193,7 @@ export function suggestedGroups(units, items, context) {
     const add = adding(missing);
     const note = [
       `${shared.length} of ${comp.core.length} core`,
-      held.length && `${unitOf(held[0]).name} holds for ${unitOf(comp.carries[0]).name}`,
+      held.length && `${unitName(held[0])} holds for ${unitName(comp.carries[0])}`,
       built.length && `builds ${built.length} of your item${items.length === 1 ? "" : "s"}`,
     ].filter(Boolean);
     push({ add, comp, note: note.join(" · "), why: add.length ? `The rest of the core of ${nameOf(comp)}.` : "" });
@@ -234,6 +234,6 @@ export function unitAdvice(id) {
     .sort(SORTS.play)
     .filter((comp) => comp.carries[0] && !comps.some(([own]) => own === comp) && holdersOf(comp.carries[0]).includes(id))
     .slice(0, 3)
-    .map((comp) => [comp, `Early holder for ${unitOf(comp.carries[0]).name}`]);
+    .map((comp) => [comp, `Early holder for ${unitName(comp.carries[0])}`]);
   return { items, comps: [...comps, ...holds] };
 }

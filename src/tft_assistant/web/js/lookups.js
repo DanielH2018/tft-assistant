@@ -4,6 +4,31 @@ import { snap, state } from "js/state.js";
 
 export const unitOf = (id) => snap().units[id] || { name: id, cost: 0, traits: [] };
 export const traitName = (id) => (snap().traits[id] || { name: id }).name;
+// The name the page shows for each unit. Two units of a set can share a name, so such a unit's name
+// carries a trait that only it has, as in "Lux (Fae)", or its id when no trait tells them apart.
+function shownNames(units) {
+  const sharing = new Map();
+  for (const [id, { name }] of Object.entries(units)) sharing.set(name, [...(sharing.get(name) || []), id]);
+  const names = new Map();
+  for (const [name, ids] of sharing) {
+    for (const id of ids) {
+      if (ids.length === 1) {
+        names.set(id, name);
+        continue;
+      }
+      const own = units[id].traits.filter((trait) => !ids.some((other) => other !== id && units[other].traits.includes(trait)));
+      const told = own.find((trait) => (snap().traits[trait] || {}).origin) || own[0];
+      names.set(id, `${name} (${told ? traitName(told) : id})`);
+    }
+  }
+  return names;
+}
+// Worked out once for each snapshot, since every picture of a unit asks for its name.
+const namesOfSnapshot = new WeakMap();
+export function unitName(id) {
+  if (!namesOfSnapshot.has(snap())) namesOfSnapshot.set(snap(), shownNames(snap().units));
+  return namesOfSnapshot.get(snap()).get(id) || id;
+}
 
 // The units that hold an item on the largest share of their itemised boards, the largest first.
 const TIP_HOLDERS = 6;

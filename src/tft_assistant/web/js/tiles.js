@@ -1,7 +1,7 @@
 // The pictures of units, items and traits, each with what its hover card reads.
 
 import { esc, tipOf } from "js/html.js";
-import { traitName, unitOf } from "js/lookups.js";
+import { traitName, unitName, unitOf } from "js/lookups.js";
 import { snap } from "js/state.js";
 
 // What a trait does, from the game's own text: its opening, then a line for each breakpoint.
@@ -19,14 +19,14 @@ export const traitCard = (trait, { count = 0, units = [], note = "" } = {}) =>
 // page says about the unit.
 export function unitTip(id, note = "") {
   const unit = unitOf(id);
-  return tipOf(unit.name, [unit.cost && `${unit.cost} cost`, ...unit.traits.map(traitName)].filter(Boolean).join(" · "), note);
+  return tipOf(unitName(id), [unit.cost && `${unit.cost} cost`, ...unit.traits.map(traitName)].filter(Boolean).join(" · "), note);
 }
 
 export function unitTile(id, size = "l", options = {}) {
   const unit = unitOf(id);
   const image = unit.icon ? `<img src="${esc(unit.icon)}" alt="" loading="lazy">` : `<span class="blank"></span>`;
   const stars = options.threeStar ? `<b class="stars">★★★</b>` : "";
-  return `<span class="unit ${size} cost${unit.cost}" data-unit="${esc(id)}" ${unitTip(id, options.note)}>${image}${stars}<span class="unit-name">${esc(options.label || unit.name)}</span></span>`;
+  return `<span class="unit ${size} cost${unit.cost}" data-unit="${esc(id)}" ${unitTip(id, options.note)}>${image}${stars}<span class="unit-name">${esc(options.label || unitName(id))}</span></span>`;
 }
 
 // An item's hover card names the item and the components it is built from, says what it gives,

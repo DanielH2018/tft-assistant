@@ -2,7 +2,7 @@
 
 import { STAGE_NAMES, TIER_NAMES } from "js/augments.js";
 import { esc } from "js/html.js";
-import { augmentOf, itemHolders, rosterUnits, traitName, unitOf } from "js/lookups.js";
+import { augmentOf, itemHolders, rosterUnits, traitName, unitName, unitOf } from "js/lookups.js";
 import { onPhone } from "js/phone.js";
 import { snap } from "js/state.js";
 
@@ -128,7 +128,7 @@ function unitRow(units, lit = []) {
   const row = made("div", "tip-units");
   for (const id of units) {
     const tile = made("span", `cost${unitOf(id).cost} ${lit.length && !lit.includes(id) ? "dim" : ""}`);
-    tile.append(Object.assign(made("img", ""), { src: unitOf(id).icon || "", alt: unitOf(id).name }));
+    tile.append(Object.assign(made("img", ""), { src: unitOf(id).icon || "", alt: unitName(id) }));
     row.append(tile);
   }
   return row;
@@ -175,7 +175,7 @@ function drawUnit(marked, unit) {
     named.append(document.createTextNode(traitName(trait)));
     facts.append(named);
   }
-  words.append(made("b", "tip-title", unit.name), facts);
+  words.append(made("b", "tip-title", unitName(marked.dataset.unit)), facts);
   const face = made("span", `tip-face cost${unit.cost}`);
   face.append(Object.assign(made("img", ""), { src: unit.icon || "", alt: "" }));
   head.append(face, words);
