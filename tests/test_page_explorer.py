@@ -3,7 +3,6 @@
 import re
 from decimal import ROUND_HALF_UP, Decimal
 
-import made_up_set
 import pytest
 from playwright.sync_api import expect
 
