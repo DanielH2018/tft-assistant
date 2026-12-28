@@ -214,6 +214,18 @@ def test_the_dev_server_passes_the_source_files_through(dev):
     assert httpx.get(f"{address}/icons/gone.webp").status_code == 404
 
 
+def test_the_dev_server_refuses_a_target_that_is_not_a_path(dev):
+    address, _ = dev
+    with socket.create_server(("127.0.0.1", 0)) as other:
+        other.settimeout(0.2)
+        with socket.create_connection(("127.0.0.1", httpx.URL(address).port), timeout=10) as client:
+            client.sendall(f"GET @127.0.0.1:{other.getsockname()[1]}/ HTTP/1.0\r\n\r\n".encode())
+
+            assert b" 400 " in client.makefile("rb").readline()
+        with pytest.raises(TimeoutError):
+            other.accept()
+
+
 def test_notes_written_on_the_dev_page_never_reach_the_source(dev):
     address, source = dev
 
