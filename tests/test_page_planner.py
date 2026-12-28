@@ -73,6 +73,19 @@ def test_the_roster_groups_its_units_by_cost_origin_or_trait(planner):
     expect(labels).to_have_text(sorted(name for name in traits if not traits[name]["origin"]))
 
 
+def test_a_roster_group_shares_a_row_when_it_fits_there_whole_and_starts_the_next_when_it_does_not(planner):
+    planner.page.locator("#roster .roster-by").get_by_role("button", name="Trait").click()
+    groups = [group.bounding_box() for group in planner.page.locator("#roster .roster-cost").all()]
+    roster = planner.page.locator("#roster").bounding_box()
+    pairs = list(zip(groups, groups[1:]))
+    shared = [after["y"] == before["y"] for before, after in pairs]
+
+    assert any(shared) and not all(shared)
+    for (before, after), beside in zip(pairs, shared):
+        fits = before["x"] + before["width"] + after["width"] < roster["x"] + roster["width"] - 40
+        assert beside or not fits
+
+
 def test_a_shop_unit_with_no_trait_is_in_the_roster_and_is_a_filter_of_the_explorer(app):
     def without_traits(route):
         reply = route.fetch()
