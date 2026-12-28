@@ -182,6 +182,7 @@ h1 .augment-icon { width: 36px; height: 36px; }
   .explore-tools .explore-tabs { display: none; }
 }
 .row-stars { flex: none; }
+.row-holder { flex: none; color: var(--subtext); }
 @container (max-width: 959.9px) {
   body[data-exploring="items"] [data-table="units"], body:not([data-exploring="items"]) [data-table="items"] { display: none; }
 }
@@ -647,8 +648,11 @@ table.stats tbody tr.picked { background: var(--surface0); }
   body[data-view="explorer"] :is(main header, .explore-figures) { margin: 0 12px; }
   body[data-view="explorer"] main header { order: 2; }
   .explore-figures { order: 3; }
-  .explore-name:has(.row-stars) { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 0 7px; }
-  .explore-name:has(.row-stars) :is(.unit, img) { grid-row: 1 / span 2; }
+  .explore-name:has(.row-stars, .row-holder) { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 0 5px; }
+  .explore-name:has(.row-stars) :is(.unit, img), .explore-name:has(.row-holder) > img { grid-row: 1 / span 2; }
+  .row-holder { grid-column: 2; font-size: 12px; }
+  /* The unit's name says who holds the item, and its picture does where names are hidden. */
+  body:not(.hide-names) .explore-name:has(.row-holder) > .unit { display: none; }
   .row-stars { grid-column: 2; font-size: 10px; }
   .explore-tools { order: 3; margin: 8px 12px; }
   .explore-tools input[type="search"] { flex: 1; min-width: 110px; }
@@ -660,6 +664,9 @@ table.stats tbody tr.picked { background: var(--surface0); }
   body:not([data-exploring="traits"]) [data-table="traits"], body:not([data-exploring="stars"]) [data-table="stars"] { display: none; }
   :is(.stats, .explore-table) :is(td, th) { position: static; padding-left: 3px; padding-right: 3px; }
   .explore-table td { font-size: 14px; }
+  .explore-table :is(td, th) { padding-left: 2px; padding-right: 2px; }
+  .explore-table th button { letter-spacing: 0; }
+  .explore-name { gap: 5px; }
   :is(#head > *, #version, .stats-title, .slam b, .stats th, .explore-table caption),
   :is(.stats, .explore-table) th button { font-size: 12px; }
   :is(.stats, .explore-table) th button { padding: 10px 0; white-space: nowrap; }
