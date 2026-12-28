@@ -46,9 +46,9 @@ export function rosterHtml(board) {
   const buttons = rosterGroupings().map(([key, label]) => `<button data-roster-by="${key}" class="${key === state.rosterBy ? "on" : ""}">${label}</button>`).join("");
   return `<div class="stat-kinds roster-by"><span class="note">Group by</span>${buttons}</div>${rosterGroups()
     .map(
-      ({ label, ids }) => `<div class="roster-cost"><span class="note">${esc(label)}</span>${ids
+      ({ label, ids }) => `<div class="roster-cost"><span class="note">${esc(label)}</span><div class="roster-units">${ids
         .map((id) => `<span class="pick ${on.has(id) ? "on" : ""}" data-pick="${id}">${unitTile(id, "m", { label: variantOf(id), note: on.has(id) ? "Click to take it off the board." : "Click to put it on the board." })}</span>`)
-        .join("")}</div>`,
+        .join("")}</div></div>`,
     )
     .join("")}`;
 }

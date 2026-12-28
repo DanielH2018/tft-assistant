@@ -1017,6 +1017,9 @@ is playable when it has a trait or the set's data lists it as one a player buys,
 out a training dummy or an anvil. The snapshot's unit and trait tables carry the
 whole roster for it, where they used to carry only the units some comp fields.
 
+A group of the roster is as wide as its units. The next group stands on the same row when it fits
+there whole, and otherwise starts the next one.
+
 A click on a roster unit puts it on the board, in the free hex of its usual row nearest the
 centre, and a second click takes it off. On the board a unit drags to another hex, a drop on a
 unit swaps the two, and a click takes it off. The pane shows:

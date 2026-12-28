@@ -162,10 +162,11 @@ h1 .augment-icon { width: 36px; height: 36px; }
 .explore-name .unit { flex: none; }
 .better { color: var(--green); } .worse { color: var(--red); }
 
-#roster { flex: 1; overflow: auto; padding: 4px 10px 10px; }
-.roster-cost { display: flex; flex-wrap: wrap; gap: 4px 2px; align-items: center; padding: 6px 0; border-top: 1px solid var(--surface0); }
-.roster-cost > .note { width: 100%; }
-.roster-by { align-items: center; padding-top: 6px; }
+/* A group is as wide as its units, so the next one shares its row when it fits there whole. */
+#roster { flex: 1; overflow: auto; padding: 4px 10px 10px; display: flex; flex-wrap: wrap; gap: 0 18px; align-content: flex-start; }
+.roster-cost { padding: 6px 0; max-width: 100%; }
+.roster-units { display: flex; flex-wrap: wrap; gap: 4px 2px; margin-top: 4px; }
+.roster-by { align-items: center; padding-top: 6px; width: 100%; }
 .pick { cursor: pointer; opacity: 0.78; }
 .pick:hover, .pick.on, .pick.offer { opacity: 1; }
 .pick.on img { outline: 2px solid var(--mauve); outline-offset: 1px; }
