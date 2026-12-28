@@ -19,7 +19,8 @@ function namedUnit(text) {
   const unit = named(explorableUnits(), (starred ? starred[2] || starred[3] : text).trim(), unitName);
   return unit ? { unit, stars: starred ? Number(starred[1] || starred[4]) : null } : null;
 }
-const explorableUnits = () => Object.fromEntries(Object.entries(snap().units).filter(([, unit]) => unit.playable));
+// The units a filter can name.
+export const explorableUnits = () => Object.fromEntries(Object.entries(snap().units).filter(([, unit]) => unit.playable));
 // A filter, or null when it names nothing. A filter is one of:
 //   a unit's name          boards that field the unit
 //   an item's name         boards where a unit holds the item
@@ -64,6 +65,14 @@ export function exploreCondition(phrase) {
   ].filter(Boolean);
   const [, condition] = found.find(([name]) => name.toLowerCase() === text) || found[0] || [];
   return condition || null;
+}
+// The text of a filter that asks for this condition.
+export function phraseOf({ kind, unit, stars, item, trait, at, level }) {
+  if (kind === "level") return `level ${level}`;
+  if (kind === "trait") return `${at} ${traitName(trait)}`;
+  if (kind === "item") return itemName(item);
+  const fielded = `${stars ? `${stars} star ` : ""}${unitName(unit)}`;
+  return kind === "holds" ? `${fielded}: ${itemName(item)}` : fielded;
 }
 // What tells whether a board, by its place in the columns of `boards`, passes a condition.
 export function boardTest(boards, condition) {

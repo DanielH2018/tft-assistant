@@ -69,8 +69,8 @@ export function loadExplorer() {
     .catch(() => explored.set(path, "failed"))
     .then(() => {
       if (state.view === "planner") return drawAfterDrag(() => state.view === "planner" && renderPlanner());
-      // The Explorer's opening tables do not come from the file, so without a filter they stay as they are.
-      const filtered = state.exploreFilters.length || state.exploreFilter;
+      // The Explorer's opening tables do not come from the file, so without a filter or the split by stars they stay as they are.
+      const filtered = state.exploreFilters.length || state.exploreFilter || state.exploreSplit;
       if (state.view === "items" || (state.view === "explorer" && (filtered || explored.get(path) === "failed"))) render();
     });
 }
@@ -119,12 +119,20 @@ const EXPLORE_COLUMNS = [
   ["avg", "Avg", (a, b) => a[1][1] / a[1][0] - b[1][1] / b[1][0]],
   // A row holds how far its boards place from the boards of their levels, which orders the adjusted averages.
   ["adj", "Adj", (a, b) => a[1][4] / a[1][0] - b[1][4] / b[1][0]],
-  // The delta is the average less one number for the whole table, so it sorts as the average does.
-  ["delta", "Delta", (a, b) => a[1][1] / a[1][0] - b[1][1] / b[1][0]],
+  ["delta", "Delta", (a, b, apart) => apart(a[1]) - apart(b[1])],
   ["top4", "Top 4", (a, b) => b[1][2] / b[1][0] - a[1][2] / a[1][0]],
   ["win", "Win", (a, b) => b[1][3] / b[1][0] - a[1][3] / a[1][0]],
+  ["boards", "Boards", (a, b) => b[1][0] - a[1][0]],
 ];
-export const columnOrder = (column) => EXPLORE_COLUMNS.find(([key]) => key === column)[2];
+// What a table's delta compares a row's average placement with, given the tally of the boards the
+// table reads: all of them, or the ones without the row's thing.
+export const fromAll = (total) => (row) => row[1] / row[0] - total[1] / total[0];
+export const fromTheRest = (total) => (row) => (total[0] > row[0] ? row[1] / row[0] - (total[1] - row[1]) / (total[0] - row[0]) : 0);
+// How two rows of a table sort by a column. `apart` gives a row's delta.
+export function columnOrder(column, apart) {
+  const [, , order] = EXPLORE_COLUMNS.find(([key]) => key === column);
+  return (a, b) => order(a, b, apart);
+}
 // The headings of those columns, each a button that sorts by it. `attribute` is the one the
 // table's click listener reads, and `against` says what the delta compares with.
 export const columnHeadings = (attribute, sorted, ascending, against) =>
@@ -133,12 +141,13 @@ export const columnHeadings = (attribute, sorted, ascending, against) =>
     const tip = key === "delta" ? tipOf(`The average placement less that of ${against}.`) : key === "adj" ? tipOf(ADJ_TIP) : "";
     return `<th class="${key === "adj" ? "adj" : ""} ${key === sorted ? "sorted" : ""}" ${tip}><button ${attribute}="${key}">${label}${arrow}</button></th>`;
   }).join("");
-// A row's cells under those headings. `total` is the tally of the boards the table reads.
-export function columnCells(row, total) {
+// A row's cells under those headings. `total` is the tally of the boards the table reads, and
+// `apart` gives a row's delta.
+export function columnCells(row, total, apart) {
   const avg = row[1] / row[0];
   // An adjusted average is a distance from the boards of the same level, shown from the average of every board.
   const every = snap().explorer_opening.all;
   const base = every[1] / every[0];
   return `<td>${pct(row[0] / total[0])}</td><td>${avg.toFixed(2)}</td><td class="adj">${(base + row[4] / row[0]).toFixed(2)}</td>
-    ${deltaCell(avg - total[1] / total[0])}<td>${pct(row[2] / row[0])}</td><td>${pct(row[3] / row[0])}</td>`;
+    ${deltaCell(apart(row))}<td>${pct(row[2] / row[0])}</td><td>${pct(row[3] / row[0])}</td><td class="note">${row[0].toLocaleString()}</td>`;
 }

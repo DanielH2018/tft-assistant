@@ -1,10 +1,10 @@
 // The Explorer tab: how units, items and traits do on the boards that pass its filters.
 
-import { columnCells, columnHeadings, columnOrder, explored, loadedBoards, loadExplorer, Tally } from "js/explorer-boards.js";
+import { columnCells, columnHeadings, columnOrder, explored, fromTheRest, loadedBoards, loadExplorer, Tally } from "js/explorer-boards.js";
 import { boardTest, exploreCondition } from "js/explorer-filters.js";
 import { renderFilters } from "js/filter-box.js";
 import { showTip } from "js/hover.js";
-import { el, esc, pct, tipOf } from "js/html.js";
+import { el, esc, pct, redraw, tipOf } from "js/html.js";
 import { KINDS } from "js/items.js";
 import { fitWidth, MAXIMIZE } from "js/layout.js";
 import { itemName, traitName, unitName } from "js/lookups.js";
@@ -12,17 +12,23 @@ import { snap, state } from "js/state.js";
 import { itemIcon, traitCard, unitTile } from "js/tiles.js";
 
 Object.assign(state, { exploreFilters: [], exploreFilter: "", exploreSort: "play", exploreAscending: false, exploreHolder: true, exploreKind: "craftable" });
+// `exploreTable` is the table a narrow page shows, `exploreFloor` the fewest boards a row needs, null for
+// the page's own rule, and `exploreWhole` the tables that show every row.
+Object.assign(state, { exploreTable: "units", exploreSplit: false, exploreFloor: null, exploreFind: "", exploreWhole: new Set() });
 // A row needs this many boards and this share of the boards that pass, so one board does not
 // read as a 1.00 average.
 const EXPLORE_BOARDS = 20;
 const EXPLORE_SHARE = 0.005;
 const EXPLORE_ROWS = 40;
+const FLOORS = [20, 50, 100, 200, 500, 1000];
+const rowFloor = (total) => state.exploreFloor ?? Math.max(EXPLORE_BOARDS, EXPLORE_SHARE * total[0]);
 // The tallies of the boards that pass every condition. `holder` limits the items to the ones that
-// unit holds, and `starred` is the unit whose star levels are counted.
-function exploreStats(boards, conditions, holder, starred) {
+// unit holds, `starred` is the unit whose star levels are counted, and `split` counts each star level
+// of a unit on its own, under a key such as "2 Unit".
+function exploreStats(boards, conditions, holder, starred, split) {
   const tests = conditions.map((condition) => boardTest(boards, condition));
   const all = new Tally(boards, 1);
-  const units = new Tally(boards, boards.units.length);
+  const units = new Tally(boards, boards.units.length * 8);
   const items = new Tally(boards, boards.items.length);
   const traits = new Tally(boards, boards.traits.length);
   const levels = new Tally(boards, 64);
@@ -33,7 +39,7 @@ function exploreStats(boards, conditions, holder, starred) {
     if (!tests.every((passes) => passes(board))) continue;
     all.add(0, board);
     for (let at = unitsAt[board]; at < unitsAt[board + 1]; at += 1) {
-      units.add(unit[at], board);
+      units.add(unit[at] * 8 + (split ? stars[at] : 0), board);
       if (unit[at] === counted) levels.add(stars[at], board);
       if (holding !== null && unit[at] !== holding) continue;
       for (let held = itemsAt[at]; held < itemsAt[at + 1]; held += 1) items.add(item[held], board);
@@ -42,11 +48,18 @@ function exploreStats(boards, conditions, holder, starred) {
   }
   return {
     all: all.row(0),
-    units: units.byKey((number) => boards.units[number]),
+    units: units.byKey((number) => `${split ? `${number % 8} ` : ""}${boards.units[number >> 3]}`),
     items: items.byKey((number) => boards.items[number]),
     traits: traits.byKey((number) => `${boards.traits[number][1]} ${boards.traits[number][0]}`),
     levels: levels.byKey((number) => number),
   };
+}
+// The last count, which a sort or a search of the tables reads again.
+let counted = {};
+function statsOf(boards, ...asked) {
+  const key = JSON.stringify(asked);
+  if (counted.boards !== boards || counted.key !== key) counted = { boards, key, stats: exploreStats(boards, ...asked) };
+  return counted.stats;
 }
 // The tallies of every board, which the build made, so the tab opens before the boards are here.
 function openingStats() {
@@ -54,22 +67,39 @@ function openingStats() {
   const rows = (table) => new Map(Object.entries(table));
   return { all, units: rows(units), items: rows(items), traits: rows(traits), levels: new Map() };
 }
-// One table of the explorer. `show` gives a row's picture and name, and `ask` the filter a click adds.
-function exploreTable(title, counts, total, show, ask) {
-  const floor = Math.max(EXPLORE_BOARDS, EXPLORE_SHARE * total[0]);
-  const order = columnOrder(state.exploreSort);
-  const rows = [...counts]
-    .filter(([, row]) => row[0] >= floor)
-    .sort((a, b) => (state.exploreAscending ? -1 : 1) * order(a, b))
-    .slice(0, EXPLORE_ROWS)
-    .map(
-      ([key, row]) => `<tr data-explore="${esc(ask(key))}" ${tipOf(`On ${row[0].toLocaleString()} of these ${total[0].toLocaleString()} boards.`, "Click to add it to the filters.")}>
+// One table of the explorer. `name` gives a row's text, `show` its picture and name, and `ask` the filter
+// a click adds.
+function exploreTable({ key: table, title, counts, total, name, show, ask }) {
+  const floor = rowFloor(total);
+  const apart = fromTheRest(total);
+  const order = columnOrder(state.exploreSort, apart);
+  const find = table === "stars" ? "" : state.exploreFind.trim().toLowerCase();
+  const kept = [...counts]
+    .filter(([key, row]) => row[0] >= floor && name(key).toLowerCase().includes(find))
+    .sort((a, b) => (state.exploreAscending ? -1 : 1) * order(a, b));
+  const cut = !find && !state.exploreWhole.has(table) && kept.length > EXPLORE_ROWS;
+  const rows = (cut ? kept.slice(0, EXPLORE_ROWS) : kept).map(
+    ([key, row]) => `<tr data-explore="${esc(ask(key))}" ${tipOf(`On ${row[0].toLocaleString()} of these ${total[0].toLocaleString()} boards.`, "Click to add it to the filters.")}>
         <td><span class="explore-name">${show(key)}</span></td>
-        ${columnCells(row, total)}</tr>`,
-    );
-  const head = columnHeadings("data-explore-sort", state.exploreSort, state.exploreAscending, "all these boards");
-  return `<table class="explore-table"><caption>${title}</caption><thead><tr><th></th>${head}</tr></thead>
-    <tbody>${rows.join("") || `<tr><td colspan="7" class="note">Nothing is on ${Math.ceil(floor)} of these boards.</td></tr>`}</tbody></table>`;
+        ${columnCells(row, total, apart)}</tr>`,
+  );
+  if (cut) rows.push(`<tr data-explore-whole="${table}"><td colspan="8">Show all ${kept.length} rows</td></tr>`);
+  const head = columnHeadings("data-explore-sort", state.exploreSort, state.exploreAscending, "these boards without it");
+  const none = find ? "No row has that name." : `Nothing is on ${Math.ceil(floor)} of these boards.`;
+  return `<table class="explore-table" data-table="${table}"><caption>${title}</caption><thead><tr><th></th>${head}</tr></thead>
+    <tbody>${rows.join("") || `<tr><td colspan="8" class="note">${none}</td></tr>`}</tbody></table>`;
+}
+// What the reader sets for the tables: which one a narrow page shows, a search of their rows, the split
+// of a unit by its stars and the fewest boards a row needs.
+function toolsHtml(hasStars) {
+  const tabs = [["units", "Units"], ["items", "Items"], ["traits", "Traits"], ...(hasStars ? [["stars", "Stars"]] : [])];
+  const floors = [["", "auto"], ...FLOORS.map((floor) => [floor, floor.toLocaleString()])];
+  return `<div class="explore-tools">
+    <span class="stat-kinds explore-tabs">${tabs.map(([table, label]) => `<button data-explore-table="${table}" class="${table === state.exploreTable ? "on" : ""}">${label}</button>`).join("")}</span>
+    <input id="explore-find" type="search" placeholder="search the rows" autocomplete="off" value="${esc(state.exploreFind)}">
+    <label class="switch" ${tipOf("On: a row for each star level of a unit. Off: one row for a unit at any star level.")}><input id="explore-split" type="checkbox" ${state.exploreSplit ? "checked" : ""}><i></i>Split units by stars</label>
+    <label ${tipOf(`The fewest boards a row needs. Auto is ${EXPLORE_BOARDS} boards and ${EXPLORE_SHARE * 100}% of the boards that pass: a few boards make an average that means little.`)}>min. boards <select id="explore-floor">${floors.map(([floor, label]) => `<option value="${floor}" ${floor === (state.exploreFloor ?? "") ? "selected" : ""}>${label}</option>`).join("")}</select></label>
+  </div>`;
 }
 
 export function renderExplorer() {
@@ -78,10 +108,11 @@ export function renderExplorer() {
   const s = snap();
   const boards = loadedBoards();
   const conditions = [...state.exploreFilters, state.exploreFilter].map(exploreCondition).filter(Boolean);
-  const help = "Type a filter in the box and press Enter. A filter is one of:\na unit: sivir\nan item: infinity edge\na trait, with a count if you want one: elderwood, 4 elderwood\na level: level 8\na unit at a star level: 3 star sivir\na unit that holds an item: sivir: infinity edge\nEvery filter has to pass. A click on a row adds it as a filter, and a click on a column sorts by it.";
+  const help = "Click the box and pick a unit, a trait or an item, or type a filter and press Enter. A filter's menus narrow it: a star level, the unit that holds an item, or a trait's count. A typed filter is one of:\na unit: sivir\nan item: infinity edge\na trait, with a count if you want one: elderwood, 4 elderwood\na level: level 8\na unit at a star level: 3 star sivir\na unit that holds an item: sivir: infinity edge\nEvery filter has to pass. A click on a row adds it as a filter, and a click on a column sorts by it.";
   const shell = (body) => `<div id="sheet"><header><h1>${MAXIMIZE} Explorer <span class="info" tabindex="0" ${tipOf(help)}>i</span></h1></header>${body}</div>`;
   const failed = explored.get(s.explorer) === "failed";
-  if (failed || !s.explorer || (conditions.length && !boards)) {
+  const counts = conditions.length > 0 || state.exploreSplit;
+  if (failed || !s.explorer || (counts && !boards)) {
     const why = !s.explorer
       ? "This page was built without its boards."
       : failed
@@ -96,32 +127,45 @@ export function renderExplorer() {
   // With one unit in the filters, the items table can list what that unit holds.
   const one = [...new Set(conditions.filter((condition) => condition.kind === "unit" || condition.kind === "holds").map((condition) => condition.unit))];
   const holder = one.length === 1 && state.exploreHolder ? one[0] : null;
-  const { all, units, items, traits, levels } = conditions.length ? exploreStats(boards, conditions, holder, one[0]) : openingStats();
-  // A unit the filters name is on every board that passes, so its row would say nothing.
-  for (const id of one) units.delete(id);
+  const { all, units: fielded, items, traits, levels } = counts ? statsOf(boards, conditions, holder, one[0] ?? null, state.exploreSplit) : openingStats();
+  if (!one.length && state.exploreTable === "stars") state.exploreTable = "units";
+  document.body.dataset.exploring = state.exploreTable;
   const whose = one.length === 1
     ? `<label class="switch" ${tipOf("On: only the items that unit holds. Off: the items any unit on the board holds.")}><input id="explore-holder" type="checkbox" ${state.exploreHolder ? "checked" : ""}><i></i>Items on ${esc(unitName(one[0]))} only</label>`
     : "";
   const every = s.explorer_opening.all[0];
-  const traitOf = (key) => key.slice(key.indexOf(" ") + 1);
+  // A key such as "4 Trait" or "2 Unit": its thing, after its number.
+  const thingOf = (key) => key.slice(key.indexOf(" ") + 1);
+  const starsAt = (key) => "★".repeat(parseInt(key, 10));
+  // A unit the filters name is on every board that passes, so a row for it would say nothing. One of
+  // its star levels is not.
+  const units = new Map([...fielded].filter(([key, row]) => !one.includes(state.exploreSplit ? thingOf(key) : key) || row[0] < all[0]));
+  const traitText = (key) => `${parseInt(key, 10)} ${traitName(thingOf(key))}`;
+  const traitIcon = (key) => ((s.traits[thingOf(key)] || {}).icon ? `<img src="${esc(s.traits[thingOf(key)].icon)}" alt="" ${traitCard(thingOf(key), { count: parseInt(key, 10) })}>` : "");
   // The two long tables fill the page. The short ones go under the figures in the list pane,
-  // which is otherwise empty below them.
-  const short = `${one.length === 1 ? exploreTable(`${esc(unitName(one[0]))} by stars`, levels, all, (stars) => `${unitTile(one[0], "s")}${"★".repeat(stars)}`, (stars) => `${stars} star ${unitName(one[0])}`) : ""}
-    ${exploreTable("Traits", traits, all, (key) => ((s.traits[traitOf(key)] || {}).icon ? `<img src="${esc(s.traits[traitOf(key)].icon)}" alt="" ${traitCard(traitOf(key), { count: parseInt(key, 10) })}>${parseInt(key, 10)} ${esc(traitName(traitOf(key)))}` : `${parseInt(key, 10)} ${esc(traitName(traitOf(key)))}`), (key) => `${parseInt(key, 10)} ${traitName(traitOf(key))}`)}`;
+  // which is otherwise empty below them. A narrow page shows one of the long ones, and a phone one of all four.
+  const stars = one.length === 1
+    ? exploreTable({ key: "stars", title: `${esc(unitName(one[0]))} by stars`, counts: levels, total: all, name: String, show: (level) => `${unitTile(one[0], "s")}${"★".repeat(level)}`, ask: (level) => `${level} star ${unitName(one[0])}` })
+    : "";
+  const short = `${stars}${exploreTable({ key: "traits", title: "Traits", counts: traits, total: all, name: traitText, show: (key) => `${traitIcon(key)}${esc(traitText(key))}`, ask: traitText })}`;
   el("explore").innerHTML = all[0]
-    ? `<p class="big">${all[0].toLocaleString()} boards</p>
+    ? `<div class="explore-figures"><p class="big">${all[0].toLocaleString()} boards</p>
        <p class="note">of ${every.toLocaleString()} in ${esc(s.label)}: ${pct(all[0] / every)}</p>
-       <dl><dt>Average placement</dt><dd>${(all[1] / all[0]).toFixed(2)}</dd><dt>Top 4</dt><dd>${pct(all[2] / all[0])}</dd><dt>Win</dt><dd>${pct(all[3] / all[0])}</dd></dl>${whose}${short}`
-    : `<p class="big">No board</p><p class="note">No board of ${every.toLocaleString()} passes every filter.</p>`;
+       <dl><dt>Average placement</dt><dd>${(all[1] / all[0]).toFixed(2)}</dd><dt>Top 4</dt><dd>${pct(all[2] / all[0])}</dd><dt>Win</dt><dd>${pct(all[3] / all[0])}</dd></dl>${whose}</div>${short}`
+    : `<div class="explore-figures"><p class="big">No board</p><p class="note">No board of ${every.toLocaleString()} passes every filter.</p></div>`;
   // The kind buttons of the Items tab's stats. An item too rare for a row there is under "Other".
   const kindOf = new Map((s.item_stats || []).map((stat) => [stat.item, stat.kind]));
   const ofKind = new Map([...items].filter(([item]) => state.exploreKind === null || (kindOf.get(item) || "other") === state.exploreKind));
   const kindButtons = `<span class="stat-kinds">${KINDS.map(([kind, label]) => `<button data-explore-kind="${kind || ""}" class="${kind === state.exploreKind ? "on" : ""}">${label}</button>`).join("")}</span>`;
+  const unitTable = state.exploreSplit
+    ? { name: (key) => `${unitName(thingOf(key))} ${starsAt(key)}`, show: (key) => `${unitTile(thingOf(key), "s")}<span class="row-name">${esc(unitName(thingOf(key)))}</span><span class="row-stars">${starsAt(key)}</span>`, ask: (key) => `${parseInt(key, 10)} star ${unitName(thingOf(key))}` }
+    : { name: unitName, show: (id) => `${unitTile(id, "s")}<span class="row-name">${esc(unitName(id))}</span>`, ask: unitName };
+  const itemTable = { name: itemName, show: (item) => `${itemIcon(item)}<span class="row-name">${esc(itemName(item))}</span>`, ask: (item) => (holder ? `${unitName(holder)}: ${itemName(item)}` : itemName(item)) };
   const tables = all[0]
-    ? `<div class="explore-tables">
-        ${exploreTable("Units", units, all, (id) => `${unitTile(id, "s")}<span class="row-name">${esc(unitName(id))}</span>`, unitName)}
-        ${exploreTable(`${holder ? `Items on ${esc(unitName(holder))}` : "Items"}${kindButtons}`, ofKind, all, (item) => `${itemIcon(item)}<span class="row-name">${esc(itemName(item))}</span>`, (item) => (holder ? `${unitName(holder)}: ${itemName(item)}` : itemName(item)))}
-      </div>`
+    ? `<div class="explore-box">${toolsHtml(one.length === 1)}<div class="explore-tables">
+        ${exploreTable({ key: "units", title: "Units", counts: units, total: all, ...unitTable })}
+        ${exploreTable({ key: "items", title: `${holder ? `Items on ${esc(unitName(holder))}` : "Items"}${kindButtons}`, counts: ofKind, total: all, ...itemTable })}
+      </div></div>`
     : `<p class="empty">Remove a filter to see boards.</p>`;
   el("detail").innerHTML = shell(tables);
   fitWidth();
@@ -132,10 +176,18 @@ export function renderExplorer() {
 function exploreClick(event) {
   if (state.view !== "explorer") return;
   const row = event.target.closest("[data-explore]");
+  const whole = event.target.closest("[data-explore-whole]");
+  const table = event.target.closest("[data-explore-table]");
   const sort = event.target.closest("[data-explore-sort]");
   const kind = event.target.closest("[data-explore-kind]");
   if (kind) {
     state.exploreKind = kind.dataset.exploreKind || null;
+    renderExplorer();
+  } else if (table) {
+    state.exploreTable = table.dataset.exploreTable;
+    renderExplorer();
+  } else if (whole) {
+    state.exploreWhole.add(whole.dataset.exploreWhole);
     renderExplorer();
   } else if (sort) {
     state.exploreAscending = sort.dataset.exploreSort === state.exploreSort && !state.exploreAscending;
@@ -143,6 +195,7 @@ function exploreClick(event) {
     renderExplorer();
   } else if (row && !state.exploreFilters.includes(row.dataset.explore)) {
     state.exploreFilters.push(row.dataset.explore);
+    state.exploreFind = "";
     renderFilters();
   }
 }
@@ -152,5 +205,16 @@ export function startExplorer() {
     if (event.target.id !== "explore-holder") return;
     state.exploreHolder = event.target.checked;
     renderExplorer();
+  });
+  el("detail").addEventListener("change", ({ target }) => {
+    if (target.id === "explore-split") state.exploreSplit = target.checked;
+    else if (target.id === "explore-floor") state.exploreFloor = Number(target.value) || null;
+    else return;
+    renderExplorer();
+  });
+  el("detail").addEventListener("input", ({ target }) => {
+    if (target.id !== "explore-find") return;
+    state.exploreFind = target.value;
+    redraw(el("detail"), renderExplorer);
   });
 }

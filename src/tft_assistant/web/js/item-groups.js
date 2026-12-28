@@ -2,7 +2,7 @@
 
 import { SORTS } from "js/comp-list.js";
 import { nameOf } from "js/edits.js";
-import { columnCells, columnHeadings, columnOrder, explored, loadedBoards, loadExplorer, Tally } from "js/explorer-boards.js";
+import { columnCells, columnHeadings, columnOrder, explored, fromAll, loadedBoards, loadExplorer, Tally } from "js/explorer-boards.js";
 import { el, esc, pct, tipOf } from "js/html.js";
 import { renderItems } from "js/items.js";
 import { MAXIMIZE } from "js/layout.js";
@@ -65,7 +65,8 @@ function bothItemsHtml([first, second], phrases) {
   const [holding, placed] = total;
   const floor = Math.max(PAIR_BOARDS, PAIR_SHARE * holding);
   const holder = (id, items) => `<span class="pair-unit to-filter" data-filter="${esc(unitOf(id).name)}" ${tipOf("Click to list the comps that field it.")}>${unitTile(id, "s")}<span class="pair-name row-name">${esc(unitOf(id).name)}</span><span class="pair-items">${items.map((item) => itemIcon(item)).join("")}</span></span>`;
-  const order = columnOrder(state.pairSort);
+  const apart = fromAll(total);
+  const order = columnOrder(state.pairSort, apart);
   const rows = [...pairs.byKey((pair) => [names[Math.floor(pair / names.length)], names[pair % names.length]])]
     .filter(([units, row]) => row[0] >= floor && phrases.every((phrase) => units.some((id) => unitPasses(id, phrase))))
     .sort((a, b) => (state.pairAscending ? -1 : 1) * order(a, b))
@@ -74,12 +75,12 @@ function bothItemsHtml([first, second], phrases) {
       const units = a === b ? holder(a, [first, second]) : `${holder(a, [first])}<span class="joint">+</span>${holder(b, [second])}`;
       return `<tr ${tipOf(`${row[0].toLocaleString()} of the ${holding.toLocaleString()} boards that hold both items.`)}>
         <td><span class="pair-holders">${units}</span></td>
-        ${columnCells(row, total)}<td class="note">${row[0].toLocaleString()}</td></tr>`;
+        ${columnCells(row, total, apart)}</tr>`;
     });
   const head = columnHeadings("data-pair-sort", state.pairSort, state.pairAscending, "all the boards with both items");
   const summary = `<p class="note">${holding.toLocaleString()} boards hold both · ${(placed / holding).toFixed(2)} avg</p>`;
   const none = `<tr><td colspan="8" class="note">No pair of holders is on ${Math.ceil(floor)} of them${phrases.length ? " and passes the filters" : ""}.</td></tr>`;
-  return `${summary}<table class="explore-table pair-table"><thead><tr><th>Holders</th>${head}<th>Boards</th></tr></thead><tbody>${rows.join("") || none}</tbody></table>`;
+  return `${summary}<table class="explore-table pair-table"><thead><tr><th>Holders</th>${head}</tr></thead><tbody>${rows.join("") || none}</tbody></table>`;
 }
 
 // Each group lists the items its units build and its units, the best placed first. A unit that

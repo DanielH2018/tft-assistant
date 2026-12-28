@@ -36,6 +36,7 @@ aside {
   position: absolute; top: calc(100% + 3px); left: -1px; right: -1px; z-index: 30; margin: 0; padding: 4px; list-style: none;
   background: var(--crust); border: 1px solid var(--surface1); border-radius: 6px; box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
 }
+#suggestions { max-height: min(420px, 60vh); overflow-y: auto; }
 #suggestions li { display: flex; align-items: center; gap: 8px; padding: 3px 6px; border-radius: 4px; cursor: pointer; }
 #suggestions li.on, #suggestions li:hover { background: var(--surface0); }
 #suggestions .suggest-name { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -142,8 +143,28 @@ h1 .augment-icon { width: 36px; height: 36px; }
 #explore .big { font-size: 22px; font-weight: 700; margin: 6px 0 0; }
 #explore dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 8px 0; font-variant-numeric: tabular-nums; }
 #explore dt { color: var(--subtext); } #explore dd { margin: 0; }
+#filters .filter-chip { max-width: 100%; }
+.filter-chip img { flex: none; width: 20px; height: 20px; border-radius: 3px; margin: 1px 6px 1px -3px; }
+.filter-chip select { font: inherit; font-size: 12px; color: var(--text); background: var(--crust); border: 1px solid var(--surface1); border-radius: 4px; margin-left: 6px; padding: 0 2px; min-width: 40px; max-width: 130px; }
+.filter-chip .note { margin-left: 6px; }
 .filter-chip.unmatched { text-decoration: line-through; color: var(--red); }
-.explore-tables { display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 8px 36px; align-items: start; }
+/* Units and Items stand side by side where both fit. A narrower page shows the one its button names. */
+.explore-box { container-type: inline-size; }
+.explore-tables { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px 36px; align-items: start; }
+.explore-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 4px 0 10px; }
+.explore-tools .stat-kinds { margin: 0; }
+.explore-tools :is(input[type="search"], select) { background: var(--crust); color: var(--text); border: 1px solid var(--surface1); border-radius: 4px; font: inherit; padding: 3px 7px; }
+.explore-tools input[type="search"] { width: 150px; }
+.explore-tabs :is([data-explore-table="traits"], [data-explore-table="stars"]) { display: none; }
+@container (min-width: 960px) {
+  .explore-tables { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .explore-tools .explore-tabs { display: none; }
+}
+.row-stars { flex: none; }
+@container (max-width: 959.9px) {
+  body[data-exploring="items"] [data-table="units"], body:not([data-exploring="items"]) [data-table="items"] { display: none; }
+}
+.explore-table [data-explore-whole] td { text-align: center !important; color: var(--mauve); padding: 6px; }
 .explore-tables .explore-table, #explore .explore-table { width: 100%; }
 #explore .explore-table { margin: 12px 0; }
 .explore-table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
@@ -595,7 +616,22 @@ table.stats tbody tr.picked { background: var(--surface0); }
   :is(.unit-name, .special-label, .needs, .build-item .figures) { font-size: 12px; }
   .note, .figures { font-size: 13px; }
 
-  .explore-tables { grid-template-columns: minmax(0, 1fr); }
+  /* The figures, then the buttons, then the one table they name. */
+  body[data-view="explorer"] :is(main, #sheet, #explore, .explore-box) { display: contents; }
+  body[data-view="explorer"] :is(main header, .explore-figures) { margin: 0 12px; }
+  body[data-view="explorer"] main header { order: 2; }
+  .explore-figures { order: 3; }
+  .explore-name:has(.row-stars) { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 0 7px; }
+  .explore-name:has(.row-stars) :is(.unit, img) { grid-row: 1 / span 2; }
+  .row-stars { grid-column: 2; font-size: 10px; }
+  .explore-tools { order: 3; margin: 8px 12px; }
+  .explore-tools input[type="search"] { flex: 1; min-width: 110px; }
+  .explore-tabs { width: 100%; }
+  .explore-tabs :is([data-explore-table="traits"], [data-explore-table="stars"]) { display: inline-block; }
+  .explore-tables, #explore .explore-table { order: 4; margin: 0 12px; }
+  #explore .explore-table { width: calc(100% - 24px); }
+  body:not([data-exploring="units"]) [data-table="units"], body:not([data-exploring="items"]) [data-table="items"],
+  body:not([data-exploring="traits"]) [data-table="traits"], body:not([data-exploring="stars"]) [data-table="stars"] { display: none; }
   :is(.stats, .explore-table) :is(td, th) { position: static; padding-left: 3px; padding-right: 3px; }
   .explore-table td { font-size: 14px; }
   :is(#head > *, #version, .stats-title, .slam b, .stats th, .explore-table caption),

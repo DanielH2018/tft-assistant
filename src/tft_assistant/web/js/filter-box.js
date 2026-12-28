@@ -1,8 +1,10 @@
 // The filter box: the filters each tab keeps, and the names the box suggests.
 
+import { keepAddress } from "js/address.js";
 import { augmentsOf } from "js/augments.js";
 import { visibleComps } from "js/comp-list.js";
-import { exploreCondition } from "js/explorer-filters.js";
+import { chipOf } from "js/explorer-chips.js";
+import { explorableUnits } from "js/explorer-filters.js";
 import { el, esc } from "js/html.js";
 import { unitName, unitOf } from "js/lookups.js";
 import { snap, state } from "js/state.js";
@@ -14,11 +16,13 @@ export const filterKeys = () => ({ items: ["groupFilters", "groupFilter"], explo
 
 export function renderFilters() {
   const [kept] = filterKeys();
+  const drawn = (filter, index) => (state.view === "explorer" ? chipOf(filter, index) : esc(filter));
   el("chips").innerHTML = state[kept]
-    .map((filter, index) => `<span class="filter-chip ${state.view === "explorer" && !exploreCondition(filter) ? "unmatched" : ""}">${esc(filter)}<button data-remove="${index}" data-tip="Remove this filter">×</button></span>`)
+    .map((filter, index) => `<span class="filter-chip ${drawn(filter, index) === null ? "unmatched" : ""}">${drawn(filter, index) ?? esc(filter)}<button data-remove="${index}" data-tip="Remove this filter">×</button></span>`)
     .join("");
   const asks = { items: "unit, cost or trait", explorer: "unit, item, trait, level 8, 3 star unit, or unit: item", augments: "name, text, trait or tier" }[state.view] || "unit, trait, item, augment or level";
   el("filter").placeholder = state[kept].length ? "add a filter" : asks;
+  keepAddress();
   render();
 }
 
@@ -29,7 +33,7 @@ const SUGGEST_KINDS = ["unit", "trait", "item", "augment"];
 function completable() {
   const s = snap();
   const of = {
-    unit: (id) => s.units[id] && { kind: "unit", name: state.view === "explorer" ? unitName(id) : s.units[id].name, icon: s.units[id].icon },
+    unit: (id) => s.units[id] && { kind: "unit", name: state.view === "explorer" ? unitName(id) : s.units[id].name, icon: s.units[id].icon, cost: s.units[id].cost },
     trait: (id) => s.traits[id] && { kind: "trait", name: s.traits[id].name, icon: s.traits[id].icon },
     item: (id) => s.items[id] && { kind: "item", name: s.items[id].name, icon: s.items[id].icon },
     augment: (id) => s.augments[id] && { kind: "augment", name: s.augments[id].name, icon: s.augments[id].icon, tier: s.augments[id].tier },
@@ -52,7 +56,7 @@ function completable() {
     }),
     items: () => ({ unit: grouped, trait: grouped.flatMap((id) => unitOf(id).traits) }),
     augments: () => ({ augment: Object.keys(s.augments), trait: Object.values(s.augments).flatMap((augment) => augment.traits) }),
-    explorer: () => ({ unit: Object.keys(s.units), trait: Object.keys(s.traits), item: (s.item_stats || []).map((stat) => stat.item) }),
+    explorer: () => ({ unit: Object.keys(explorableUnits()), trait: Object.keys(s.traits), item: (s.item_stats || []).map((stat) => stat.item) }),
   }[state.view];
   if (!ids) return [];
   const found = new Map();
@@ -68,7 +72,8 @@ function completable() {
 // that starts with it, then the ones that hold it.
 function completions(typed) {
   const text = typed.trim().toLowerCase();
-  if (!text) return [];
+  // An empty box the reader opened offers everything, units first and by cost.
+  if (!text) return state.browsing ? completable().sort((a, b) => SUGGEST_KINDS.indexOf(a.kind) - SUGGEST_KINDS.indexOf(b.kind) || (a.cost || 0) - (b.cost || 0) || a.name.localeCompare(b.name)) : [];
   const rank = (name) => (name.startsWith(text) ? 0 : name.split(/\s+/).some((word) => word.startsWith(text)) ? 1 : name.includes(text) ? 2 : 3);
   return completable()
     .map((entry) => [rank(entry.name.toLowerCase()), entry])
@@ -77,7 +82,8 @@ function completions(typed) {
     .slice(0, COMPLETIONS)
     .map(([, entry]) => entry);
 }
-Object.assign(state, { suggested: [], suggestAt: -1 });
+// `browsing` is whether the reader opened the Explorer's empty box, which then lists every name.
+Object.assign(state, { suggested: [], suggestAt: -1, browsing: false });
 function drawSuggestions(open = document.activeElement === el("filter")) {
   state.suggested = open ? completions(el("filter").value) : [];
   state.suggestAt = Math.min(state.suggestAt, state.suggested.length - 1);
@@ -85,11 +91,13 @@ function drawSuggestions(open = document.activeElement === el("filter")) {
   list.hidden = !state.suggested.length;
   list.innerHTML = state.suggested
     .map((entry, at) => {
-      const picture = entry.icon ? `<img src="${esc(entry.icon)}" alt="">` : `<span class="blank">${esc(entry.name.slice(0, 1))}</span>`;
+      const picture = entry.icon ? `<img src="${esc(entry.icon)}" alt="" loading="lazy">` : `<span class="blank">${esc(entry.name.slice(0, 1))}</span>`;
       return `<li data-suggest="${at}" class="${at === state.suggestAt ? "on" : ""}"><span class="suggest-icon suggest-${entry.kind}">${picture}</span><span class="suggest-name">${esc(entry.name)}</span><span class="note">${entry.kind}</span></li>`;
     })
     .join("");
+  list.querySelector(".on")?.scrollIntoView({ block: "nearest" });
 }
+const browse = (open) => (state.browsing = open && state.view === "explorer" && !el("filter").value);
 // Keeps a suggestion as a filter, in place of what is typed. A trait of the Explorer is kept with a
 // count, as a click on its row keeps it, so it stays a trait where a unit or an item shares its name.
 function takeSuggestion(at) {
@@ -98,6 +106,7 @@ function takeSuggestion(at) {
   state[kept].push(state.view === "explorer" && kind === "trait" ? `1 ${name}` : name);
   el("filter").value = state[typed] = "";
   state.suggestAt = -1;
+  browse(false);
   renderFilters();
   drawSuggestions();
 }
@@ -109,10 +118,18 @@ export function startFilterBox() {
     if (picked) takeSuggestion(Number(picked.dataset.suggest));
   });
   el("filter").addEventListener("focus", () => drawSuggestions(true));
-  el("filter").addEventListener("blur", () => drawSuggestions(false));
+  el("filter").addEventListener("blur", () => {
+    browse(false);
+    drawSuggestions(false);
+  });
+  el("filter").addEventListener("click", () => {
+    browse(true);
+    drawSuggestions(true);
+  });
   el("filter").addEventListener("input", (event) => {
     state[filterKeys()[1]] = event.target.value;
     state.suggestAt = -1;
+    browse(false);
     render();
     drawSuggestions();
   });
@@ -122,7 +139,10 @@ export function startFilterBox() {
     const box = event.target;
     const [kept, typed] = filterKeys();
     const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-    if (step && state.suggested.length) {
+    if (step && !state.suggested.length && browse(true)) {
+      event.preventDefault();
+      drawSuggestions();
+    } else if (step && state.suggested.length) {
       event.preventDefault();
       state.suggestAt = (state.suggestAt + step + state.suggested.length + (state.suggestAt < 0 && step < 0 ? 1 : 0)) % state.suggested.length;
       drawSuggestions();
@@ -130,6 +150,7 @@ export function startFilterBox() {
       event.preventDefault();
       takeSuggestion(state.suggestAt);
     } else if (event.key === "Escape" && state.suggested.length) {
+      browse(false);
       drawSuggestions(false);
     } else if (event.key === "Enter" && box.value.trim()) {
       state[kept].push(box.value.trim());
@@ -147,6 +168,8 @@ export function startFilterBox() {
       state[filterKeys()[0]].splice(Number(remove.dataset.remove), 1);
       renderFilters();
     }
+    // A chip's menu keeps the focus it was given.
+    if (event.target.closest("select")) return;
     el("filter").focus();
   });
 }
