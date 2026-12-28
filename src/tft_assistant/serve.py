@@ -194,6 +194,9 @@ class _DevHandler(_Handler):
         super().__init__(*args, **kwargs)
 
     def do_GET(self) -> None:
+        if not self.path.startswith("/"):
+            self._reply(HTTPStatus.BAD_REQUEST, {"error": "a request names a path that starts with /"})
+            return
         if self.path == "/api/dev/stamp":
             self._reply(HTTPStatus.OK, web_stamp())
             return
