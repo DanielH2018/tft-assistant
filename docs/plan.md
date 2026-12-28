@@ -26,7 +26,7 @@ manual field is: data proposes, the user edits.
 | A unit record in a match holds `character_id`, `tier` and `itemNames`, and nothing about position. | Positions come only from boards saved in the board editor. |
 | A participant record has no per-round data. | Stage plans and strong early boards are hand-written, with suggestions. |
 | A match payload names no patch. | A patch is a time window from the set's calendar, which Riot's published patch notes extend. |
-| A participant record carries Riot's own trait tally. | A comp from real boards shows that tally. The trait module serves boards a user builds. |
+| A participant record carries Riot's own trait tally. | A comp and the explorer show that tally. Only the planner counts traits itself, for boards a user builds. |
 | Riot enforces the rate limit per routing value. | Three regions crawl in parallel, each with 100 requests per 2 minutes. |
 | League endpoints route by platform (`na1`, `euw1`, `kr`). Match endpoints route by region (`americas`, `europe`, `asia`). | `riot.py` maps one to the other. |
 | A personal key is for a private project. Riot forbids public use of it and forbids showing augment win rates. | A deployment stays private, and it shows no augment win rates. |
@@ -1109,6 +1109,11 @@ second click takes it off, so the board holds one of a trait's emblem or none. A
 toward its trait only on a unit that lacks the trait, so the page keeps the traits and not which
 unit holds which emblem. A board saved with two of one emblem loads with one.
 
+A trait the set file lists under `star_traits` counts each unit's star level and not the unit.
+The planner holds no star levels, so it takes every unit as two stars, an emblem's holder
+included, and says so under the traits. Its unit suggestions and the early boards count the same
+way.
+
 The working board and its emblems are kept in the browser, one for each set, so they need no
 server and a page opened from a file has them too.
 
@@ -1191,10 +1196,10 @@ empty. A click on a row adds it as a filter, and a column sorts both ways. The u
 the filters name: it is on every board that passes, so its row would say nothing. With one unit in the
 filters, a switch limits the items table to the items that unit holds.
 
-A row needs 20 boards and 0.5% of the boards that pass. The browser counts traits from the
-units and the emblems they hold, so a trait a game grants another way is not counted. A radiant
-item counts as its base, and an item the snapshot's item table lacks, one on fewer than 50
-boards that no comp names, is left out.
+A row needs 20 boards and 0.5% of the boards that pass. A board's active traits come from
+Riot's own tally, so they include what an emblem, a unit's own rule or an augment adds. The step
+is the last breakpoint the tally's unit count reaches. A radiant item counts as its base, and an
+item the snapshot's item table lacks, one on fewer than 50 boards that no comp names, is left out.
 
 ### Assistance for the manual parts
 
@@ -1212,7 +1217,7 @@ match, board, unit on board     static data (the roster)        unlocks
 comp core, flex package         set file: source, mechanics     encounters (a condition kind)
 item group, pairing table       hand-kept files (unlocks)       augments   (a condition kind)
 category, condition             edits, saved boards,            a later set's mechanic
-trait module, predicates        category assignments
+trait counting, predicates      category assignments
 selection, snapshot schema
 ```
 
@@ -1273,7 +1278,7 @@ Each slice ends with something to use.
 
 [slice-0-findings.md](slice-0-findings.md) records what slice 0 has measured. Slice 0's report answers: requests and matches per hour, whether the comps and item groups are
 recognisable, the first-day sample size, which core threshold reads best, whether the flex
-packages match real play, which fields a real payload fills, how often the trait module
+packages match real play, which fields a real payload fills, how often a count of the units
 disagrees with the payload's own trait tally, and where a set's static data comes from at
 launch.
 

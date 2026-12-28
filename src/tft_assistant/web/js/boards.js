@@ -40,23 +40,31 @@ export function miniBoardHtml(units) {
   return `<div class="board mini">${lines.join("")}</div>`;
 }
 
-// Each trait the units field, with its count, how many breakpoints that count reaches and the
-// next breakpoint. A unit counts once however often it is on the board. The traits that reach a
-// breakpoint come first, then the ones nearest their first.
+// A board here holds no star levels, so a trait that counts them takes every unit as this many stars.
+export const ASSUMED_STARS = 2;
+
+// What one unit adds to a trait's count.
+function unitCount(trait) {
+  return (snap().traits[trait] || {}).counts_stars ? ASSUMED_STARS : 1;
+}
+
+// Each trait the units field, with its count, how many breakpoints that count reaches, the next
+// breakpoint and what one more unit would add. A unit counts once however often it is on the
+// board. The traits that reach a breakpoint come first, then the ones nearest their first.
 export function activeTraits(units, emblems = {}) {
   const counts = new Map();
   const fielded = [...new Set(units)];
-  for (const id of fielded) for (const trait of unitOf(id).traits) counts.set(trait, (counts.get(trait) || 0) + 1);
+  for (const id of fielded) for (const trait of unitOf(id).traits) counts.set(trait, (counts.get(trait) || 0) + unitCount(trait));
   // An emblem counts only on a unit that lacks its trait.
   for (const [trait, held] of Object.entries(emblems)) {
     const takers = fielded.filter((id) => !unitOf(id).traits.includes(trait)).length;
-    if (Math.min(held, takers)) counts.set(trait, (counts.get(trait) || 0) + Math.min(held, takers));
+    if (Math.min(held, takers)) counts.set(trait, (counts.get(trait) || 0) + Math.min(held, takers) * unitCount(trait));
   }
   return [...counts]
     .map(([trait, count]) => {
       const breakpoints = (snap().traits[trait] || {}).breakpoints || [];
       const reached = breakpoints.filter((at) => at <= count).length;
-      return { trait, count, breakpoints, reached, next: breakpoints[reached] };
+      return { trait, count, breakpoints, reached, next: breakpoints[reached], each: unitCount(trait) };
     })
     .sort((a, b) => Math.sign(b.reached) - Math.sign(a.reached) || b.count - a.count || traitName(a.trait).localeCompare(traitName(b.trait)));
 }

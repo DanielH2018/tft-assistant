@@ -1,5 +1,7 @@
+import pytest
+
 from tft_assistant.crawl import crawl
-from tft_assistant.riot import Player
+from tft_assistant.riot import AlwaysFails, NotFound, Player
 from tft_assistant.store import Selection, Store
 
 
@@ -36,6 +38,24 @@ def test_crawl_fetches_a_match_two_players_share_once():
     assert client.fetched == ["NA1_1", "NA1_2", "NA1_3"]
     assert store.count(Selection(19, 1100)) == 3
     assert (report.players_listed, report.matches_stored, report.requests, report.finished_ladder) == (2, 3, 6, True)
+
+
+@pytest.mark.parametrize("failure", [NotFound, AlwaysFails])
+def test_a_match_that_cannot_be_fetched_is_skipped_and_asked_for_once(failure, capsys):
+    class OneLost(FakeClient):
+        def match(self, platform, match_id):
+            found = super().match(platform, match_id)
+            if match_id == "NA1_lost":
+                raise failure("nothing to give")
+            return found
+
+    client = OneLost({"a": ["NA1_lost", "NA1_1"], "b": ["NA1_lost", "NA1_2"]})
+
+    report = crawl(client, Store(":memory:"), "na1", since=0, budget_seconds=60)
+
+    assert client.fetched == ["NA1_lost", "NA1_1", "NA1_2"]
+    assert (report.matches_stored, report.requests, report.finished_ladder) == (2, 6, True)
+    assert "skipped match NA1_lost" in capsys.readouterr().out
 
 
 def test_crawl_stops_listing_players_when_the_budget_ends():

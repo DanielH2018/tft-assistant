@@ -1,7 +1,7 @@
 // The Planner tab's page: the board, what it makes, and what to add to it.
 
 import { AUGMENTS_INFO, augmentsHtml } from "js/augments.js";
-import { activeTraits, CORNER_IN } from "js/boards.js";
+import { activeTraits, ASSUMED_STARS, CORNER_IN } from "js/boards.js";
 import { edits, nameOf } from "js/edits.js";
 import { loadExplorer } from "js/explorer-boards.js";
 import { showTip } from "js/hover.js";
@@ -77,7 +77,12 @@ function plannerHtml(board) {
         <span class="fielded-items">${held || `<span class="note">no usual items</span>`}</span><span class="fielded-comps">${plays}</span></div>`;
     })
     .join("");
-  const traits = activeTraits(units, emblems)
+  const counted = activeTraits(units, emblems);
+  const starred = counted.filter(({ each }) => each > 1).map(({ trait }) => traitName(trait));
+  const starNote = starred.length
+    ? `<p class="note">Counted by star level, with every unit taken as ${ASSUMED_STARS} stars: ${esc(starred.join(", "))}.</p>`
+    : "";
+  const traits = counted
     .map(({ trait, count, breakpoints, reached, next }) => {
       const { icon } = snap().traits[trait] || {};
       const tip = traitCard(trait, {
@@ -129,7 +134,7 @@ function plannerHtml(board) {
       <p class="stats">${units.length} unit${units.length === 1 ? "" : "s"} on the board. Click a unit in the roster to add it, and drag it on the board to place it.</p></header>
     <div class="flow">
       ${section("Board", `<div class="board planner-board" ${tipOf("The front row is at the top.")}>${lines.join("")}</div>`)}
-      ${section("Traits", `<div class="row">${traits || `<span class="note">no unit on the board</span>`}</div>`, { width: "wraps" })}
+      ${section("Traits", `<div class="row">${traits || `<span class="note">no unit on the board</span>`}</div>${starNote}`, { width: "wraps" })}
       ${itemRow ? section("Items", `<div>${itemRow}</div>`, { width: "wraps wide", info: "Items you have or expect, on no unit in particular, each kind with its most held first.\nTank: the recipe has a defensive component and no offensive one. Carry: every other item.\nA selected item brings forward the comps that build it and the units that hold it." }) : ""}
       ${section("Emblems", `<div class="row emblems">${emblemRow || `<span class="note">This set's data names no emblem.</span>`}</div>`, { width: "wraps" })}
       ${boardComp && augmentsHtml(boardComp) ? section("Augments", `<div><span class="note">${esc(nameOf(boardComp))}</span>${augmentsHtml(boardComp)}</div>`, { info: AUGMENTS_INFO }) : ""}

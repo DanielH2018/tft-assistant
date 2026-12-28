@@ -4,31 +4,21 @@ import os
 import time
 from itertools import islice
 
-from tft_assistant.boards import Board, BoardUnit
+from tft_assistant.boards import Board, BoardUnit, RiotTrait
 from tft_assistant.explorer import prune, write
-from tft_assistant.static_data import Breakpoint, Item, StaticData, Trait, Unit
 
-STATIC = StaticData(
-    units={name: Unit(name, name, 2, traits, 1.0, None) for name, traits in {"Ahri": ("Mage",), "Zyra": ("Mage", "Fae"), "Dummy": ()}.items()},
-    traits={name: Trait(name, name, (Breakpoint(2, 2, 1), Breakpoint(3, 9, 3))) for name in ("Mage", "Fae")},
-    items={
-        "Cap": Item("Cap", "Cap", (), None, None, False),
-        "Edge": Item("Edge", "Edge", (), None, None, False),
-        "Radiant Cap": Item("Radiant Cap", "Radiant Cap", (), None, "Cap", False),
-        "Fae Emblem": Item("Fae Emblem", "Fae Emblem", (), "Fae", None, False),
-        "Rare": Item("Rare", "Rare", (), None, None, False),
-    },
-)
 SNAPSHOT = {
     "units": {name: {} for name in ("Ahri", "Zyra")},
-    "items": {
-        name: {"emblem_of": item.emblem_of, "radiant_of": item.radiant_of} for name, item in STATIC.items.items() if name != "Rare"
-    },
+    "items": {name: {"radiant_of": None} for name in ("Cap", "Edge", "Fae Emblem")} | {"Radiant Cap": {"radiant_of": "Cap"}},
+    "traits": {name: {"breakpoints": [2, 3]} for name in ("Mage", "Fae")},
 }
 
 
-def board(placement, level, *units):
-    return Board("NA1_1", placement, level, 30, tuple(BoardUnit(name, stars, tuple(items)) for name, stars, items in units), {})
+def board(placement, level, *units, tally=None):
+    """A board, with Riot's tally of its traits as trait → (units, tier)."""
+    fielded = tuple(BoardUnit(name, stars, tuple(items)) for name, stars, items in units)
+    traits = {trait: RiotTrait(count, tier, 3) for trait, (count, tier) in (tally or {}).items()}
+    return Board("NA1_1", placement, level, 30, fielded, traits)
 
 
 def read(content):
@@ -62,20 +52,26 @@ def read(content):
     ]
 
 
-def written(boards, site, snapshot=SNAPSHOT, static=STATIC):
-    return read((site / write(boards, snapshot, static, site)["explorer"]).read_bytes())
+def written(boards, site, snapshot=SNAPSHOT):
+    return read((site / write(boards, snapshot, site)["explorer"]).read_bytes())
 
 
 def test_a_board_reads_back_with_its_units_stars_items_and_active_traits(tmp_path):
     boards = [
-        board(1, 9, ("Zyra", 3, ["Edge", "Cap", "Edge"]), ("Ahri", 1, ["Fae Emblem"])),
-        board(8, 10, ("Ahri", 2, ["Edge"])),
+        board(1, 9, ("Zyra", 3, ["Edge", "Cap", "Edge"]), ("Ahri", 1, ["Fae Emblem"]), tally={"Mage": (2, 1), "Fae": (2, 1)}),
+        board(8, 10, ("Ahri", 2, ["Edge"]), tally={"Mage": (1, 0)}),
     ]
 
     assert written(boards, tmp_path) == [
         (8, 10, [("Ahri", 2, ["Edge"])], []),
         (1, 9, [("Ahri", 1, ["Fae Emblem"]), ("Zyra", 3, ["Cap", "Edge", "Edge"])], [["Fae", 2], ["Mage", 2]]),
     ]
+
+
+def test_an_active_trait_takes_its_step_from_riots_count_and_not_from_the_units_or_the_tier(tmp_path):
+    tally = {"Mage": (6, 1), "Fae": (5, 0), "Unnamed": (4, 2)}
+
+    assert written([board(4, 8, ("Ahri", 3, []), tally=tally)], tmp_path) == [(4, 8, [("Ahri", 3, [])], [["Mage", 3]])]
 
 
 def test_a_unit_or_an_item_the_page_does_not_name_is_left_out(tmp_path):
@@ -90,21 +86,20 @@ def test_a_radiant_item_counts_as_its_base(tmp_path):
 
 def test_a_set_of_more_than_256_items_reads_back(tmp_path):
     names = [f"Item {number:03}" for number in range(300)]
-    static = StaticData(units=STATIC.units, traits=STATIC.traits, items={name: Item(name, name, (), None, None, False) for name in names})
-    snapshot = SNAPSHOT | {"items": {name: {"emblem_of": None, "radiant_of": None} for name in names}}
+    snapshot = SNAPSHOT | {"items": {name: {"radiant_of": None} for name in names}}
     boards = [board(1, 9, ("Ahri", 2, [name])) for name in names]
 
-    assert [units[0][2] for _, _, units, _ in written(boards, tmp_path, snapshot, static)] == [[name] for name in names]
+    assert [units[0][2] for _, _, units, _ in written(boards, tmp_path, snapshot)] == [[name] for name in names]
 
 
 def test_the_opening_tallies_count_a_board_once_for_each_thing_on_it(tmp_path):
     boards = [
-        board(1, 9, ("Zyra", 3, ["Cap", "Cap"]), ("Zyra", 1, ["Radiant Cap"]), ("Ahri", 1, [])),
+        board(1, 9, ("Zyra", 3, ["Cap", "Cap"]), ("Zyra", 1, ["Radiant Cap"]), ("Ahri", 1, []), tally={"Mage": (2, 1)}),
         board(5, 9, ("Ahri", 2, ["Cap"])),
         board(6, 8, ("Ahri", 2, [])),
     ]
 
-    opening = write(boards, SNAPSHOT, STATIC, tmp_path)["explorer_opening"]
+    opening = write(boards, SNAPSHOT, tmp_path)["explorer_opening"]
 
     # Boards, placements summed, top 4s, wins, and placements summed as distances from the level's average.
     assert opening == {
@@ -117,7 +112,7 @@ def test_the_opening_tallies_count_a_board_once_for_each_thing_on_it(tmp_path):
 
 def test_the_same_boards_are_one_file_and_a_file_no_snapshot_names_is_removed_after_a_day(tmp_path):
     def path_of(placement):
-        return write([board(placement, 9, ("Zyra", 3, []))], SNAPSHOT, STATIC, tmp_path)["explorer"]
+        return write([board(placement, 9, ("Zyra", 3, []))], SNAPSHOT, tmp_path)["explorer"]
 
     first, again, recent, old = path_of(1), path_of(1), path_of(2), path_of(3)
     two_days_ago = time.time() - 2 * 86400

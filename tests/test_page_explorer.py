@@ -49,9 +49,9 @@ def holds(unit, item):
 
 
 def ember_is_active(board):
-    """Two Ember units turn the trait on, and the page counts an emblem's holder as one."""
+    """Two Ember units turn the trait on."""
     tally = board.riot_traits.get("Ember")
-    return (tally.units if tally else 0) + sum("Ember Emblem" in unit.items for unit in board.units) >= 2
+    return tally is not None and tally.units >= 2
 
 
 @pytest.mark.parametrize(
@@ -222,7 +222,7 @@ def test_the_page_says_when_the_boards_do_not_load(app):
 def test_the_page_tallies_filtered_boards_as_the_build_tallies_every_board(explorer, tmp_path):
     """The build counts the tables the tab opens with and the page counts the filtered ones, so the two must agree."""
     kept = [board for board in explorer.site.boards[0] if board.level == 9]
-    tallies = write(kept, explorer.live, made_up_set.static_data(), tmp_path)["explorer_opening"]
+    tallies = write(kept, explorer.live, tmp_path)["explorer_opening"]
 
     def shown(share, digits):
         return str((Decimal(share) * 10**digits).quantize(Decimal(1), ROUND_HALF_UP) / 10**digits)

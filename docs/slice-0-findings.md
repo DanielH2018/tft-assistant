@@ -120,10 +120,10 @@ two-item build, and 1-cost units have between 107 and 1,093. A group read in cos
 therefore a holder chain from data, and the static `role`, which Set 18 leaves null, is not
 needed.
 
-## The trait module against Riot's tally
+## Counting traits against Riot's tally
 
-`traits.count_traits` counts unique units per trait plus emblems. On 2,000 boards its counts
-differ from Riot's on 47%, always as an undercount. The shortfalls trace to single units:
+Counting unique units per trait plus emblems was compared with Riot's tally. On 2,000 boards
+the counts differ from Riot's on 47%, always as an undercount. The shortfalls trace to single units:
 
 | Trait short by one | Unit on the board | Share of short boards holding it |
 |---|---|---|
@@ -135,6 +135,7 @@ Sprykin, Brawler and Elderwood fall short on boards with Ezreal, Taric, Kennen a
 are unit rules that the static data does not record: a unit that counts twice, grants a trait,
 or takes one on.
 
-**A comp from real boards shows Riot's tally, which is exact.** The trait module serves boards a
-user builds, where no tally exists. It needs a per-set table of trait adjustments, and this
-comparison is the measure of that table: the mismatch rate falls as the table fills.
+**A board from a real game shows Riot's tally, which is exact.** The comps and the explorer read
+it. Only the planner counts traits itself, for boards a user builds, where no tally exists. It
+needs a per-set table of trait adjustments, and this comparison is the measure of that table: the
+mismatch rate falls as the table fills.

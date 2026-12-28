@@ -123,11 +123,13 @@ def test_a_patchs_notes_end_the_patch_before_and_the_patch_starts_17_and_a_half_
     assert game_set.patch_at(starts) == "19.2"
 
 
-def test_the_set_file_names_the_origins_and_the_roster_marks_them_and_no_class(planted_static):
-    game_set = GameSet(19, "TFTSet19", 1100, (Patch("19.1", at(1)),), origins=frozenset({"T_A", "T_Gone"}))
+def test_the_set_file_names_the_origins_and_the_star_traits_and_the_roster_marks_them(planted_static):
+    game_set = GameSet(19, "TFTSet19", 1100, (Patch("19.1", at(1)),), origins=frozenset({"T_A", "T_Gone"}), star_traits=frozenset({"T_B"}))
 
-    marked = game_set.mark_origins(planted_static)
+    marked = game_set.mark_traits(planted_static)
 
-    assert {"DA_KDA19", "DA_TrueDamage19"} <= GameSet.load(19, published=lambda number: ()).origins
+    loaded = GameSet.load(19, published=lambda number: ())
+    assert {"DA_KDA19", "DA_TrueDamage19"} <= loaded.origins and loaded.star_traits == {"DA_KDA19"}
     assert [name for name, trait in marked.traits.items() if trait.origin] == ["T_A"]
+    assert [name for name, trait in marked.traits.items() if trait.counts_stars] == ["T_B"]
     assert marked.units == planted_static.units
