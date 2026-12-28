@@ -82,8 +82,8 @@ team planner file stop at `TFTSet18`. Data Dragon 16.23.1 has Set 19, and the se
   same id. The others are mostly Set 19 emblems, whose trait comes from their name.
 - **No item has stats or text, and no unit a range or role, until Community Dragon describes the
   set.** Each would be an older set's (rule 7 under *Built to take a new set*). An emblem keeps
-  the line that names its trait, and every unit stands in the back row. The next build after the
-  set is described fills them in.
+  the line that names its trait, and a unit takes its row from the set's own boards (*Default
+  positions*). The next build after the set is described fills them in.
 - **No team code.** The team planner lists no Set 19, so the planner offers every unit of the
   export and the page hides "Copy team code". The export lists only the units a player buys, so
   a unit counts whether or not a trait was read for it (`Unit.playable`).
@@ -1008,6 +1008,10 @@ one. A tank lists none, because a tank's items fit most front lines.
 
 A match payload records no positions. Until a board is edited by hand, each unit stands in the
 row it usually takes: the row of its attack range, or of its role where the range is missing.
+A unit with neither stands in front when half or more of the finished items it holds on the
+selection's boards are defensive, and at the back otherwise. A unit that holds a finished item on
+fewer than 20 of those boards is not judged, and stands at the back. Items cannot tell a melee
+unit from a ranged one, so a melee unit that holds offensive items stands at the back.
 Tanks stand central in the front row, and carries take a back corner. The board is the comp
 page's last section, Positioning, at full width under the others.
 

@@ -7,7 +7,7 @@ import pytest
 from conftest import A_CORE
 
 from tft_assistant.academy import Guide
-from tft_assistant.boards import BoardUnit
+from tft_assistant.boards import Board, BoardUnit
 from tft_assistant.build import build_site
 from tft_assistant.comp_ids import CompIds
 from tft_assistant.comps import find_comps
@@ -306,3 +306,31 @@ def test_the_planner_offers_the_listed_playable_units_or_every_playable_unit_of_
 
     assert buyable(static({"Ahri": 7, "Dummy": 9})) == ["Ahri"]
     assert buyable(static({})) == ["Ahri", "Solo", "Vi"]
+
+
+def test_without_range_or_role_the_units_the_boards_build_as_tanks_stand_in_front(tmp_path):
+    ranges = {"Wall": 0.0, "Half": 0.0, "Carry": 0.0, "Rare": 0.0, "Archer": 4.0, "Caster": 0.0}
+    static = StaticData(
+        units={name: Unit(name, name, 2, ("T",), reach, "APCaster" if name == "Caster" else None) for name, reach in ranges.items()},
+        traits={},
+        items={
+            "Vest": Item("Vest", "Vest", (), None, None, False, is_defensive=True),
+            "Blade": Item("Blade", "Blade", (), None, None, False),
+        },
+        mutator="TFTSet19",
+    )
+    worn = {"Wall": ("Vest",), "Half": ("Vest", "Blade"), "Carry": ("Blade",), "Archer": ("Vest",), "Caster": ("Vest",)}
+    held = tuple(BoardUnit(name, 2, items) for name, items in worn.items())
+    rare = BoardUnit("Rare", 2, ("Vest",))
+    boards = [Board("m", 1, 8, 30, (*held, rare) if game < 19 else held, {}) for game in range(20)]
+
+    units = built(boards, static, tmp_path / "comp-ids.json")["units"]
+
+    assert {name: unit["row"] for name, unit in units.items()} == {
+        "Wall": 0,
+        "Half": 0,
+        "Carry": 3,
+        "Rare": 3,
+        "Archer": 3,
+        "Caster": 3,
+    }
