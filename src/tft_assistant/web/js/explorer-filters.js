@@ -1,6 +1,6 @@
 // What a filter of the Explorer tab asks of a board.
 
-import { itemName, traitName, unitOf } from "js/lookups.js";
+import { itemName, traitName, unitName } from "js/lookups.js";
 import { snap } from "js/state.js";
 
 // The thing a name names: the one whose name is the text, or starts with it, or holds it, the
@@ -12,21 +12,11 @@ function named(table, text, nameOf_) {
     .sort((a, b) => Number(b[1] === text) - Number(a[1] === text) || Number(b[1].startsWith(text)) - Number(a[1].startsWith(text)) || a[1].length - b[1].length);
   return found.length ? found[0][0] : null;
 }
-// A unit's name in the Explorer. Two units of a set can share a name, so such a unit's name carries
-// a trait that only it has, as in "Lux (Fae)", or its id when no trait tells them apart.
-export function explorerName(id) {
-  const { name, traits } = unitOf(id);
-  const others = Object.keys(snap().units).filter((other) => other !== id && unitOf(other).name === name);
-  if (!others.length) return name;
-  const own = traits.filter((trait) => !others.some((other) => unitOf(other).traits.includes(trait)));
-  const told = own.find((trait) => (snap().traits[trait] || {}).origin) || own[0];
-  return `${name} (${told ? traitName(told) : id})`;
-}
 // A unit as a filter names it: its name, with a star level before or after it or none.
 const STARRED = /^(?:(\d)\s*(?:\*|★|-?\s*stars?)\s+(.+)|(.+?)\s+(\d)\s*(?:\*|★|-?\s*stars?))$/;
 function namedUnit(text) {
   const starred = text.match(STARRED);
-  const unit = named(explorableUnits(), (starred ? starred[2] || starred[3] : text).trim(), explorerName);
+  const unit = named(explorableUnits(), (starred ? starred[2] || starred[3] : text).trim(), unitName);
   return unit ? { unit, stars: starred ? Number(starred[1] || starred[4]) : null } : null;
 }
 const explorableUnits = () => Object.fromEntries(Object.entries(snap().units).filter(([, unit]) => unit.playable));
@@ -68,7 +58,7 @@ export function exploreCondition(phrase) {
   const item = named(s.items, text, itemName);
   const trait = named(s.traits, text, traitName);
   const found = [
-    unit && [explorerName(unit.unit), { kind: "unit", ...unit }],
+    unit && [unitName(unit.unit), { kind: "unit", ...unit }],
     item && [itemName(item), { kind: "item", item }],
     trait && [traitName(trait), { kind: "trait", trait, at: 1 }],
   ].filter(Boolean);

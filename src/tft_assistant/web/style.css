@@ -390,6 +390,9 @@ section.folded { grid-template-columns: 1fr; }
 .unit.s { width: 24px; } .unit.s img, .unit.s .blank { width: 24px; height: 24px; border-width: 1px; border-radius: 3px; }
 .unit.m { width: 58px; } .unit.m img, .unit.m .blank { width: 36px; height: 36px; }
 .unit-name { font-size: 10.5px; color: var(--subtext); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+/* A name that tells two units apart ends in what differs, so where a reader picks a unit it wraps. */
+.pick .unit-name, .fielded .suggest-name { white-space: normal; line-height: 1.2; }
+.pick .unit-name { text-align: center; }
 .unit.s .unit-name, .hide-names :is(main, #roster) .unit-name { display: none; }
 /* A table row's name is text beside its picture, so the names switch hides it too. */
 .hide-names .row-name { display: none; }
