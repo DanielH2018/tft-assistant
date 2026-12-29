@@ -1,6 +1,7 @@
 """The Explorer tab: its filters, checked against the boards the page was built from, and its tables."""
 
 import re
+from dataclasses import replace
 from decimal import ROUND_HALF_UP, Decimal
 
 import pytest
@@ -22,7 +23,7 @@ def keep_filter(app, text):
 
 
 def table(app, title):
-    return app.page.locator("table.explore-table", has=app.page.locator("caption", has_text=re.compile(f"^{re.escape(title)}")))
+    return app.page.get_by_role("table", name=title, include_hidden=True)
 
 
 def show_table(app, title):
@@ -194,11 +195,21 @@ def test_a_column_sorts_the_tables_both_ways(explorer):
     assert shown() == sorted(shown(), reverse=True)
 
 
+def test_a_sort_from_the_keyboard_keeps_the_focus_on_its_heading(explorer):
+    column = table(explorer, "Items").locator('[data-explore-sort="avg"]')
+    column.focus()
+
+    explorer.page.keyboard.press("Enter")
+
+    expect(column).to_contain_text("▼")
+    expect(column).to_be_focused()
+
+
 def test_the_kind_buttons_choose_the_items_of_the_table(explorer):
     names = table(explorer, "Items").locator("tbody .row-name")
     expect(names.filter(has_text="Sunken Idol")).to_have_count(0)
 
-    table(explorer, "Items").get_by_role("button", name="Artifact").click()
+    explorer.page.get_by_role("button", name="Artifact").click()
 
     expect(names).to_have_text(["Sunken Idol"])
 
@@ -365,20 +376,20 @@ def test_a_filters_figures_stand_beside_those_of_every_board(explorer):
 
 
 def shown_tables(app):
-    return app.page.locator(".explore-tables .explore-table:visible caption")
+    return app.page.locator(".explore-tables .explore-part:visible .explore-caption > span:first-child")
 
 
-TITLES = {title: re.compile(f"^{title}") for title in ("Units", "Items", "Traits")}
+TITLES = ("Units", "Items", "Traits")
 
 
 def test_a_page_with_room_for_the_three_tables_shows_them_without_buttons(explorer):
-    expect(shown_tables(explorer)).to_have_text(list(TITLES.values()))
+    expect(shown_tables(explorer)).to_have_text(list(TITLES))
     expect(explorer.page.locator(".explore-tabs")).to_be_hidden()
 
 
 @pytest.mark.browser_context_args(viewport={"width": 1280, "height": 900})
 def test_a_page_with_room_for_two_tables_shows_units_beside_items_and_traits_in_their_place(explorer):
-    both = [TITLES["Units"], TITLES["Items"]]
+    both = ["Units", "Items"]
     expect(explorer.page.locator(".explore-tabs button:visible")).to_have_text(list(TITLES))
     expect(shown_tables(explorer)).to_have_text(both)
 
@@ -391,9 +402,66 @@ def test_a_page_with_room_for_two_tables_shows_units_beside_items_and_traits_in_
 
 @pytest.mark.browser_context_args(viewport={"width": 900, "height": 900})
 def test_a_page_with_room_for_one_table_shows_the_one_its_button_names(explorer):
-    for title, caption in TITLES.items():
+    for title in TITLES:
         show_table(explorer, title)
-        expect(shown_tables(explorer)).to_have_text([caption])
+        expect(shown_tables(explorer)).to_have_text([title])
+
+
+def assert_tables_line_up(app, tables):
+    """The tables shown start at the same heights, title, headings and rows, and none reaches past the page or its own edge."""
+    expect(shown_tables(app)).to_have_count(tables)
+    shown = app.page.evaluate("""() => {
+      const box = (node) => node.getBoundingClientRect();
+      return [...document.querySelectorAll(".explore-tables .explore-part")].filter((part) => box(part).width).map((part) => {
+        const table = part.querySelector("table");
+        const cells = [...table.querySelectorAll("th, td")];
+        return {
+          tops: [part.querySelector("span"), table.tHead, ...[...table.tBodies[0].rows].slice(0, 3)].map((node) => box(node).top),
+          right: Math.max(...cells.map((cell) => box(cell).left + cell.scrollWidth)),
+          next: box(part.parentNode).right,
+          left: box(part).left,
+          scale: document.querySelector("#sheet").style.zoom,
+        };
+      });
+    }""")
+    for part, after in zip(shown, [*shown[1:], None]):
+        assert part["tops"] == pytest.approx(shown[0]["tops"], abs=0.5)
+        assert part["right"] <= (after["left"] if after else part["next"]) + 1
+        assert part["scale"] == "1"
+
+
+@pytest.mark.parametrize(("width", "tables"), [(1280, 2), (1500, 3), (1900, 3), (2560, 3)])
+def test_tables_side_by_side_line_up(explorer, width, tables):
+    page = explorer.page
+    page.set_viewport_size({"width": width, "height": 1000})
+
+    assert_tables_line_up(explorer, tables)
+    for column in ("avg", "delta", "top4", "win", "boards"):
+        table(explorer, "Units").locator(f'[data-explore-sort="{column}"]').click()
+        assert_tables_line_up(explorer, tables)
+    page.locator("#adjusted").check()
+    assert_tables_line_up(explorer, tables)
+    page.locator("#names").uncheck()
+    assert_tables_line_up(explorer, tables)
+    keep_filter(explorer, "brindle")
+    expect(table(explorer, "Items on Brindle")).to_be_visible()
+    assert_tables_line_up(explorer, tables)
+
+
+@pytest.mark.parametrize(("smallest", "width", "tables"), [(16, 1522, 3), (18, 1500, 2), (18, 1900, 3)])
+def test_tables_line_up_in_a_browser_that_enlarges_small_text(explorer, launch_browser, smallest, width, tables):
+    browser = launch_browser(args=[f"--blink-settings=minimumFontSize={smallest}"])
+    page = browser.new_page(viewport={"width": width, "height": 1000})
+    page.goto(explorer.address)
+    enlarged = replace(explorer, page=page)
+    enlarged.tab("Explorer")
+    expect(page.locator("#explore .big")).to_be_visible()
+
+    assert_tables_line_up(enlarged, tables)
+    keep_filter(enlarged, "brindle")
+    expect(table(enlarged, "Items on Brindle")).to_be_visible()
+    assert_tables_line_up(enlarged, tables)
+    browser.close()
 
 
 def test_the_explorer_takes_the_width_of_the_list_and_the_next_tab_gives_it_back(explorer):

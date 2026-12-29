@@ -140,7 +140,7 @@ def test_a_wide_window_keeps_the_list_beside_the_comp_and_no_back_button(app):
 @UPRIGHT
 def test_the_explorer_shows_its_figures_then_the_one_table_its_button_names(app):
     app.tab("Explorer")
-    tables = app.page.locator(".explore-table:visible caption")
+    tables = app.page.locator(".explore-part:visible .explore-caption > span:first-child")
     expect(tables).to_have_text(["Units"])
     top = lambda selector: app.page.locator(selector).first.bounding_box()["y"]
     assert top("#filters") < top(".explore-figures") < top(".explore-tabs") < top(".explore-table:visible")

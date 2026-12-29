@@ -95,9 +95,9 @@ function figuresHtml(all, every, finishes, whose) {
        <p class="note">of ${every[0].toLocaleString()} in ${esc(snap().label)}: ${pct(all[0] / every[0])}</p>
        <dl>${figures.map(([label, figure, against]) => `<dt>${label}</dt><dd>${figure}</dd><dd class="against">${finishes ? against() : ""}</dd>`).join("")}</dl>${bars}${whose}</div>`;
 }
-// One table of the explorer. `name` gives a row's text, `show` its picture and name, and `ask` the filter
-// a click adds.
-function exploreTable({ key: table, title, counts, total, name, show, ask }) {
+// One table of the explorer, under its title and the `buttons` beside it. `name` gives a row's text, `show`
+// its picture and name, and `ask` the filter a click adds.
+function exploreTable({ key: table, title, buttons = "", counts, total, name, show, ask }) {
   const floor = rowFloor(total);
   const apart = fromTheRest(total);
   const order = columnOrder(state.exploreSort, apart);
@@ -114,8 +114,9 @@ function exploreTable({ key: table, title, counts, total, name, show, ask }) {
   if (cut) rows.push(`<tr data-explore-whole="${table}"><td colspan="8">Show all ${kept.length} rows</td></tr>`);
   const head = columnHeadings("data-explore-sort", state.exploreSort, state.exploreAscending, "these boards without it");
   const none = find ? "No row has that name." : `Nothing is on ${Math.ceil(floor)} of these boards.`;
-  return `<table class="explore-table" data-table="${table}"><caption>${title}</caption><thead><tr><th></th>${head}</tr></thead>
-    <tbody>${rows.join("") || `<tr><td colspan="8" class="note">${none}</td></tr>`}</tbody></table>`;
+  return `<div class="explore-part" data-table="${table}"><div class="explore-caption"><span id="explore-${table}">${title}</span>${buttons}</div>
+    <table class="explore-table" aria-labelledby="explore-${table}"><thead><tr><th></th>${head}</tr></thead>
+    <tbody>${rows.join("") || `<tr class="none"><td colspan="8">${none}</td></tr>`}</tbody></table></div>`;
 }
 // What the reader sets for the tables: which one a page without room for all shows, a search of their rows, the split
 // of a unit by its stars and the fewest boards a row needs.
@@ -198,8 +199,8 @@ export function renderExplorer() {
   const tables = all[0]
     ? `<div class="explore-box">${toolsHtml(one.length === 1)}<div class="explore-tables">
         ${exploreTable({ key: "units", title: "Units", counts: units, total: all, ...unitTable })}
-        ${exploreTable({ key: "items", title: `${holders.length > 1 ? "Items by unit" : holders.length ? `Items on ${esc(unitName(holders[0]))}` : "Items"}${kindButtons}`, counts: ofKind, total: all, ...itemTable })}
-        ${exploreTable({ key: "traits", title: "Traits", counts: traits, total: all, name: traitText, show: (key) => `${traitIcon(key)}${esc(traitText(key))}`, ask: traitText })}
+        ${exploreTable({ key: "items", title: holders.length > 1 ? "Items by unit" : holders.length ? `Items on ${esc(unitName(holders[0]))}` : "Items", buttons: kindButtons, counts: ofKind, total: all, ...itemTable })}
+        ${exploreTable({ key: "traits", title: "Traits", counts: traits, total: all, name: traitText, show: (key) => `${traitIcon(key)}<span class="trait-name">${esc(traitText(key))}</span>`, ask: traitText })}
       </div></div>`
     : `<p class="empty">Remove a filter to see boards.</p>`;
   el("detail").innerHTML = shell(tables);
@@ -217,17 +218,17 @@ function exploreClick(event) {
   const kind = event.target.closest("[data-explore-kind]");
   if (kind) {
     state.exploreKind = kind.dataset.exploreKind || null;
-    renderExplorer();
+    redraw(event.currentTarget, renderExplorer);
   } else if (table) {
     state.exploreTable = table.dataset.exploreTable;
-    renderExplorer();
+    redraw(event.currentTarget, renderExplorer);
   } else if (whole) {
     state.exploreWhole.add(whole.dataset.exploreWhole);
     renderExplorer();
   } else if (sort) {
     state.exploreAscending = sort.dataset.exploreSort === state.exploreSort && !state.exploreAscending;
     state.exploreSort = sort.dataset.exploreSort;
-    renderExplorer();
+    redraw(event.currentTarget, renderExplorer);
   } else if (row && !state.exploreFilters.includes(row.dataset.explore)) {
     state.exploreFilters.push(row.dataset.explore);
     state.exploreFind = "";
@@ -239,13 +240,13 @@ export function startExplorer() {
   el("explore").addEventListener("change", (event) => {
     if (event.target.id !== "explore-holder") return;
     state.exploreHolder = event.target.checked;
-    renderExplorer();
+    redraw(el("explore"), renderExplorer);
   });
   el("detail").addEventListener("change", ({ target }) => {
     if (target.id === "explore-split") state.exploreSplit = target.checked;
     else if (target.id === "explore-floor") state.exploreFloor = Number(target.value) || null;
     else return;
-    renderExplorer();
+    redraw(el("detail"), renderExplorer);
   });
   el("detail").addEventListener("input", ({ target }) => {
     if (target.id !== "explore-find") return;

@@ -1206,7 +1206,9 @@ The names switch hides a row's name and leaves its picture, here and in the Item
 holders; the hover card still names it. A trait keeps its name: its picture alone does not tell one trait from another. The items table has the kind buttons of the Items tab's stats, and an item too rare for a row there is under Other. Both tables open on Craftable, the items a player chooses to build. All three stand side by side in a page with room for them, and the buttons go. With room for two, the
 units and the items do and both their buttons are lit, and the Traits button puts the traits table in their
 place. A narrower page shows the one table its button names. The star levels table is short, so it sits
-beside the figures.
+beside the figures. Tables side by side share the height of their titles, headings and rows. The room a
+table needs is counted in the digits the browser draws, because a reader's browser can enlarge small text.
+Where a table is still short of room, a name ends in an ellipsis and every figure stays whole.
 A phone shows one table of the four, under a button for each. A click on a row adds it as a filter, and a column sorts both ways. The units table leaves out a unit
 the filters name: it is on every board that passes, so its row would say nothing. With units in
 the filters, a switch limits the items table to the items those units hold. Two or more units each
