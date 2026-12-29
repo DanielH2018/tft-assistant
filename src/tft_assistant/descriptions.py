@@ -1,7 +1,8 @@
 """Turn the game's description templates into the plain text a hover card shows.
 
 A template is the game's own markup: `@Name@` and `@Name*100@` for a value, `%i:scaleAD%` for
-a stat's picture, `<br>` and `<li>` for a new line, and tags that only colour the text. A
+a stat's picture, `<br>` and `<li>` for a new line, tags that only colour the text,
+and names in braces, `{{Name}}` or `{Name}`, for a text the game puts there, which are dropped. A
 trait's template has one `<row>` for each breakpoint, read with that breakpoint's values.
 
 A value is under its name or under a hash of it. A line that names a value the data does not
@@ -36,7 +37,7 @@ _ROW = re.compile(r"<row>(.*?)</row>", re.DOTALL | re.IGNORECASE)
 _VALUE = re.compile(r"@([^@*]+?)(\*100)?@")
 _PICTURE = re.compile(r"%i:([A-Za-z]+)%")
 _PICTURES = re.compile(r"(?:%i:[A-Za-z]+%\s*)+")
-_KEYWORD = re.compile(r"\{\{[^}]*\}\}")
+_KEYWORD = re.compile(r"\{\{[^}]*\}\}|\{[^{}\s]+\}")
 _BREAK = re.compile(r"<br\s*/?>|<li>|\n|\\n", re.IGNORECASE)
 UNKNOWN = "?"
 _TAG = re.compile(r"</?[A-Za-z][^<>]*>|</>")
@@ -71,7 +72,7 @@ def _line(line: str, values: Mapping[str, Any], *, ability: bool = False) -> str
         nonlocal missing
         found = values.get(match[1], values.get(hashed(match[1])))
         scale = 100 if match[2] else 1
-        if isinstance(found, list) and len(found) >= 4:
+        if isinstance(found, list) and len(found) >= 4 and None not in found[1:4]:
             return _by_stars(found, scale)
         if not isinstance(found, int | float):
             missing = True

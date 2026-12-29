@@ -115,6 +115,7 @@ def test_every_filter_has_to_pass_and_one_that_names_nothing_is_marked_and_ignor
 
     expect_boards(explorer, both)
     expect(explorer.page.locator("#chips .unmatched")).to_have_text([re.compile("nonsense")])
+    expect(explorer.page.locator("#explore .unread")).to_contain_text("the filter is ignored: nonsense")
 
 
 def test_a_filter_no_board_passes_says_so(explorer):

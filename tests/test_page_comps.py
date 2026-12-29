@@ -49,6 +49,16 @@ def test_a_comp_few_boards_play_is_listed_once_its_switch_is_on_and_after_a_relo
     shows(app, BY_PLACEMENT)
 
 
+def test_a_list_the_filter_empties_says_whether_the_switch_would_fill_it(app):
+    empty = app.page.locator("#comps .none")
+
+    app.page.locator("#filter").fill("mystic elder")
+    expect(empty).to_have_text("Only comps of low play rate match (1). The switch above lists them.")
+
+    app.page.locator("#filter").fill("zzzz")
+    expect(empty).to_have_text("No comp matches. Remove a filter to list the comps.")
+
+
 @pytest.mark.parametrize(
     ("heading", "key"),
     [

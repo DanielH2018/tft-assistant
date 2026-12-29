@@ -97,6 +97,8 @@ body:not(.adjusted) :is(.c-adj, .adj) { display: none; }
 #comps li { height: 36px; cursor: pointer; border-bottom: 1px solid var(--crust); }
 /* The first line is as tall as the row whichever columns are in it. */
 #comps li::before { content: ""; height: 28px; margin-right: -8px; }
+#comps li.none { height: auto; padding: 16px 10px; color: var(--subtext); cursor: default; background: none; }
+#comps li.none::before { content: none; }
 #comps .c-level { color: var(--subtext); font-variant-numeric: tabular-nums; }
 #head .c-level, #comps .c-level { text-align: center; }
 #comps li:hover { background: var(--surface0); }
@@ -229,6 +231,7 @@ h1 .augment-icon { width: 36px; height: 36px; }
 .filter-chip img { flex: none; width: 20px; height: 20px; border-radius: 3px; margin: 1px 6px 1px -3px; }
 .filter-chip select { font: inherit; font-size: 12px; color: var(--text); background: var(--crust); border: 1px solid var(--surface1); border-radius: 4px; margin-left: 6px; padding: 0 2px; min-width: 40px; max-width: 130px; }
 .filter-chip .note { margin-left: 6px; }
+.explore-figures .unread { color: var(--red); }
 .filter-chip.unmatched { text-decoration: line-through; color: var(--red); }
 /* The three tables stand side by side where they fit, and need no buttons. With room for two, Units and Items
    do, both their buttons are lit, and Traits takes the place of both. A narrower page shows the one its

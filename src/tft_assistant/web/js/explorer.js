@@ -83,7 +83,7 @@ function fromEvery(apart, digits, unit, good) {
 }
 // The boards that pass: how many, how they place beside every board, and how often they finish at each
 // place. Without a filter they are every board, so there is nothing to compare and every place is as common.
-function figuresHtml(all, every, finishes, whose) {
+function figuresHtml(all, every, finishes, unread, whose) {
   const share = (row, at) => row[at] / row[0];
   const figures = [
     ["Average placement", share(all, 1).toFixed(2), () => fromEvery(share(all, 1) - share(every, 1), 2, "", -1)],
@@ -95,7 +95,7 @@ function figuresHtml(all, every, finishes, whose) {
     ? `<ol class="finishes">${finishes.map((boards, at) => `<li ${tipOf(`${boards.toLocaleString()} of these boards finished in place ${at + 1}.`)}>${pct(boards / all[0])}<i style="height:${((boards / most) * 46).toFixed(1)}px"></i>${at + 1}</li>`).join("")}</ol>`
     : "";
   return `<div class="explore-figures"><p class="big">${all[0].toLocaleString()} boards</p>
-       <p class="note">of ${every[0].toLocaleString()} in ${esc(snap().label)}: ${pct(all[0] / every[0])}</p>
+       <p class="note">of ${every[0].toLocaleString()} in ${esc(snap().label)}: ${pct(all[0] / every[0])}</p>${unread}
        <dl>${figures.map(([label, figure, against]) => `<dt>${label}</dt><dd>${figure}</dd><dd class="against">${finishes ? against() : ""}</dd>`).join("")}</dl>${bars}${whose}</div>`;
 }
 // One table of the explorer, under its title and the `buttons` beside it. `name` gives a row's text, `show`
@@ -167,6 +167,10 @@ export function renderExplorer() {
     ? `<label class="switch" ${tipOf("On: only the items the filters' units hold, each unit with rows of its own. Off: the items any unit on the board holds.")}><input id="explore-holder" type="checkbox" ${state.exploreHolder ? "checked" : ""}><i></i>Items on ${one.length === 1 ? esc(unitName(one[0])) : "these units"} only</label>`
     : "";
   const every = s.explorer_opening.all;
+  const unknown = state.exploreFilters.filter((filter) => !exploreCondition(filter));
+  const unread = unknown.length
+    ? `<p class="note unread">No unit, trait, item or level has this name, so the filter is ignored: ${unknown.map(esc).join(", ")}</p>`
+    : "";
   // A key such as "4 Trait" or "2 Unit": its thing, after its number.
   const thingOf = (key) => key.slice(key.indexOf(" ") + 1);
   const starsAt = (key) => "★".repeat(parseInt(key, 10));
@@ -181,8 +185,8 @@ export function renderExplorer() {
     ? exploreTable({ key: "stars", title: `${esc(unitName(one[0]))} by stars`, counts: levels, total: all, name: String, show: (level) => `${unitTile(one[0], "s")}${"★".repeat(level)}`, ask: (level) => `${level} star ${unitName(one[0])}` })
     : "";
   el("explore").innerHTML = all[0]
-    ? figuresHtml(all, every, conditions.length ? finishes : null, whose) + stars
-    : `<div class="explore-figures"><p class="big">No board</p><p class="note">No board of ${every[0].toLocaleString()} passes every filter.</p></div>`;
+    ? figuresHtml(all, every, conditions.length ? finishes : null, unread, whose) + stars
+    : `<div class="explore-figures"><p class="big">No board</p><p class="note">No board of ${every[0].toLocaleString()} passes every filter.</p>${unread}</div>`;
   // The kind buttons of the Items tab's stats. An item too rare for a row there is under "Other".
   const itemOf = (key) => key.slice(key.indexOf("|") + 1);
   const holderOf = (key) => key.slice(0, key.indexOf("|"));

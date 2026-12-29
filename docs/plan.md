@@ -486,7 +486,8 @@ filters leave holds it, so taking a suggestion never empties the list.
 
 The arrow keys move through the suggestions, Enter or Tab takes the marked one as a kept
 filter, a click takes any, and Escape closes them. Enter with none marked keeps the typed text,
-as before. A click in the explorer's empty box lists every name it can take. While names are suggested the arrow keys leave the comp list alone, and a focused menu,
+as before. In the explorer a kept text that names nothing is struck through and ignored, and a line
+under the number of boards says so. A click in the explorer's empty box lists every name it can take. While names are suggested the arrow keys leave the comp list alone, and a focused menu,
 such as the patch menu, keeps them too.
 
 ### Filtering the item groups
@@ -683,7 +684,8 @@ switch asks for it. On the 18.7 matches that is 6 of 26 comps, and the switch's 
 them. The smallest, 68 boards, read as an A tier comp on the default list. The switch changes
 the list only: a filter, the Items tab and the planner still read every comp, and a comp opened
 from another tab opens although the list leaves it out. The arrow keys pass over the comps the
-list leaves out, and the page opens on the first comp the list shows.
+list leaves out, and the page opens on the first comp the list shows. A list that a filter empties
+says which it is: no comp matches, or only comps the switch would list.
 
 **Expand all subcomps.** A subcomp is a whole board of a comp: its core and the units that fill
 the places the core leaves at the comp's level. A level 8 comp with a core of four has subcomps
