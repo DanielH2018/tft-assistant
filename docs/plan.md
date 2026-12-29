@@ -465,12 +465,11 @@ player builds. A tank leaves when a carry's item is picked, and a group with no 
 drawn. Each unit that stays is a card with two figures, which are all the operator wants on it. The first
 is what the item does to the unit: the unit's placement with the item less its placement over all
 its itemised boards. The second is the placement with the item. The card's hover text holds the
-share of boards. A card draws the item only when two are picked, to tell its two lines apart.
+share of boards. The unit the item helps most comes first, which is the order of the first figure. A card draws the item only when two are picked, to tell its two lines apart.
 
 An emblem or an artifact is on few boards of any unit, so a tenth is a bar it never clears. It
 is kept at a hundredth of the unit's itemised boards, on ten boards or more, which keeps out an
-item a unit held once or twice (`item_groups._RARE_FLOOR`). Its holders run from the unit it
-helps most, where an item a player builds runs from the unit that holds it most. An emblem
+item a unit held once or twice (`item_groups._RARE_FLOOR`). An emblem
 counts toward no item group, as before; it is only listed for the units that wear it.
 
 With two items picked, the pane lists the boards that hold both, from the explorer's board

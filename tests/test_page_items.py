@@ -109,18 +109,19 @@ def test_the_groups_list_the_units_that_build_alike(grouped):
         expect(groups(items).nth(at).locator(".group-items img")).to_have_count(len(group["items"]))
 
 
-def test_a_picked_item_leaves_its_holders_the_one_that_holds_it_most_first(grouped):
+def test_a_picked_item_leaves_its_holders_the_one_it_helps_most_first(grouped):
     items = grouped
     group = items.live["item_groups"][0]
     held = group["held"]
-    holders = sorted((unit for unit in group["units"] if "Night Blade" in held[unit]["items"]), key=lambda unit: -held[unit]["items"]["Night Blade"][0])
+    gain = {unit: held[unit]["items"]["Night Blade"][1] - held[unit]["avg"] for unit in group["units"] if "Night Blade" in held[unit]["items"]}
+    holders = sorted(gain, key=gain.get)
 
     recipe(items, "Night Blade").click()
 
     expect(groups(items)).to_have_count(1)
     expect(groups(items).locator(".unit-card .unit-name")).to_have_text(holders)
     avg = held[holders[0]]["items"]["Night Blade"][1]
-    apart = f"{avg - held[holders[0]]['avg']:+.2f}".replace("-", "−")
+    apart = f"{gain[holders[0]]:+.2f}".replace("-", "−")
     expect(groups(items).locator(".unit-card .card-lines").first).to_have_text(f"{apart}{avg:.2f}")
 
     items.detail.get_by_role("button", name="Clear").click()
