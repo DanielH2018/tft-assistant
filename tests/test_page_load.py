@@ -13,7 +13,7 @@ from tft_assistant.serve import dev_server, server
 @pytest.mark.parametrize(
     ("tab", "heading"),
     [
-        ("Items", "Item groups"),
+        ("Items", "Best items"),
         ("Planner", "Planner"),
         ("Tables", "Game"),
         ("Explorer", "Explorer"),

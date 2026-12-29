@@ -388,8 +388,11 @@ by day, for each day with 200 boards.
 ### The Items tab
 
 The side panel has three tabs, and the browser keeps the open one across a reload. *Planner* has its own section below. *Comps* is the
-list beside one comp's page. *Items* puts the slam grid in the side panel and the item groups
-in the pane beside it. The groups tanks build in come last (`snapshot.tank_groups_last`): a
+list beside one comp's page. *Items* puts the slam grid in the side panel and, in the pane beside it, a card for each unit with
+the three items it holds most, or the item groups. *By unit* and *By group* switch between the two,
+and the browser keeps the choice. The shares and placements on a card count the boards where the
+unit holds two or more finished items. With an item picked the pane shows the item groups whichever
+is chosen, because they answer who holds it. The groups tanks build in come last (`snapshot.tank_groups_last`): a
 group is one of those when more of its units are some comp's tank than some comp's carry.
 
 The slam grid has a row and a column for each component, and the item two components build
@@ -498,7 +501,7 @@ such as the patch menu, keeps them too.
 
 ### Filtering the item groups
 
-On the Items tab the filter box filters the units of the item groups, by name, trait or cost:
+On the Items tab the filter box filters the units of the cards and the item groups, by name, trait or cost:
 `4`, `4 cost` and `cost 4` all list the 4-cost units. Enter keeps a filter and starts another, a
 unit has to pass every one, and a group with no unit left is not drawn. The comps view and the
 Items tab each keep their own filters.
@@ -637,7 +640,8 @@ keeps its size. Comps and the augments show the list, then the page of the one t
 a Back button that the phone's back gesture matches. The other tabs stack their two panes. A tap
 opens a hover card at the bottom of the screen, but a tap on a thing that acts, such as a unit of
 the planner's roster, acts and opens no card. The planner's board takes no drag from a finger.
-The Comps list leaves out the level, win and trend columns, and the item table leaves out the
+The Comps list leaves out the level, win and trend columns and puts the core units and the carry's
+items on a second line, and the item table leaves out the
 holders, which the item's card names. `js/phone.js` holds the size that counts as a phone, and
 the last block of `style.css` holds the same one.
 
@@ -769,8 +773,9 @@ may overflow and the width may not.
 
 The list's columns never move. Every column has a fixed width but Comp, which is as wide as the
 longest name in the snapshot, between 90 and 360 pixels: a comp renamed to a longer name widens
-it. A list too narrow for all of them drops whole columns from the right: Play, Win, Top 4, Avg,
-Core, then Level. A row wraps and shows its first line only, which is what drops them. Win is
+it. Carry items holds the comp's main carry and the three items its boards build on it most. A list
+too narrow for every column leaves Carry items out first, then drops whole columns from the right:
+Trend, Play, Win, Top 4, Avg, Core, then Level. A row wraps and shows its first line only, which is what drops them. Win is
 the share of a comp's boards that place first. The list opens at the width that shows every
 column, wherever that leaves the comp page 520 pixels. In a narrower window it opens narrower. The
 border between the list and the detail pane drags right until the list shows every column and

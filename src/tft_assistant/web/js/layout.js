@@ -61,11 +61,15 @@ const NARROWEST_DETAIL = 300;
 const storedWidth = (key) => (localStorage.getItem(key) ? Number(localStorage.getItem(key)) : "");
 // The browser keeps the width that was asked for, so a list dragged to its full width has it
 // again after a longer name widens the Comp column.
+// The carry's items take their column only in a list that shows every column with it. A narrower one
+// drops columns from the right, and a comp's figures say more than its items.
+const fitCarry = () => document.body.classList.toggle("no-carry", !onPhone() && document.querySelector("aside").clientWidth + 1 < otherColumns() + nameWidth);
 function applyListWidth() {
   const asked = storedWidth(LIST_WIDTH);
   if (asked === "") document.body.style.removeProperty("--list-width");
   else document.body.style.setProperty("--list-width", `${Math.min(asked, otherColumns() + nameWidth)}px`);
   document.body.classList.toggle("maximized", asked === 0);
+  fitCarry();
   fitWidth();
 }
 function setListWidth(asked) {
@@ -102,7 +106,10 @@ const showNames = (shown) => {
 };
 export function startLayout() {
   applyListWidth();
-  addEventListener("resize", fitWidth);
+  addEventListener("resize", () => {
+    fitCarry();
+    fitWidth();
+  });
   el("divider").addEventListener("pointerdown", (event) => {
     event.target.setPointerCapture(event.pointerId);
     draggedFrom = storedWidth(LIST_WIDTH);
