@@ -182,16 +182,19 @@ h1 .augment-icon { width: 36px; height: 36px; }
   body[data-view="explorer"] #sheet { position: relative; padding-left: 0; }
   body[data-view="explorer"] main header { position: absolute; top: 8px; right: 0; margin: 0; }
   .explore-title { display: none; }
-  #explore { grid-area: 2 / 2 / span 2; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 32px; padding: 4px 14px 10px; overflow: visible; }
+  #explore { container-type: inline-size; grid-area: 2 / 2 / span 2; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 32px; padding: 4px 14px 10px; overflow: visible; }
   .explore-figures { display: grid; grid-template-columns: auto auto; gap: 0 24px; }
   .explore-figures > * { grid-column: 1; }
   .explore-figures .note { margin: 2px 0; }
   #explore dl { margin: 4px 0; }
   .finishes { grid-area: 1 / 2 / span 3; align-self: end; width: 220px; }
-  #explore .explore-table { flex: 1 1 360px; width: auto; max-width: 520px; margin: 6px 0 0; }
+  #explore .explore-part { flex: 1 1 360px; max-width: 520px; margin: 6px 0 0; }
+  /* A name takes one line and gives way before a figure does. Clamped to a line, it needs the width of
+     one letter and asks for the width of all of them. */
+  .explore-name :is(.row-name, .trait-name) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; white-space: normal; word-break: break-all; }
 }
-/* The star levels need the room of the bars in a window narrower than this. */
-@media (max-width: 1339.9px) { #explore:has(.explore-table) .finishes { display: none; } }
+/* The star levels need the room of the bars in a pane narrower than this. */
+@container (max-width: 128ch) { #explore:has(.explore-part) .finishes { display: none; } }
 #filters .filter-chip { max-width: 100%; }
 .filter-chip img { flex: none; width: 20px; height: 20px; border-radius: 3px; margin: 1px 6px 1px -3px; }
 .filter-chip select { font: inherit; font-size: 12px; color: var(--text); background: var(--crust); border: 1px solid var(--surface1); border-radius: 4px; margin-left: 6px; padding: 0 2px; min-width: 40px; max-width: 130px; }
@@ -199,40 +202,50 @@ h1 .augment-icon { width: 36px; height: 36px; }
 .filter-chip.unmatched { text-decoration: line-through; color: var(--red); }
 /* The three tables stand side by side where they fit, and need no buttons. With room for two, Units and Items
    do, both their buttons are lit, and Traits takes the place of both. A narrower page shows the one its
-   button names. */
+   button names. The `ch` in each query is the width of a digit as the browser draws it, so a reader whose
+   browser enlarges small text gets fewer tables and never a table cut off. */
 .explore-box { container-type: inline-size; }
-.explore-tables { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px 36px; align-items: start; }
+.explore-tables { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 36px; }
+/* A title and its table are rows of the grid they stand in, so every table starts at one height. */
+.explore-tables .explore-part { grid-row: span 2; display: grid; grid-template-rows: subgrid; }
 .explore-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 4px 30px 10px 0; }
 .explore-tools .stat-kinds { margin: 0; }
 .explore-tools :is(input[type="search"], select) { background: var(--crust); color: var(--text); border: 1px solid var(--surface1); border-radius: 4px; font: inherit; padding: 3px 7px; }
-.explore-tools input[type="search"] { width: 150px; }
+.explore-tools input[type="search"] { width: 18ch; }
+.explore-tools label { display: flex; align-items: center; gap: 6px; }
 .explore-tabs [data-explore-table="stars"] { display: none; }
 body[data-exploring="traits"] :is([data-table="units"], [data-table="items"]), body:not([data-exploring="traits"]) [data-table="traits"] { display: none; }
-@container (min-width: 960px) {
+@container (min-width: 960px) and (min-width: 107ch) {
   .explore-tables { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   body:not([data-exploring="traits"]) .explore-tabs :is([data-explore-table="units"], [data-explore-table="items"]) { color: var(--crust); background: var(--mauve); border-color: var(--mauve); }
 }
-@container (min-width: 1430px) {
-  .explore-tables { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1fr); column-gap: 24px; }
-  body .explore-tables .explore-table[data-table] { display: table; }
+@container (min-width: 1430px) and (min-width: 160ch) {
+  .explore-tables { grid-template-columns: repeat(3, auto); column-gap: 24px; }
+  body .explore-tables .explore-part[data-table] { display: grid; }
   .explore-tools .explore-tabs { display: none; }
 }
 .row-stars { flex: none; }
 .row-holder { flex: none; color: var(--subtext); }
-@container (max-width: 959.9px) {
+@container not ((min-width: 960px) and (min-width: 107ch)) {
   body[data-exploring="items"] [data-table="units"], body:not([data-exploring="items"]) [data-table="items"] { display: none; }
 }
 .explore-table [data-explore-whole] td { text-align: center !important; color: var(--mauve); padding: 6px; }
-.explore-tables .explore-table, #explore .explore-table { width: 100%; }
-#explore .explore-table { margin: 12px 0; }
+.explore-part .explore-table { width: 100%; align-self: start; }
+#explore .explore-part { margin: 12px 0; }
 .explore-table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.explore-table caption { text-align: left; font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; padding: 0 0 4px; min-height: 26px; line-height: 22px; }
-.explore-table th { padding: 2px 6px; text-align: right; }
+.explore-caption { display: flex; align-items: center; gap: 4px 10px; font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.02em; padding-bottom: 4px; min-height: 28px; }
+.explore-caption > span:first-child { white-space: nowrap; }
+.explore-caption .stat-kinds { margin: 0; text-transform: none; letter-spacing: 0; font-weight: 400; }
+.explore-caption .stat-kinds button { padding: 2px 6px; }
+.explore-table th { padding: 2px 5px; text-align: right; white-space: nowrap; }
 .explore-table th:first-child { text-align: left; }
-.explore-table th button { all: unset; cursor: pointer; font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.explore-table th button { all: unset; cursor: pointer; font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.02em; }
 .explore-table th.sorted button { color: var(--mauve); }
+.explore-table th button:focus-visible { outline: 2px solid var(--mauve); outline-offset: 2px; border-radius: 2px; }
 .explore-table .arrow { font-size: 8px; margin-left: 3px; vertical-align: 1px; }
-.explore-table td { padding: 2px 6px; border-top: 1px solid var(--crust); text-align: right; white-space: nowrap; }
+.explore-table td { height: 29px; box-sizing: border-box; padding: 2px 5px; border-top: 1px solid var(--crust); text-align: right; white-space: nowrap; }
+.explore-table td, .explore-table td .note { font-size: inherit; }
+.explore-table .none { color: var(--muted); cursor: default; }
 .explore-table td:first-child { text-align: left; }
 .explore-table tbody tr { cursor: pointer; }
 .explore-table tbody tr:hover { background: var(--surface0); }
@@ -695,8 +708,7 @@ table.stats tbody tr.picked { background: var(--surface0); }
   .explore-tabs { width: 100%; }
   .finishes { display: none; }
   .explore-tabs [data-explore-table="stars"] { display: inline-block; }
-  .explore-tables, #explore .explore-table { order: 4; margin: 0 12px; }
-  #explore .explore-table { width: calc(100% - 24px); }
+  .explore-tables, #explore .explore-part { order: 4; margin: 0 12px; }
   body:not([data-exploring="units"]) [data-table="units"], body:not([data-exploring="items"]) [data-table="items"],
   body:not([data-exploring="stars"]) [data-table="stars"] { display: none; }
   :is(.stats, .explore-table) :is(td, th) { position: static; padding-left: 3px; padding-right: 3px; }
@@ -704,7 +716,10 @@ table.stats tbody tr.picked { background: var(--surface0); }
   .explore-table :is(td, th) { padding-left: 2px; padding-right: 2px; }
   .explore-table th button { letter-spacing: 0; }
   .explore-name { gap: 5px; }
-  :is(#head > *, #version, .stats-title, .slam b, .stats th, .explore-table caption),
+  .explore-caption { flex-wrap: wrap; }
+  .explore-caption .stat-kinds { flex: 1 1 100%; }
+  .explore-caption .stat-kinds button { flex: 1 1 auto; padding: 4px; }
+  :is(#head > *, #version, .stats-title, .slam b, .stats th, .explore-caption),
   :is(.stats, .explore-table) th button { font-size: 12px; }
   :is(.stats, .explore-table) th button { padding: 10px 0; white-space: nowrap; }
   /* A table's first column names the row: it takes what the figures leave, and wraps a longer name. */
