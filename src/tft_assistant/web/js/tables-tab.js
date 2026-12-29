@@ -3,7 +3,7 @@
 import { renderAugments } from "js/augments-tab.js";
 import { showTip } from "js/hover.js";
 import { el, esc } from "js/html.js";
-import { fitWidth, MAXIMIZE } from "js/layout.js";
+import { fitWidth } from "js/layout.js";
 import { itemName, unitName } from "js/lookups.js";
 import { section } from "js/sections.js";
 import { snap, state } from "js/state.js";
@@ -30,8 +30,10 @@ function pictureOf(thing) {
   return draw ? draw() : "";
 }
 
-function cellHtml(cell) {
-  if (typeof cell === "string") return `<td class="${cell === "0%" ? "none" : ""}">${esc(cell)}</td>`;
+// A column of one cost, such as "4-cost", has that cost's colour, and its cells are tinted by their share.
+const costOf = (column) => (column.match(/^(\d)-cost$/i) || [])[1];
+function cellHtml(cell, cost) {
+  if (typeof cell === "string") return `<td class="${cell === "0%" ? "none" : cost ? `share cost${cost}` : ""}" ${cost && /^\d+%$/.test(cell) ? `style="--share: ${cell}"` : ""}>${esc(cell)}</td>`;
   if (!cell.rewards) return `<th scope="row">${esc(cell.text)}${cell.note ? `<span class="note">${esc(cell.note)}</span>` : ""}</th>`;
   const bundles = cell.rewards.map(
     ({ chance, things }) => `<li>${chance ? `<b>${esc(chance)}</b>` : ""}<span>${things.map((thing) => `<span class="reward">${pictureOf(thing)}${esc(thing)}</span>`).join("")}</span></li>`,
@@ -39,8 +41,8 @@ function cellHtml(cell) {
   return `<td><ul class="rewards">${bundles.join("")}</ul></td>`;
 }
 const tableHtml = ({ columns, rows }) =>
-  `<table class="odds"><thead><tr>${columns.map((column) => `<th>${esc(column)}</th>`).join("")}</tr></thead>
-    <tbody>${rows.map((row) => `<tr>${row.map(cellHtml).join("")}</tr>`).join("")}</tbody></table>`;
+  `<table class="odds"><thead><tr>${columns.map((column) => `<th class="${costOf(column) ? `cost${costOf(column)}` : ""}">${esc(column)}</th>`).join("")}</tr></thead>
+    <tbody>${rows.map((row) => `<tr>${row.map((cell, at) => cellHtml(cell, costOf(columns[at]))).join("")}</tr>`).join("")}</tbody></table>`;
 
 export function renderTables() {
   const open = openTables();
@@ -50,7 +52,7 @@ export function renderTables() {
   if (open === "augments") return renderAugments();
   showTip(null);
   const sections = tables.map((table) => section(esc(table.title), `<div>${tableHtml(table)}<p class="note"><a href="${esc(table.url)}" target="_blank" rel="noreferrer">TFT Academy</a>, patch ${esc(table.patch)}</p></div>`));
-  el("detail").innerHTML = `<div id="sheet"><header><h1>${MAXIMIZE} ${KINDS[open]}</h1></header><div class="flow">${sections.join("")}</div></div>`;
+  el("detail").innerHTML = `<div id="sheet"><h1 class="unseen">${KINDS[open]}</h1><div class="flow">${sections.join("")}</div></div>`;
   fitWidth();
 }
 

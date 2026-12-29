@@ -29,13 +29,20 @@ function openComp(id) {
   }
   setView("comps");
 }
+// How far down the right-hand pane was in each view, so a view opens where the reader left it and not
+// where the last one was.
+const tops = new Map();
+const shownView = () => `${document.body.dataset.view} ${document.body.dataset.tables}`;
 export function setView(view) {
+  const left = shownView();
+  tops.set(left, el("detail").scrollTop);
   state.view = view;
   localStorage.setItem(VIEW, view);
   if (state.tables) localStorage.setItem(TABLES, state.tables);
   showList();
   el("filter").value = state[filterKeys()[1]];
   renderFilters();
+  if (shownView() !== left) el("detail").scrollTop = tops.get(shownView()) || 0;
 }
 
 export function startViews() {

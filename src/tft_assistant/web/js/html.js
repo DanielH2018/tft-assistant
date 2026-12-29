@@ -13,11 +13,12 @@ export const capitalised = (words) => words.replace(/(^|\s)\S/g, (first) => firs
 // Whether `redraw` is replacing part of the page. A box it takes away loses the focus, and the reader
 // did not leave it.
 export let redrawing = false;
-// What finds a control again after its pane is drawn anew. A button goes by its data, inside its own table.
+// What finds a control again after its pane is drawn anew. Any other thing goes by its data, inside its own table.
 function selectorOf(control) {
   if (control.id) return `#${control.id}`;
   if (control.matches("input")) return `.${control.className}`;
-  const data = control.matches("button") && [...control.attributes].find(({ name }) => name.startsWith("data-") && name !== "data-tip");
+  if (control.matches("section > h2")) return `${selectorOf(control.parentElement)} > h2`;
+  const data = [...control.attributes].find(({ name }) => name.startsWith("data-") && !name.startsWith("data-tip"));
   if (!data) return null;
   const table = control.closest("[data-table]");
   return `${table ? `[data-table="${table.dataset.table}"] ` : ""}[${data.name}="${CSS.escape(data.value)}"]`;

@@ -12,6 +12,8 @@
   --full-list: calc(var(--other-columns) + var(--name-width));
 }
 * { box-sizing: border-box; }
+:focus-visible { outline: 2px solid var(--mauve); outline-offset: 1px; border-radius: 3px; }
+:is(#comps, #augments) li:focus-visible, .explore-table tr:focus-visible { outline-offset: -2px; }
 html, body { height: 100%; margin: 0; }
 /* The list opens with every column wherever that leaves the comp page 520 pixels. */
 body {
@@ -117,8 +119,31 @@ body[data-view="planner"] :is(#filters, #switches, #head, #comps, #slams),
 body[data-view="explorer"] :is(#switches, #head, #comps, #slams, #roster), body:not([data-view="explorer"]) #explore,
 body[data-view="tables"] :is(#switches, #head, #comps, #slams, #roster), body:not([data-view="tables"]) #tables, body:not([data-tables="augments"]) #augments { display: none; }
 /* The box and its switches are for the augments: the other tables are short. */
-body[data-view="tables"]:not([data-tables="augments"]) .bar > :not(#selection) { display: none; }
+body[data-view="tables"]:not([data-tables="augments"]) .bar > :not(#selection),
+/* A switch that would change nothing on the open tab is not there. */
+body[data-tables="augments"] .bar > label, body[data-view="planner"] .bar > label:has(#adjusted) { display: none; }
+/* The set's tables have no list to stand beside: they take the whole width, in as many columns as fit. */
+@media not ((max-width: 700px) or ((max-width: 960px) and (max-height: 500px))) {
+  body[data-view="tables"]:not([data-tables="augments"]) {
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+    #divider, #health { display: none; }
+    aside { border-bottom: 1px solid var(--surface0); padding-bottom: 8px; }
+    #tables { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; }
+    #tables .stat-kinds { margin: 0; }
+    #tables ol { display: flex; flex-wrap: wrap; gap: 0 4px; }
+    #tables li button { width: auto; padding: 3px 8px; border: 0; border-radius: 4px; color: var(--subtext); }
+    main { padding-left: 14px; }
+    #sheet { padding-left: 0; }
+    .flow { display: block; columns: 5 400px; column-gap: 36px; }
+    .flow > section { display: block; break-inside: avoid; border: 0; padding: 0 0 22px; }
+    .flow > section > h2 { padding-left: 1.4em; font-size: 12.5px; color: var(--text); margin-bottom: 6px; }
+    .flow > section > h2::before { left: 0; }
+    .odds { width: 100%; }
+    &[data-tables="traits"] .flow { columns: 3 540px; }
+  }
+}
 #tables { padding: 4px 10px 0; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 #tables ol { list-style: none; margin: 0; padding: 0; }
 #tables li button { all: unset; box-sizing: border-box; width: 100%; padding: 6px 0; cursor: pointer; border-bottom: 1px solid var(--crust); }
 #tables li button:hover { background: var(--surface0); }
@@ -127,9 +152,12 @@ body[data-view="tables"]:not([data-tables="augments"]) .bar > :not(#selection) {
 .odds thead th { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
 .odds tbody :is(td, th) { border-top: 1px solid var(--surface0); font-weight: 400; }
 .odds tbody th { white-space: nowrap; }
-.odds tbody th .note { display: block; white-space: normal; }
+.odds tbody th .note { display: block; white-space: normal; width: max-content; max-width: 34ch; }
 .odds + .note a { color: var(--mauve); }
 .odds td.none { color: var(--muted); }
+.odds th[class^="cost"] { color: var(--cost); }
+.odds td.share { background: color-mix(in srgb, var(--cost) calc(var(--share) * 0.45), transparent); }
+.odds :is(td.share, td.none, th[class^="cost"]) { text-align: center; padding: 4px 6px; }
 .rewards { list-style: none; margin: 0; padding: 0; }
 .rewards li { display: flex; gap: 8px; padding: 1px 0; }
 .rewards b { flex: none; width: 52px; font-weight: 600; }
@@ -179,7 +207,9 @@ h1 .augment-icon { width: 36px; height: 36px; }
   body[data-view="explorer"] .bar > :is(select, #filters) { flex: 1 1 100%; min-width: 0; }
   body[data-view="explorer"] #health { grid-area: 3 / 1; border: 0; padding-top: 0; }
   body[data-view="explorer"] main { padding-left: 14px; }
-  body[data-view="explorer"] #sheet { position: relative; padding-left: 0; }
+  /* The headings stay in view over a long table. `clip` keeps the sheet from being what they stick to. */
+  body[data-view="explorer"] #sheet { position: relative; padding-left: 0; overflow: clip; }
+  main .explore-table thead th { position: sticky; top: -16px; z-index: 2; background: var(--base); box-shadow: 0 1px 0 var(--surface0); }
   body[data-view="explorer"] main header { position: absolute; top: 8px; right: 0; margin: 0; }
   .explore-title { display: none; }
   #explore { container-type: inline-size; grid-area: 2 / 2 / span 2; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 32px; padding: 4px 14px 10px; overflow: visible; }
@@ -484,8 +514,9 @@ section.folded { grid-template-columns: 1fr; }
 .hide-names .row-name { display: none; }
 .hide-names :is(main, #roster) .unit { width: auto; }
 .bar label { display: flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--subtext); white-space: nowrap; cursor: pointer; }
-.cost1 img { border-color: var(--grey); } .cost2 img { border-color: var(--green); } .cost3 img { border-color: var(--blue); }
-.cost4 img { border-color: var(--mauve); } .cost5 img { border-color: var(--yellow); } .cost6 img, .cost7 img { border-color: var(--peach); }
+.cost1 { --cost: var(--grey); } .cost2 { --cost: var(--green); } .cost3 { --cost: var(--blue); } .cost4 { --cost: var(--mauve); }
+.cost5 { --cost: var(--yellow); } .cost6, .cost7 { --cost: var(--peach); }
+.unit[class*="cost"] img { border-color: var(--cost, var(--grey)); }
 .stars { position: absolute; top: -7px; font-size: 12px; letter-spacing: 1px; color: var(--yellow); text-shadow: 0 0 3px var(--crust), 0 0 3px var(--crust); }
 .unit.m .stars { font-size: 10px; top: -6px; }
 
@@ -687,7 +718,8 @@ table.stats tbody tr.picked { background: var(--surface0); }
   .odds { width: 100%; }
   .odds :is(td, th) { padding-right: 8px; }
   .odds tbody th { white-space: normal; min-width: 92px; }
-  #tables li button { padding: 11px 2px; }
+  #tables ol { display: flex; flex-wrap: wrap; gap: 6px; }
+  #tables li button { width: auto; padding: 7px 10px; border: 0; border-radius: 4px; background: var(--surface0); color: var(--subtext); font-size: 14px; }
   [data-view="tables"] section { scroll-margin-top: 48px; }
   .info { width: 18px; height: 18px; font-size: 12px; line-height: 16px; }
   :is(.unit-name, .special-label, .needs, .build-item .figures) { font-size: 12px; }

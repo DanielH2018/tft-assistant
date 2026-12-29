@@ -2,6 +2,7 @@
 
 import { columnCells, columnHeadings, columnOrder, explored, fromTheRest, loadedBoards, loadExplorer, Tally } from "js/explorer-boards.js";
 import { boardTest, exploreCondition } from "js/explorer-filters.js";
+import { signed } from "js/figures.js";
 import { renderFilters } from "js/filter-box.js";
 import { showTip } from "js/hover.js";
 import { el, esc, pct, redraw, tipOf } from "js/html.js";
@@ -76,9 +77,9 @@ function openingStats() {
 // How far a figure of the boards that pass is from the same figure of every board. `good` is the sign of a
 // better one, and a difference that rounds to nothing has no colour.
 function fromEvery(apart, digits, unit, good) {
-  const text = Math.abs(apart).toFixed(digits);
+  const text = signed(apart, digits);
   const tone = Number(text) === 0 ? "note" : Math.sign(apart) === good ? "better" : "worse";
-  return `<span class="${tone}" ${tipOf(`Against every board of the selection${unit && ", in percentage points"}.`)}>${Number(text) === 0 ? "" : apart > 0 ? "+" : "-"}${text}${unit}</span>`;
+  return `<span class="${tone}" ${tipOf(`Against every board of the selection${unit && ", in percentage points"}.`)}>${text}${unit}</span>`;
 }
 // The boards that pass: how many, how they place beside every board, and how often they finish at each
 // place. Without a filter they are every board, so there is nothing to compare and every place is as common.

@@ -779,6 +779,13 @@ back out brings the list back. The button's face follows the list's width, so it
 after a click and after a drag. The arrow keys still move through the list while it is hidden,
 and the browser keeps a maximized page across a reload.
 
+The page works by keyboard. `js/keys.js` gives every row, unit and item a click works on a place in the
+Tab order, and Enter or Space presses it. The keys 1 to 5 open the tabs, and `/` goes to the open tab's
+search box. Each tab keeps how far down its right-hand pane was scrolled.
+
+The odds and the trait rewards of the Tables tab have no list to stand beside, so they take the whole
+width in as many columns as fit. A cell of the shop odds is tinted by its share, in the colour of its cost.
+
 ### Edits
 
 `tft serve` serves the built page and an API over the edit store (`serve.py`, `edits.py`). The

@@ -7,12 +7,17 @@ import { snap } from "js/state.js";
 // stylesheet shows it under the header's switch.
 export const adjusted = (row) => (row.avg_adjusted == null ? "" : row.avg_adjusted.toFixed(2));
 export const ADJ_TIP = "The average placement among boards that ended at the same level.";
+// A difference with its sign. One that rounds to nothing has none.
+export function signed(apart, digits) {
+  const text = Math.abs(apart).toFixed(digits);
+  return `${Number(text) === 0 ? "" : apart > 0 ? "+" : "−"}${text}`;
+}
 // How many points of play rate a comp gained in the selection's last days, or null without a trend.
 export function trendOf(comp) {
   return comp.trend ? (comp.trend.recent_share - comp.trend.earlier_share) * 100 : null;
 }
 // A trend's window in words: days, or hours when it is under a day.
-export const windowText = (days) => (days >= 1 ? `${+days.toFixed(1)} day${days === 1 ? "" : "s"}` : `${Math.round(days * 24)} hours`);
+export const windowText = (days) => (days >= 1 ? `${+days.toFixed(1)} day${+days.toFixed(1) === 1 ? "" : "s"}` : `${Math.round(days * 24)} hours`);
 export function trendCell(comp) {
   const points = trendOf(comp);
   if (points === null) return `<span class="c-trend num"></span>`;
@@ -20,7 +25,7 @@ export function trendCell(comp) {
   const way = trend.direction > 0 ? "up" : trend.direction < 0 ? "down" : "";
   const avgs = trend.recent_avg && trend.earlier_avg ? `Average placement ${trend.earlier_avg.toFixed(2)} before, ${trend.recent_avg.toFixed(2)} in them.` : "";
   const tip = tipOf(`On ${(trend.earlier_share * 100).toFixed(1)}% of boards before the last ${windowText(snap().recent_days)}, ${(trend.recent_share * 100).toFixed(1)}% in them.`, avgs, way ? "" : "The change is within noise.");
-  return `<span class="c-trend num ${way}" ${tip}>${way === "up" ? "▲" : way === "down" ? "▼" : ""}${points >= 0 ? "+" : "−"}${Math.abs(points).toFixed(1)}</span>`;
+  return `<span class="c-trend num ${way}" ${tip}>${way === "up" ? "▲" : way === "down" ? "▼" : ""}${signed(points, 1)}</span>`;
 }
 // A comp's play rate by day, as a line.
 export function trendLine(trend) {
@@ -34,8 +39,8 @@ export function trendLine(trend) {
 // A table cell for a placement less the average it is compared with. A difference that rounds to
 // nothing reads 0.00, with no sign.
 export function deltaCell(apart) {
-  const none = Math.abs(apart) < 0.005;
-  return `<td class="${none ? "note" : apart < 0 ? "better" : "worse"}">${none ? "0.00" : `${apart > 0 ? "+" : ""}${apart.toFixed(2)}`}</td>`;
+  const text = signed(apart, 2);
+  return `<td class="${text === "0.00" ? "note" : apart < 0 ? "better" : "worse"}">${text}</td>`;
 }
 
 export function hoursAgo(iso) {
@@ -54,6 +59,5 @@ export function placementGap(withIt, withoutIt) {
   if (withoutIt === null) return `<span data-tip="Every full board that fields the holder has it; they average ${withIt.toFixed(2)}">always built</span>`;
   const gap = withIt - withoutIt;
   const tone = gap <= -0.05 ? "good" : gap >= 0.05 ? "bad" : "";
-  const sign = gap <= -0.005 ? "−" : gap >= 0.005 ? "+" : "";
-  return `<span data-tip="Average placement ${withIt.toFixed(2)} with it, ${withoutIt.toFixed(2)} without">avg <span class="${tone}">${sign}${Math.abs(gap).toFixed(2)}</span></span>`;
+  return `<span data-tip="Average placement ${withIt.toFixed(2)} with it, ${withoutIt.toFixed(2)} without">avg <span class="${tone}">${signed(gap, 2)}</span></span>`;
 }

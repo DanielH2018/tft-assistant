@@ -17,6 +17,7 @@ import { startHover } from "js/hover.js";
 import { el } from "js/html.js";
 import { startItemGroups } from "js/item-groups.js";
 import { startItems } from "js/items.js";
+import { startKeys } from "js/keys.js";
 import { startLayout } from "js/layout.js";
 import { startNotes } from "js/notes.js";
 import { startPhone } from "js/phone.js";
@@ -30,6 +31,7 @@ import { startTablesTab } from "js/tables-tab.js";
 import { startViews } from "js/views.js";
 
 startLayout();
+startKeys();
 startPhone();
 startHover();
 startViews();
