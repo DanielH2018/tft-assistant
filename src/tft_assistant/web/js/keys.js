@@ -5,7 +5,7 @@ import { el, redraw } from "js/html.js";
 
 // What a click works on that is no button. A thing drawn later is marked as it appears.
 const PRESSED = `#comps li[data-id], #augments li, #slams :is([data-component], .slam, tbody tr), .explore-table tbody tr:not(.none), .to-filter,
-  .pick, .package, .emblem, .planner-board .hex[data-unit], .group-tiles[data-picks], .plays, .saved-row, .saved-card, .early-cell,
+  .pick, .package, .emblem, [data-give], .planner-board .hex[data-unit], .group-tiles[data-picks], .plays, .saved-row, .saved-card, .early-cell,
   .augment-chip .augment-name, .item-icon.plans, section > h2`;
 const typing = (at) => at.matches("input:not([type=checkbox]), select, textarea, [contenteditable]");
 

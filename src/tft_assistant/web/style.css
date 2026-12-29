@@ -355,9 +355,9 @@ body[data-exploring="traits"] :is([data-table="units"], [data-table="items"]), b
 .emblem .item-icon { width: 26px; height: 26px; border-radius: 4px; }
 .item-icon.plans { cursor: pointer; }
 .emblem.on .item-icon { outline: 2px solid var(--mauve); outline-offset: 1px; }
-#clear-plan, #undo-plan, #open-planner, #open-comp { font: inherit; color: var(--subtext); background: none; border: 1px solid var(--surface1); border-radius: 4px; padding: 2px 8px; cursor: pointer; }
-#undo-plan:disabled { opacity: 0.45; cursor: default; }
-:is(#clear-plan, #undo-plan, #open-planner, #open-comp):hover:not(:disabled) { color: var(--text); border-color: var(--surface2); }
+#clear-plan, #undo-plan, #copy-link, #take-off, #open-planner, #open-comp { font: inherit; color: var(--subtext); background: none; border: 1px solid var(--surface1); border-radius: 4px; padding: 2px 8px; cursor: pointer; }
+:is(#undo-plan, #copy-link):disabled { opacity: 0.45; cursor: default; }
+:is(#clear-plan, #undo-plan, #copy-link, #take-off, #open-planner, #open-comp):hover:not(:disabled) { color: var(--text); border-color: var(--surface2); }
 .categories { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 6px 0 0; }
 #add-category, .add-augment-comp {
   width: 130px; background: none; color: var(--text); font: inherit; font-size: 12.5px;
@@ -612,6 +612,27 @@ table.items .rank { color: var(--muted); width: 16px; }
 
 .board { display: inline-flex; flex-direction: column; gap: 3px; padding: 8px; background: var(--mantle); border: 1px solid var(--surface0); border-radius: 8px; }
 .board .line { display: flex; gap: 3px; }
+.spot { position: relative; display: block; pointer-events: none; }
+.spot > .hex { display: block; pointer-events: auto; }
+/* What a unit has lies over its hex and over the row below, and lets the pointer through to the hex. */
+.hex-stars, .hex-items { position: absolute; left: 0; right: 0; z-index: 1; display: flex; justify-content: center; pointer-events: none; }
+.hex-stars { top: -4px; font-size: 11px; letter-spacing: 1px; line-height: 1; color: var(--yellow); text-shadow: 0 0 3px var(--crust), 0 0 3px var(--crust); }
+.hex-items { bottom: calc(var(--hex) * -0.06); gap: 1px; }
+.hex-items .item-icon { width: calc(var(--hex) * 0.31); height: calc(var(--hex) * 0.31); border-radius: 3px; outline: 1px solid var(--crust); }
+.board .hex[data-picked] { background: var(--text); }
+.planner-box { min-width: 0; }
+.picked-unit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-height: 32px; margin: 8px 0 0; }
+.item-slots { display: flex; align-items: center; gap: 4px; }
+.item-slot { width: 30px; height: 30px; padding: 1px; background: var(--crust); border: 1px solid var(--surface1); border-radius: 5px; }
+.item-slot .item-icon, .item-slots .give .item-icon { display: block; width: 26px; height: 26px; border-radius: 4px; }
+button.item-slot, .give { cursor: pointer; }
+button.item-slot:hover { border-color: var(--red); }
+.give:hover .item-icon { filter: brightness(1.2); }
+.picked-unit .stat-kinds { margin: 0; }
+.picked-unit .stat-kinds button { color: var(--yellow); letter-spacing: 1px; }
+.picked-unit .stat-kinds button.on { color: var(--crust); }
+.giving { margin: 0 0 6px; }
+.emblem.barred { opacity: 0.3; cursor: not-allowed; }
 .board .line:nth-child(even) { margin-left: calc((var(--hex) + 3px) / 2); }
 /* A hex is as wide as --hex, up to what the pane has room for: seven of them and a half make a row. The ring of a
    hex is its own ground around a smaller hex, because a clipped box has no border to draw. */
@@ -701,6 +722,8 @@ table.stats tbody tr.picked { background: var(--surface0); }
   body[data-view="planner"] :is(main, #sheet, .flow) { display: contents; }
   body[data-view="planner"] main :is(header, .flow > section) { order: 4; flex: none; margin: 0 12px; }
   body[data-view="planner"] main :is(header, .flow > [data-section="Board"], .flow > [data-section="Traits"]) { order: 2; }
+  /* With a unit picked, the items it can take come before the units too. */
+  body[data-view="planner"] #sheet.picking .flow > :is([data-section="Items"], [data-section="Emblems"]) { order: 2; }
 
   .package { flex-wrap: wrap; }
 
@@ -744,7 +767,9 @@ table.stats tbody tr.picked { background: var(--surface0); }
 
   :is(.filter-chip, .augment-chip, .plan li) button { min-width: 36px; min-height: 36px; }
   .saved-row { min-height: 40px; }
-  :is(#clear-plan, #undo-plan, #open-planner, #open-comp, #copy-team, #copy-plan, .pick-augments, .save-form button) { min-height: 36px; padding: 4px 12px; }
+  .fielded { flex-wrap: wrap; }
+  .fielded-comps { flex: 1 0 100%; padding: 0 0 4px 32px; }
+  :is(#clear-plan, #undo-plan, #copy-link, #take-off, #open-planner, #open-comp, #copy-team, #copy-plan, .pick-augments, .save-form button) { min-height: 36px; padding: 4px 12px; }
   .stat-kinds button { min-height: 36px; padding: 4px 12px; font-size: 14px; }
   #sheet { padding-left: 0; overflow: visible; }
   section { grid-template-columns: minmax(0, 1fr); }

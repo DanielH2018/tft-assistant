@@ -98,7 +98,7 @@ const theseUnits = (context) => (context.on === 1 ? "this unit" : `these ${conte
 // With real boards that hold the planner's units, the units those boards add come first, each
 // with the share of the boards that add it. The comps fill the list only while the boards still
 // add more than two units: on a nearly whole board a unit from another comp's core is noise.
-export function suggestions(units, emblems, items, context) {
+export function suggestions(units, emblems, items, context, kit = {}) {
   const on = new Set(units);
   const buyable = new Set(rosterUnits());
   const fromBoards = context
@@ -138,7 +138,7 @@ export function suggestions(units, emblems, items, context) {
       }
     }
   }
-  for (const { trait, count, next, each } of activeTraits(units, emblems)) {
+  for (const { trait, count, next, each } of activeTraits(units, emblems, kit)) {
     if (!next || next - count > each) continue;
     for (const id of buyable) if (unitOf(id).traits.includes(trait)) add(id, 0.5, `Takes ${traitName(trait)} to ${next}.`);
   }

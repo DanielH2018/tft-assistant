@@ -3,6 +3,7 @@
 import { esc } from "js/html.js";
 import { traitName, unitOf } from "js/lookups.js";
 import { snap } from "js/state.js";
+import { itemIcon } from "js/tiles.js";
 
 // Where each unit stands on a board nobody has positioned by hand, as "row,column" → unit. A match
 // records no positions, so each unit takes its usual row: row 0 is the front. A row lines up its
@@ -29,36 +30,45 @@ export function standing(units, carries) {
 export const HEXES = Array.from({ length: ROWS }, (_, row) => CORNER_IN.map((column) => `${row},${column}`)).flat();
 
 // The rows of a board's hexes. A hex with a unit is ringed in the colour of its cost and holds its picture,
-// with its name when the board is `named`. `more` gives a hex the attributes its board needs.
-export function hexRows(units, { named = false, more = () => "" } = {}) {
+// with its name when the board is `named`. `more` gives a hex the attributes its board needs. `kit` is what the
+// units have, as unit → { stars, items }: it is drawn over the hex, whose own shape would cut it off.
+export function hexRows(units, { named = false, more = () => "", kit = {} } = {}) {
   const hex = (place) => {
     const id = units[place];
     const unit = snap().units[id];
     const face = unit ? `${unit.icon ? `<img src="${esc(unit.icon)}" alt="" draggable="false">` : ""}${named ? `<b>${esc(unit.name)}</b>` : ""}` : "";
-    return `<span class="hex ${unit ? `cost${unit.cost}` : ""}" ${unit ? `data-unit="${esc(id)}"` : ""} ${more(place, unit && id)}>${face}</span>`;
+    const { stars = ASSUMED_STARS, items = [] } = (unit && kit[id]) || {};
+    const level = stars === ASSUMED_STARS ? "" : `<b class="hex-stars">${"★".repeat(stars)}</b>`;
+    const held = items.length ? `<span class="hex-items">${items.map((item) => itemIcon(item)).join("")}</span>` : "";
+    return `<span class="spot"><span class="hex ${unit ? `cost${unit.cost}` : ""}" ${more(place, unit && id)} ${unit ? `data-unit="${esc(id)}"` : ""}>${face}</span>${level}${held}</span>`;
   };
   return Array.from({ length: ROWS }, (_, row) => `<div class="line">${CORNER_IN.map((column) => hex(`${row},${column}`)).join("")}</div>`).join("");
 }
 export const miniBoardHtml = (units) => `<div class="board mini">${hexRows(units)}</div>`;
 
-// A board here holds no star levels, so a trait that counts them takes every unit as this many stars.
+// The star level of a unit nobody gave one, for a trait that counts stars.
 export const ASSUMED_STARS = 2;
 
 // What one unit adds to a trait's count.
-function unitCount(trait) {
-  return (snap().traits[trait] || {}).counts_stars ? ASSUMED_STARS : 1;
+function unitCount(trait, stars = ASSUMED_STARS) {
+  return (snap().traits[trait] || {}).counts_stars ? stars : 1;
 }
+
+// The traits of a unit with these items: its own, and one for each emblem it holds.
+export const traitsWith = (id, items = []) => [...new Set([...unitOf(id).traits, ...items.map((item) => (snap().items[item] || {}).emblem_of).filter(Boolean)])];
 
 // Each trait the units field, with its count, how many breakpoints that count reaches, the next
 // breakpoint and what one more unit would add. A unit counts once however often it is on the
-// board. The traits that reach a breakpoint come first, then the ones nearest their first.
-export function activeTraits(units, emblems = {}) {
+// board. The traits that reach a breakpoint come first, then the ones nearest their first. `emblems`
+// are on no unit in particular, and `kit` is what each unit has, as unit → { stars, items }.
+export function activeTraits(units, emblems = {}, kit = {}) {
   const counts = new Map();
   const fielded = [...new Set(units)];
-  for (const id of fielded) for (const trait of unitOf(id).traits) counts.set(trait, (counts.get(trait) || 0) + unitCount(trait));
+  const traits = new Map(fielded.map((id) => [id, traitsWith(id, kit[id]?.items)]));
+  for (const id of fielded) for (const trait of traits.get(id)) counts.set(trait, (counts.get(trait) || 0) + unitCount(trait, kit[id]?.stars));
   // An emblem counts only on a unit that lacks its trait.
   for (const [trait, held] of Object.entries(emblems)) {
-    const takers = fielded.filter((id) => !unitOf(id).traits.includes(trait)).length;
+    const takers = fielded.filter((id) => !traits.get(id).includes(trait)).length;
     if (Math.min(held, takers)) counts.set(trait, (counts.get(trait) || 0) + Math.min(held, takers) * unitCount(trait));
   }
   return [...counts]
