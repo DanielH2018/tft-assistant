@@ -37,7 +37,7 @@ export function renderAugments() {
       const augment = augmentOf(id);
       return `<li data-augment-pick="${esc(id)}" class="${id === state.augment ? "selected" : ""}">${augmentIcon(id)}<span class="augment-name">${esc(augment.name)}</span>
         <span class="augment-does note">${esc(augment.desc.split("\n")[0])}</span>
-        ${count ? `<span class="augment-count">${count} comp${count === 1 ? "" : "s"}</span>` : ""}<span class="augment-tier tier${augment.tier || 0}">${TIER_NAMES[augment.tier] || ""}</span></li>`;
+        ${count ? `<span class="augment-count">${count} comp${count === 1 ? "" : "s"}</span>` : ""}${augment.tier ? `<span class="augment-tier tier${augment.tier}">${TIER_NAMES[augment.tier]}</span>` : ""}</li>`;
     })
     .join("");
   el("augments").innerHTML = `${augmentButtons(state.augmentTier, state.augmentStage)}<ol>${rows || `<li class="note">No augment passes the filters.</li>`}</ol>`;
@@ -69,9 +69,9 @@ export function renderAugments() {
       }</span>`,
     )
     .join("");
-  const facts = [TIER_NAMES[augment.tier] || "tier not stated", augment.stages.length ? `offered at ${augment.stages.map((stage) => STAGE_NAMES[stage]).join(", ")}` : "", ...augment.traits.map(traitName)].filter(Boolean).join(" · ");
+  const facts = [TIER_NAMES[augment.tier], augment.stages.length ? `offered at ${augment.stages.map((stage) => STAGE_NAMES[stage]).join(", ")}` : "", ...augment.traits.map(traitName)].filter(Boolean).join(" · ");
   const sheet = `<div id="sheet">
-    <header><div class="title">${MAXIMIZE}<h1>${augmentIcon(id)}${esc(augment.name)}</h1></div><p class="stats">${esc(facts)}</p></header>
+    <header><div class="title">${MAXIMIZE}<h1>${augmentIcon(id)}${esc(augment.name)}</h1></div>${facts ? `<p class="stats">${esc(facts)}</p>` : ""}</header>
     ${section("What it does", `<div class="augment-text">${tintedHtml(augment.desc || "The data has no text for this augment.")}</div>`)}
     ${section("Comps", `<div class="augment-row">${chips}${add}${allAugmentsProblemsHtml()}</div>`, { info: "The comps you recommend this augment for.\nNo match records augments, so the page derives none: the list is yours." })}
     ${offers ? section("Trait comps", `<div class="augment-row">${offers}</div>`, { info: "Comps that field a trait the data ties this augment to, the most played first." }) : ""}
