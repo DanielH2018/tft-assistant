@@ -9,8 +9,15 @@ from playwright.sync_api import expect
 @pytest.fixture
 def items(app):
     app.tab("Items")
-    expect(app.detail.locator("h1")).to_contain_text("Item groups")
+    expect(app.detail.locator("h1")).to_contain_text("Best items")
     return app
+
+
+@pytest.fixture
+def grouped(items):
+    items.detail.get_by_role("button", name="By group").click()
+    expect(items.detail.locator("h1")).to_contain_text("Item groups")
+    return items
 
 
 def groups(app):
@@ -67,7 +74,32 @@ def test_the_numbers_on_the_grid_go_with_their_switch_and_stay_gone_after_a_relo
     expect(number).to_be_hidden()
 
 
-def test_the_groups_list_the_units_that_build_alike(items):
+def test_each_unit_has_a_card_with_the_three_items_it_holds_most(items):
+    held = {unit: group["held"][unit] for group in items.live["item_groups"] for unit in group["units"]}
+    cards = items.detail.locator(".best-items")
+    expect(cards).to_have_count(len(held))
+
+    for unit, holds in held.items():
+        most = sorted(holds["items"].items(), key=lambda entry: -entry[1][0])[:3]
+        card = cards.filter(has=items.page.locator(f'[data-unit="{unit}"]'))
+        expect(card.locator(".best-held span")).to_have_text([f"{int(share * 100 + 0.5)}%" for _, (share, _) in most])
+        assert card.locator(".best-held [data-item]").evaluate_all("(all) => all.map((item) => item.dataset.item)") == [item for item, _ in most]
+
+
+def test_the_item_groups_open_with_their_button_and_stay_after_a_reload(items):
+    items.detail.get_by_role("button", name="By group").click()
+    expect(groups(items).first).to_be_visible()
+
+    items.load()
+    expect(groups(items).first).to_be_visible()
+
+    items.detail.get_by_role("button", name="By unit").click()
+    expect(items.detail.locator(".best-items").first).to_be_visible()
+    expect(groups(items)).to_have_count(0)
+
+
+def test_the_groups_list_the_units_that_build_alike(grouped):
+    items = grouped
     built = items.live["item_groups"]
 
     expect(groups(items)).to_have_count(len(built))
@@ -78,7 +110,8 @@ def test_the_groups_list_the_units_that_build_alike(items):
         expect(groups(items).nth(at).locator(".group-items img")).to_have_count(len(group["items"]))
 
 
-def test_a_picked_item_leaves_its_holders_the_one_that_holds_it_most_first(items):
+def test_a_picked_item_leaves_its_holders_the_one_that_holds_it_most_first(grouped):
+    items = grouped
     group = items.live["item_groups"][0]
     held = group["held"]
     holders = sorted((unit for unit in group["units"] if "Night Blade" in held[unit]["items"]), key=lambda unit: -held[unit]["items"]["Night Blade"][0])
@@ -158,7 +191,8 @@ def test_the_headings_of_the_two_item_table_stand_over_their_own_figures(items):
     assert shown() == {heading.lower(): figure for heading, figure in (figures | {"Adj": f"{average(boards) + apart:.2f}"}).items()}
 
 
-def test_a_unit_of_a_group_lists_the_comps_that_field_it(items):
+def test_a_unit_of_a_group_lists_the_comps_that_field_it(grouped):
+    items = grouped
     groups(items).locator('[data-filter="Eddy"]').click()
 
     expect(items.page.locator("#chips .filter-chip")).to_have_text([re.compile("Eddy")])
@@ -173,7 +207,8 @@ def test_a_unit_of_a_group_lists_the_comps_that_field_it(items):
         ("mystic", lambda unit: "Mystic" in unit["traits"]),
     ],
 )
-def test_the_filter_box_narrows_the_groups_by_cost_or_trait(items, typed, fits):
+def test_the_filter_box_narrows_the_groups_by_cost_or_trait(grouped, typed, fits):
+    items = grouped
     table = items.live["units"]
     grouped = sorted(unit for group in items.live["item_groups"] for unit in group["units"] if fits(table[unit]))
 

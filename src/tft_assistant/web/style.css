@@ -10,7 +10,7 @@
      their gaps, the row's padding and a 15-pixel scrollbar gutter take the rest of the width
      at which the list shows every column. The list never gets wider. */
   --name-width: 150px;
-  --other-columns: 626px;
+  --other-columns: 746px;
   --full-list: calc(var(--other-columns) + var(--name-width));
 }
 * { box-sizing: border-box; }
@@ -63,8 +63,9 @@ aside {
 /* A row wraps and shows its first line only, so a column that does not fit leaves whole. */
 .comp-row { display: flex; align-items: center; gap: 20px 8px; padding: 4px 10px; flex-wrap: wrap; align-content: flex-start; overflow: hidden; }
 .comp-row > * { flex: none; }
-.c-tier { width: 50px; } .c-name { width: var(--name-width); max-width: calc(100% - 58px); } .c-level { width: 54px; } .c-core { width: 208px; }
-body.adjusted { --other-columns: 674px; }
+.c-tier { width: 50px; } .c-name { width: var(--name-width); max-width: calc(100% - 58px); } .c-level { width: 54px; } .c-core { width: 208px; } .c-carry { width: 112px; }
+body.no-carry :is(#head, #comps) .c-carry { display: none; }
+body.adjusted { --other-columns: 794px; }
 body:not(.adjusted) :is(.c-adj, .adj) { display: none; }
 .c-adj, .adj { color: var(--subtext); }
 .c-avg, .c-adj, .c-top4, .c-win { width: 40px; } .c-play { width: 46px; } .c-trend { width: 48px; color: var(--muted); }
@@ -106,7 +107,10 @@ body:not(.adjusted) :is(.c-adj, .adj) { display: none; }
 #comps li:hover { background: var(--surface0); }
 #comps li.selected { background: var(--surface0); box-shadow: inset 3px 0 0 var(--mauve); }
 #comps .c-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#comps .c-core { display: flex; gap: 2px; overflow: hidden; }
+#comps .c-core { display: flex; gap: 2px; overflow-x: clip; }
+#comps .c-carry { display: flex; align-items: center; gap: 3px; }
+#comps .c-carry .item-icon { width: 24px; height: 24px; border-radius: 4px; }
+#comps .c-carry .unit { margin-right: 4px; }
 .num { text-align: right; font-variant-numeric: tabular-nums; color: var(--subtext); }
 #health { margin: 0; padding: 8px 10px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--surface0); }
 
@@ -420,6 +424,18 @@ caption .stat-kinds { display: inline-flex; flex-wrap: wrap; margin: 0 0 0 10px;
 .slam.safe { border-color: var(--green); }
 .slam.safe b { background: var(--green); color: var(--crust); }
 .slam.unused .item-icon { opacity: 0.3; }
+/* A card for each unit, with the items it holds most: a lookup, so the cards line up. */
+.by-cost { display: grid; grid-template-columns: repeat(auto-fill, minmax(212px, 1fr)); gap: 6px; margin: 4px 0 14px; }
+.best-items { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 6px 8px; background: var(--mantle); border: 1px solid var(--surface0); border-radius: 6px; }
+.best-items:hover { border-color: var(--surface2); }
+.best-items .unit.m { flex: none; width: 36px; } .best-items .unit .unit-name { display: none; }
+.best-items > div { min-width: 0; }
+.best-items .best-name { display: flex; gap: 7px; align-items: baseline; }
+.best-items .best-name b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.best-held { display: flex; gap: 8px; margin-top: 3px; font-size: 11.5px; color: var(--subtext); font-variant-numeric: tabular-nums; }
+.best-held span { display: flex; align-items: center; gap: 3px; }
+.best-held .item-icon { width: 22px; height: 22px; border-radius: 4px; }
+h1 .stat-kinds { display: inline-flex; margin: 0 0 0 10px; vertical-align: middle; font-weight: 400; }
 .group { display: flex; gap: 14px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--surface0); }
 .group-head { flex: none; width: 150px; padding-top: 5px; }
 .group-items { display: flex; gap: 3px; }
@@ -526,6 +542,7 @@ section.folded { grid-template-columns: 1fr; }
 .unit[class*="cost"] img { border-color: var(--cost, var(--grey)); }
 .stars { position: absolute; top: -7px; font-size: 12px; letter-spacing: 1px; color: var(--yellow); text-shadow: 0 0 3px var(--crust), 0 0 3px var(--crust); }
 .unit.m .stars { font-size: 10px; top: -6px; }
+.unit.s .stars { font-size: 7.5px; letter-spacing: 0; top: -4px; }
 
 .package { display: flex; align-items: center; gap: 6px; padding: 4px 8px; background: var(--mantle); border: 1px solid var(--surface0); border-radius: 6px; }
 .title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
@@ -712,10 +729,12 @@ table.stats tbody tr.picked { background: var(--surface0); }
   .comp-row { flex-wrap: wrap; }
   .c-tier { width: 24px; }
   #head .c-tier { width: auto; }
-  .c-name { flex: 1 1 0 !important; width: auto; min-width: 0; max-width: none; }
-  :is(.c-level, .c-win, .c-trend), #head .c-core { display: none; }
-  #comps .c-core { order: 9; width: 100%; padding-left: 32px; }
-  #comps .c-core .unit, #comps .c-core .unit img { width: 28px; height: 28px; }
+  .c-name { flex: 1 1 36% !important; width: auto; min-width: 0; max-width: none; }
+  :is(.c-level, .c-win, .c-trend), #head :is(.c-core, .c-carry), #comps .sub .c-carry { display: none; }
+  /* The name's share and this one leave no room for both on a line, so the units start the second. */
+  #comps .c-core { order: 9; width: auto; min-width: 45%; margin-right: auto; }
+  #comps .c-carry { order: 9; width: auto; }
+  #comps .c-core .unit, #comps .c-core .unit img { width: 26px; height: 26px; }
   #comps :is(.expand, .no-subs) { width: 30px; }
   #comps .expand { padding: 10px 0; margin: -10px 0; }
 

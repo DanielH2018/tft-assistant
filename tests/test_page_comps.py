@@ -263,6 +263,27 @@ def test_a_three_star_unit_is_marked(app):
     app.open_comp("Grove Brindle")
 
     expect(app.section("Core").locator('.unit:has(.stars)')).to_have_attribute("data-unit", "Brindle")
+    expect(app.rows.filter(has_text="Grove Brindle").locator(".c-core .unit:has(.stars)")).to_have_attribute("data-unit", "Brindle")
+
+
+def test_a_row_shows_the_items_its_main_carry_holds_most(app):
+    comp = app.comp("Grove Brindle")
+    [carry] = [key for key in comp["key_units"] if key["unit"] == comp["carries"][0]]
+    cell = app.rows.filter(has_text="Grove Brindle").locator(".c-carry")
+
+    expect(cell.locator("[data-unit]")).to_have_attribute("data-unit", carry["unit"])
+    assert cell.locator("[data-item]").evaluate_all("(all) => all.map((item) => item.dataset.item)") == [pick["item"] for pick in carry["build"][:3]]
+
+
+def test_a_list_too_narrow_for_every_column_drops_the_carrys_items_first(app):
+    row = app.rows.filter(has_text="Grove Brindle")
+    expect(row.locator(".c-carry")).to_be_visible()
+
+    app.page.set_viewport_size({"width": 1280, "height": 900})
+
+    expect(row.locator(".c-carry")).to_be_hidden()
+    expect(app.page.locator("#head .c-carry")).to_be_hidden()
+    expect(row.locator(".c-avg")).to_be_in_viewport()
 
 
 def team_code(app, units):

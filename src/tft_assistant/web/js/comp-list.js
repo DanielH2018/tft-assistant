@@ -10,7 +10,7 @@ import { fitNames } from "js/layout.js";
 import { augmentOf, fullBoardRule, fullBoards, traitName, unitOf } from "js/lookups.js";
 import { openPage } from "js/phone.js";
 import { snap, state } from "js/state.js";
-import { unitTile } from "js/tiles.js";
+import { itemIcon, unitTile } from "js/tiles.js";
 import { render } from "js/views.js";
 
 // Everything the filter box searches in a comp: its name, style, level, units, items, traits and categories.
@@ -69,12 +69,21 @@ function subcompRow(comp, sub) {
     <span class="c-name">+ ${esc(names)}</span>
     <span class="c-level"></span>
     <span class="c-core">${sub.units.map((id) => unitTile(id, "s")).join("")}</span>
+    <span class="c-carry"></span>
     <span class="c-avg num">${sub.avg_placement.toFixed(2)}</span>
     <span class="c-adj num"></span>
     <span class="c-top4 num">${pct(sub.top4)}</span>
     <span class="c-win num">${pct(sub.win_rate)}</span>
     <span class="c-play num">${(played * 100).toFixed(1)}%</span>
   </li>`;
+}
+
+// A comp's main carry with the items its boards build on it most.
+const CARRY_ITEMS = 3;
+function carryHtml(comp) {
+  const key = comp.key_units.find(({ unit }) => unit === comp.carries[0]);
+  if (!key) return "";
+  return `${unitTile(key.unit, "s", { note: "The comp's main carry, with the items it holds most." })}${key.build.slice(0, CARRY_ITEMS).map(({ item, share }) => itemIcon(item, { note: `In ${pct(share)} of its builds.` })).join("")}`;
 }
 
 export function renderComps() {
@@ -105,7 +114,8 @@ export function renderComps() {
         <span class="c-tier"><span class="tier t${comp.tier}">${comp.tier}</span></span>
         <span class="c-name">${subcompsOf(comp).length ? `<button class="expand" data-expand="${comp.id}" title="${isExpanded(comp) ? "Hide" : "List"} its subcomps">${isExpanded(comp) ? "▾" : "▸"}</button>` : `<span class="no-subs"></span>`}${esc(nameOf(comp))}</span>
         <span class="c-level">${comp.roll_level}</span>
-        <span class="c-core">${comp.core.map((id) => unitTile(id, "s")).join("")}</span>
+        <span class="c-core">${comp.core.map((id) => unitTile(id, "s", { threeStar: comp.three_stars.includes(id) })).join("")}</span>
+        <span class="c-carry">${carryHtml(comp)}</span>
         <span class="c-avg num">${comp.avg_placement.toFixed(2)}</span>
         <span class="c-adj num">${adjusted(comp)}</span>
         <span class="c-top4 num">${pct(comp.top4)}</span>
@@ -136,6 +146,7 @@ const COLUMNS = [
   ["Comp", "name", "c-name"],
   ["Level", "level", "c-level"],
   ["Core", null, "c-core"],
+  ["Carry items", null, "c-carry"],
   ["Avg", "avg", "c-avg num"],
   ["Adj", "adj", "c-adj num"],
   ["Top 4", "top4", "c-top4 num"],

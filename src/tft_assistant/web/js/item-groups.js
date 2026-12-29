@@ -7,7 +7,7 @@ import { signed } from "js/figures.js";
 import { el, esc, pct, tipOf } from "js/html.js";
 import { renderItems } from "js/items.js";
 import { MAXIMIZE } from "js/layout.js";
-import { unitOf, unitPasses } from "js/lookups.js";
+import { unitName, unitOf, unitPasses } from "js/lookups.js";
 import { snap, state } from "js/state.js";
 import { itemIcon, unitTile } from "js/tiles.js";
 import { setView } from "js/views.js";
@@ -76,6 +76,33 @@ function bothItemsHtml([first, second], phrases) {
   return `${summary}<table class="explore-table pair-table"><thead><tr><th>Holders</th>${head}</tr></thead><tbody>${rows.join("") || none}</tbody></table>`;
 }
 
+// The tab lists the units by the way they build, or one by one with the items each holds most.
+// The browser keeps the choice.
+const BY_GROUP = "tft-assistant.items-by-group";
+state.itemsByGroup = Boolean(localStorage.getItem(BY_GROUP));
+const BEST_ITEMS = 3;
+// Each unit once, as [unit, what it holds over all its builds]. A unit after "also" is in the group
+// of its own builds too.
+const heldByUnit = () => snap().item_groups.flatMap((group) => group.units.filter((id) => (group.held || {})[id]).map((id) => [id, group.held[id]]));
+function bestItemsHtml(phrases) {
+  const byCost = new Map();
+  for (const [id, held] of heldByUnit()) {
+    if (!phrases.every((phrase) => unitPasses(id, phrase))) continue;
+    const { cost } = unitOf(id);
+    byCost.set(cost, [...(byCost.get(cost) || []), [id, held]]);
+  }
+  const card = ([id, held]) => {
+    const best = Object.entries(held.items).sort(([, a], [, b]) => b[0] - a[0]).slice(0, BEST_ITEMS);
+    const items = best.map(([item, [share, avg]]) => `<span>${itemIcon(item, { note: `On ${pct(share)} of the boards where ${unitName(id)} holds items, and places ${avg.toFixed(2)} there.` })}${pct(share)}</span>`);
+    return `<div class="best-items to-filter" data-filter="${esc(unitOf(id).name)}">${unitTile(id, "m", { note: `Average placement ${held.avg.toFixed(2)} over ${held.boards.toLocaleString()} boards where it holds items.\nClick to list the comps that field it.` })}
+      <div><span class="best-name"><b>${esc(unitName(id))}</b><span class="note">${held.avg.toFixed(2)}</span></span><span class="best-held">${items.join("")}</span></div></div>`;
+  };
+  return [...byCost]
+    .sort(([a], [b]) => a - b)
+    .map(([cost, units]) => `<span class="note">${cost} cost</span><div class="by-cost">${units.sort(([, a], [, b]) => a.avg - b.avg).map(card).join("")}</div>`)
+    .join("");
+}
+
 // Each group lists the items its units build and its units, the best placed first. A unit that
 // is a comp's main carry is outlined. A click on a unit or an item goes to the comps tab with
 // its name as the filter.
@@ -141,7 +168,7 @@ export function itemGroupsHtml() {
   // A group's own units, then the units of another group that build its way on some of their boards.
   const listed = (group, units = [...group.units, ...(group.also || [])]) =>
     units.filter((id) => phrases.every((phrase) => unitPasses(id, phrase)) && (!picked.length || matches(group, id).length));
-    const groups = [...s.item_groups]
+  const groups = [...s.item_groups]
     .filter((group) => listed(group).length)
     .map(
       (group) => `<div class="group ${picked.length ? "detailed" : ""}">
@@ -156,15 +183,22 @@ export function itemGroupsHtml() {
     </div>`,
     );
   const info = "Units in one group build alike on real boards, so they can hold each other's items.\nA group lists the items its units hold most, then its units, the best placed first.\nClick one or two items in the grid or the table to list only the units that hold them, each with how often and how it places.\nA unit after \"also\" belongs to another group and builds this group's way on a fifth of its boards or more: Akali builds for attack damage or for ability power.";
+  // With an item picked the groups answer who holds it, so they show whichever list is chosen.
+  const byGroup = state.itemsByGroup || picked.length > 0;
+  const choice = picked.length ? "" : `<span class="stat-kinds"><button data-items-by="unit" class="${byGroup ? "" : "on"}">By unit</button><button data-items-by="group" class="${byGroup ? "on" : ""}">By group</button></span>`;
+  const title = byGroup
+    ? `Item groups <span class="info" tabindex="0" ${tipOf(info)}>i</span>`
+    : `Best items <span class="info" tabindex="0" ${tipOf(`The ${BEST_ITEMS} items each unit holds most, and how often it holds each on the boards where it holds two or more finished items. The number after its name is its average placement on those boards, and the best placed come first.\nClick a unit to list the comps that field it, and an item in the grid or the table to list the units that hold it.`)}>i</span>`;
+  const heading = `<h1>${MAXIMIZE} ${title}${choice}</h1>`;
   const names = picked.map((item) => `<b>${esc(named(item))}</b>`).join(" + ");
   const ordered = picked.length ? `<p class="stats">${names} <button id="clear-item" ${tipOf("List every unit again.")}>Clear</button></p>` : "";
   const both = picked.length === PICKED_ITEMS ? bothItemsHtml(picked, phrases) : null;
   if (both !== null) {
-    return `<div id="sheet"><header><h1>${MAXIMIZE} Item groups <span class="info" tabindex="0" ${tipOf(info)}>i</span></h1>${ordered}</header>${both}</div>`;
+    return `<div id="sheet"><header>${heading}${ordered}</header>${both}</div>`;
   }
   const none = picked.length ? "No unit in an item group holds a picked item that often." : phrases.length ? "No unit in an item group passes the filters." : "No unit has enough itemised boards to group.";
-  return `<div id="sheet"><header><h1>${MAXIMIZE} Item groups <span class="info" tabindex="0" ${tipOf(info)}>i</span></h1>${ordered}</header>
-    ${groups.join("") || `<p class="empty">${none}</p>`}</div>`;
+  return `<div id="sheet"><header>${heading}${ordered}</header>
+    ${(byGroup ? groups.join("") : bestItemsHtml(phrases)) || `<p class="empty">${none}</p>`}</div>`;
 }
 
 export function startItemGroups() {
@@ -172,7 +206,13 @@ export function startItemGroups() {
     if (state.view !== "items") return;
     const named = event.target.closest("[data-filter]");
     const pairSort = event.target.closest("[data-pair-sort]");
-    if (event.target.closest("#clear-item")) {
+    const by = event.target.closest("[data-items-by]");
+    if (by) {
+      state.itemsByGroup = by.dataset.itemsBy === "group";
+      if (state.itemsByGroup) localStorage.setItem(BY_GROUP, "1");
+      else localStorage.removeItem(BY_GROUP);
+      renderItems();
+    } else if (event.target.closest("#clear-item")) {
       state.items = [];
       renderItems();
     } else if (pairSort) {
