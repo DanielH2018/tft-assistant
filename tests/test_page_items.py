@@ -82,7 +82,6 @@ def test_each_unit_has_a_card_with_the_three_items_it_holds_most(items):
     for unit, holds in held.items():
         most = sorted(holds["items"].items(), key=lambda entry: -entry[1][0])[:3]
         card = cards.filter(has=items.page.locator(f'[data-unit="{unit}"]'))
-        expect(card.locator(".best-held span")).to_have_text([f"{int(share * 100 + 0.5)}%" for _, (share, _) in most])
         assert card.locator(".best-held [data-item]").evaluate_all("(all) => all.map((item) => item.dataset.item)") == [item for item, _ in most]
 
 
@@ -120,8 +119,9 @@ def test_a_picked_item_leaves_its_holders_the_one_that_holds_it_most_first(group
 
     expect(groups(items)).to_have_count(1)
     expect(groups(items).locator(".unit-card .unit-name")).to_have_text(holders)
-    share, avg = held[holders[0]]["items"]["Night Blade"]
-    expect(groups(items).locator(".held-line").first).to_contain_text(f"{avg:.2f} on {share:.0%}")
+    avg = held[holders[0]]["items"]["Night Blade"][1]
+    apart = f"{avg - held[holders[0]]['avg']:+.2f}".replace("-", "−")
+    expect(groups(items).locator(".unit-card .card-lines").first).to_have_text(f"{apart}{avg:.2f}")
 
     items.detail.get_by_role("button", name="Clear").click()
     expect(groups(items)).to_have_count(len(items.live["item_groups"]))
