@@ -139,7 +139,7 @@ def build_page(store: Store, set_number: int, out: Path) -> None:
     from tft_assistant.snapshot import build_snapshot
 
     game_set = GameSet.load(set_number)
-    static = game_set.roster(store)
+    static = academy.with_offers(game_set.roster(store), academy.offers(set_number))
     guides = academy.guides(set_number)
     tables = academy_tables.tables(set_number)
     print(f"{len(guides)} guides and {len(tables)} tables from TFT Academy")

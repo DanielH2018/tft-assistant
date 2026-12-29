@@ -244,11 +244,15 @@ def static_data() -> StaticData:
 
 TABLES = [
     {
-        "slug": "shop-odds", "title": "Shop Odds", "group": "game", "url": "https://tftacademy.com/tools/tables/shop-odds", "patch": "99.2",
+        "slug": "shop-odds", "title": "Shop Odds", "group": "game", "patch": "99.2",
         "columns": ["Level", "1-cost", "2-cost"], "rows": [["1", "100%", "0%"], ["2", "70%", "30%"]],
     },
     {
-        "slug": "ember-coals", "title": "Ember Coals", "group": "traits", "url": "https://tftacademy.com/tools/tables/ember-coals", "patch": "99.2",
+        "slug": "augment-odds", "title": "Augment Odds", "group": "game", "patch": "99.2",
+        "columns": ["1st", "2nd", "Chance"], "rows": [["60% Silver", "40% Gold", "24%"], ["5% Prismatic", "50% Gold", "2.5%"]],
+    },
+    {
+        "slug": "ember-coals", "title": "Ember Coals", "group": "traits", "patch": "99.2",
         "columns": ["", "Worth in gold", "Reward"],
         "rows": [[{"text": "10 Coals", "note": "Coal level 1"}, "6", {"rewards": [{"chance": "25%", "things": ["2x Longshot", "4 gold"]}, {"chance": "75%", "things": ["2-star Cinder"]}]}]],
     },

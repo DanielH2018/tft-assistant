@@ -1,6 +1,7 @@
 // The Tables tab: the set's augments, and the odds and rewards the build read from TFT Academy.
 
 import { renderAugments } from "js/augments-tab.js";
+import { TIER_NAMES } from "js/augments.js";
 import { showTip } from "js/hover.js";
 import { el, esc } from "js/html.js";
 import { fitWidth } from "js/layout.js";
@@ -32,8 +33,13 @@ function pictureOf(thing) {
 
 // A column of one cost, such as "4-cost", has that cost's colour, and its cells are tinted by their share.
 const costOf = (column) => (column.match(/^(\d)-cost$/i) || [])[1];
+// A cell that gives an augment tier's chance, such as "26% Silver", has that tier's colour.
+function tierOddsHtml(cell) {
+  const [tier, name] = Object.entries(TIER_NAMES).find(([, name]) => cell.endsWith(`% ${name}`)) || [];
+  return tier ? `<td class="tier-odds tier${tier}">${esc(cell.slice(0, -name.length))}<b>${name}</b></td>` : "";
+}
 function cellHtml(cell, cost) {
-  if (typeof cell === "string") return `<td class="${cell === "0%" ? "none" : cost ? `share cost${cost}` : ""}" ${cost && /^\d+%$/.test(cell) ? `style="--share: ${cell}"` : ""}>${esc(cell)}</td>`;
+  if (typeof cell === "string") return tierOddsHtml(cell) || `<td class="${cell === "0%" ? "none" : cost ? `share cost${cost}` : ""}" ${cost && /^\d+%$/.test(cell) ? `style="--share: ${cell}"` : ""}>${esc(cell)}</td>`;
   if (!cell.rewards) return `<th scope="row">${esc(cell.text)}${cell.note ? `<span class="note">${esc(cell.note)}</span>` : ""}</th>`;
   const bundles = cell.rewards.map(
     ({ chance, things }) => `<li>${chance ? `<b>${esc(chance)}</b>` : ""}<span>${things.map((thing) => `<span class="reward">${pictureOf(thing)}${esc(thing)}</span>`).join("")}</span></li>`,
@@ -51,7 +57,7 @@ export function renderTables() {
     <ol>${tables.map((table) => `<li><button data-table-at="${esc(table.title)}">${esc(table.title)}</button></li>`).join("")}</ol>`;
   if (open === "augments") return renderAugments();
   showTip(null);
-  const sections = tables.map((table) => section(esc(table.title), `<div>${tableHtml(table)}<p class="note"><a href="${esc(table.url)}" target="_blank" rel="noreferrer">TFT Academy</a>, patch ${esc(table.patch)}</p></div>`));
+  const sections = tables.map((table) => section(esc(table.title), `<div>${tableHtml(table)}<p class="note">Patch ${esc(table.patch)}</p></div>`));
   el("detail").innerHTML = `<div id="sheet"><h1 class="unseen">${KINDS[open]}</h1><div class="flow">${sections.join("")}</div></div>`;
   fitWidth();
 }

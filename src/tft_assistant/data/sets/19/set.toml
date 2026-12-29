@@ -3,10 +3,10 @@
 static_data = "TFTSet19"
 ranked_queue = 1100
 
-# Community Dragon describes no Set 19, so the roster comes from Riot's Data Dragon export, and
-# the traits of the units and the breakpoints of the traits from the stored boards
-# (`data_dragon.py`). Set this to "community-dragon", or remove it, once Community Dragon lists
-# TFTSet19.
+# The roster comes from Riot's Data Dragon export, and the traits of the units from the stored
+# boards (`data_dragon.py`). Community Dragon came to describe Set 19 later, and the build reads its
+# texts, item numbers and trait tiers. It is not the source of the roster: on 2026-12-29 it gave
+# the 7-cost units a cost of 5 and one trait a placeholder in place of its tiers.
 source = "data-dragon"
 
 # The static data marks no item as defensive. An item counts as defensive when its recipe has a
