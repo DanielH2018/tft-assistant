@@ -40,6 +40,18 @@ def test_the_buttons_and_the_filter_box_narrow_the_list(augments):
     expect(listed(augments)).to_have_text(["Kindling"])
 
 
+def test_a_set_whose_augments_state_no_tier_and_no_pick_has_no_buttons_for_them(augments):
+    def untold(route):
+        body = re.sub(r'"stages": ?\[\d[\d, ]*\]', '"stages": []', re.sub(r'"tier": ?\d', '"tier": null', route.fetch().text()))
+        route.fulfill(body=body, content_type="text/html")
+
+    augments.page.route(augments.address, untold)
+    augments.load()
+
+    expect(listed(augments)).to_have_count(5)
+    expect(augments.page.locator("#augments button")).to_have_count(0)
+
+
 def test_an_augment_lists_the_comps_it_is_on_and_offers_the_comps_of_its_trait(augments):
     augments.page.locator("#augments li", has_text="Kindling").click()
     expect(augments.section("What it does")).to_contain_text("Ember units start with more Attack Damage.")

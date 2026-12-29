@@ -290,8 +290,9 @@ body[data-exploring="traits"] :is([data-table="units"], [data-table="items"]), b
 .roster-cost { padding: 6px 0; max-width: 100%; }
 .roster-units { display: flex; flex-wrap: wrap; gap: 4px 2px; margin-top: 4px; }
 .roster-by { align-items: center; padding-top: 6px; width: 100%; }
-.pick { cursor: pointer; opacity: 0.78; }
-.pick:hover, .pick.on, .pick.offer { opacity: 1; }
+.pick { cursor: pointer; }
+.pick:hover img { filter: brightness(1.15); }
+#roster-find { width: 20ch; margin-left: 8px; background: var(--crust); color: var(--text); border: 1px solid var(--surface1); border-radius: 4px; font: inherit; padding: 3px 7px; }
 .pick.on img { outline: 2px solid var(--mauve); outline-offset: 1px; }
 .planner-board .hex[data-tip] { cursor: grab; }
 .save-form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 6px; }
@@ -313,10 +314,9 @@ body[data-exploring="traits"] :is([data-table="units"], [data-table="items"]), b
 .early-cell:hover { border-color: var(--mauve); }
 .early-row { display: flex; gap: 3px; }
 .early-holder .unit { outline: 2px solid var(--yellow); outline-offset: -1px; border-radius: 5px; }
-.board.mini { gap: 2px; padding: 5px 14px 5px 5px; }
+.board.mini { --hex: 24px; gap: 2px; padding: 5px; }
 .board.mini .line { gap: 2px; }
-.board.mini .line:nth-child(even) { margin-left: 12px; }
-.board.mini .hex { width: 22px; height: 22px; }
+.board.mini .line:nth-child(even) { margin-left: 13px; }
 .suggested { gap: 6px 2px; }
 .suggested .offer { display: inline-flex; flex-direction: column; align-items: center; }
 .offer-items { display: flex; gap: 1px; min-height: 16px; }
@@ -340,13 +340,14 @@ body[data-exploring="traits"] :is([data-table="units"], [data-table="items"]), b
 .item-kind + .item-kind { margin-top: 8px; }
 .item-kind > .note { flex: none; width: 3.2em; padding-top: 6px; }
 .item-kind > .row { flex: 1; min-width: 0; }
-.emblem { position: relative; cursor: pointer; opacity: 0.62; line-height: 0; }
+.emblem { position: relative; cursor: pointer; opacity: 0.8; line-height: 0; }
 .emblem:hover, .emblem.on { opacity: 1; }
 .emblem .item-icon { width: 26px; height: 26px; border-radius: 4px; }
 .item-icon.plans { cursor: pointer; }
 .emblem.on .item-icon { outline: 2px solid var(--mauve); outline-offset: 1px; }
-#clear-plan, #open-planner, #open-comp { font: inherit; color: var(--subtext); background: none; border: 1px solid var(--surface1); border-radius: 4px; padding: 2px 8px; cursor: pointer; }
-:is(#clear-plan, #open-planner, #open-comp):hover { color: var(--text); border-color: var(--surface2); }
+#clear-plan, #undo-plan, #open-planner, #open-comp { font: inherit; color: var(--subtext); background: none; border: 1px solid var(--surface1); border-radius: 4px; padding: 2px 8px; cursor: pointer; }
+#undo-plan:disabled { opacity: 0.45; cursor: default; }
+:is(#clear-plan, #undo-plan, #open-planner, #open-comp):hover:not(:disabled) { color: var(--text); border-color: var(--surface2); }
 .categories { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 6px 0 0; }
 #add-category, .add-augment-comp {
   width: 130px; background: none; color: var(--text); font: inherit; font-size: 12.5px;
@@ -452,7 +453,7 @@ caption .stat-kinds { display: inline-flex; flex-wrap: wrap; margin: 0 0 0 10px;
 .tier { display: inline-block; width: 22px; height: 22px; line-height: 22px; text-align: center; border-radius: 4px; font-weight: 700; color: var(--crust); }
 .tS { background: var(--red); } .tA { background: var(--peach); } .tB { background: var(--yellow); } .tC { background: var(--grey); }
 
-main { padding: 16px 22px 16px 10px; overflow-x: hidden; overflow-y: auto; scrollbar-gutter: stable; min-height: 0; min-width: 0; }
+main { container-type: inline-size; padding: 16px 22px 16px 10px; overflow-x: hidden; overflow-y: auto; scrollbar-gutter: stable; min-height: 0; min-width: 0; }
 /* The left padding is where a heading's fold mark hangs, so the mark takes no width from the heading. */
 #sheet { overflow: hidden; padding-left: 1.3em; }
 /* Sections share a row while their widths fit it, then start the next row. A section is as wide as
@@ -586,11 +587,20 @@ table.items td { padding: 3px 12px 3px 0; vertical-align: middle; }
 table.items td:nth-child(n + 4) { white-space: nowrap; }
 table.items .rank { color: var(--muted); width: 16px; }
 
-.board { display: inline-flex; flex-direction: column; gap: 3px; padding: 8px 22px 8px 8px; background: var(--mantle); border: 1px solid var(--surface0); border-radius: 8px; }
+.board { display: inline-flex; flex-direction: column; gap: 3px; padding: 8px; background: var(--mantle); border: 1px solid var(--surface0); border-radius: 8px; }
 .board .line { display: flex; gap: 3px; }
-.board .line:nth-child(even) { margin-left: 20px; }
-.board .hex { width: 38px; height: 38px; border-radius: 50%; background: var(--crust); border: 1px solid var(--surface0); overflow: hidden; }
-.board .hex img { width: 100%; height: 100%; object-fit: cover; }
+.board .line:nth-child(even) { margin-left: calc((var(--hex) + 3px) / 2); }
+/* A hex is as wide as --hex, up to what the pane has room for: seven of them and a half make a row. The ring of a
+   hex is its own ground around a smaller hex, because a clipped box has no border to draw. */
+.board { --hex: clamp(34px, (100cqw - 175px) / 7.5, 56px); }
+.board .line + .line { margin-top: calc(var(--hex) * -0.29); }
+.board .hex { position: relative; width: var(--hex); height: calc(var(--hex) * 1.155); padding: 2px; background: var(--cost, var(--surface0)); }
+.board .hex, .board .hex::before, .board .hex img { clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+.board .hex::before { content: ""; position: absolute; inset: 1.5px; background: var(--crust); }
+.board .hex img { position: relative; display: block; width: 100%; height: 100%; object-fit: cover; }
+.board .hex b { position: absolute; inset: auto 0 20%; padding: 0 3px; font-size: 10.5px; line-height: 1.25; font-weight: 600; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: rgb(17 17 27 / 72%); }
+.board .hex:focus-visible { background: var(--text); }
+.hide-names .board .hex b { display: none; }
 #comp-name { cursor: text; border-bottom: 1px dashed transparent; }
 #comp-name:hover, #comp-name:focus { border-bottom-color: var(--surface2); outline: 0; }
 #name-edit { font: inherit; color: var(--text); background: var(--crust); border: 1px solid var(--mauve); border-radius: 4px; padding: 0 6px; width: 16em; outline: 0; }
@@ -686,7 +696,8 @@ table.stats tbody tr.picked { background: var(--surface0); }
   /* iOS zooms the page in when a field with smaller text takes the focus. */
   :is(input, select, textarea) { font-size: 16px !important; }
   .switch { min-height: 36px; font-size: 14px; }
-  #switches { gap: 0 18px; padding-bottom: 0; }
+  #switches { gap: 0 12px; padding-bottom: 0; }
+  #switches .switch { font-size: 12.5px; gap: 5px; }
 
   #comps li, #comps li.sub { height: auto; padding: 8px 12px; gap: 6px 8px; }
   #comps li::before, #comps li.sub::before { content: none; }
@@ -708,7 +719,7 @@ table.stats tbody tr.picked { background: var(--surface0); }
 
   :is(.filter-chip, .augment-chip, .plan li) button { min-width: 36px; min-height: 36px; }
   .saved-row { min-height: 40px; }
-  :is(#clear-plan, #open-planner, #open-comp, #copy-team, #copy-plan, .pick-augments, .save-form button) { min-height: 36px; padding: 4px 12px; }
+  :is(#clear-plan, #undo-plan, #open-planner, #open-comp, #copy-team, #copy-plan, .pick-augments, .save-form button) { min-height: 36px; padding: 4px 12px; }
   .stat-kinds button { min-height: 36px; padding: 4px 12px; font-size: 14px; }
   #sheet { padding-left: 0; overflow: visible; }
   section { grid-template-columns: minmax(0, 1fr); }
@@ -740,13 +751,24 @@ table.stats tbody tr.picked { background: var(--surface0); }
   .explore-tools input[type="search"] { flex: 1; min-width: 110px; }
   .explore-tabs { width: 100%; }
   .finishes { display: none; }
+  .board:not(.mini) { --hex: clamp(34px, (100vw - 72px) / 7.5, 56px); }
+  .board .hex b { display: none; }
+  [data-section="Core"] .row { gap: 8px 4px; }
+  #roster-find { flex: 1; min-width: 130px; margin: 0; min-height: 36px; }
+  /* The figures lie side by side, so the first rows of the table are on the screen. */
+  #explore dl { grid: auto auto auto / auto-flow; justify-content: space-between; gap: 0 12px; }
+  #explore dt { font-size: 12.5px; }
+  #explore dd:not(.against) { font-size: 18px; font-weight: 600; }
+  .explore-title, .explore-part:is([data-table="units"], [data-table="traits"]) .explore-caption { display: none; }
+  body[data-view="explorer"] main header { height: 0; justify-content: flex-end; z-index: 1; }
   .explore-tabs [data-explore-table="stars"] { display: inline-block; }
   .explore-tables, #explore .explore-part { order: 4; margin: 0 12px; }
   body:not([data-exploring="units"]) [data-table="units"], body:not([data-exploring="items"]) [data-table="items"],
   body:not([data-exploring="stars"]) [data-table="stars"] { display: none; }
   :is(.stats, .explore-table) :is(td, th) { position: static; padding-left: 3px; padding-right: 3px; }
   .explore-table td { font-size: 14px; }
-  .explore-table :is(td, th) { padding-left: 2px; padding-right: 2px; }
+  .explore-table :is(td, th) { padding-left: 4px; padding-right: 4px; }
+  .explore-table td:not(:first-child) { font-size: 13px; }
   .explore-table th button { letter-spacing: 0; }
   .explore-name { gap: 5px; }
   .explore-caption { flex-wrap: wrap; }

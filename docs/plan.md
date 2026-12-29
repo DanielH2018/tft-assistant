@@ -294,7 +294,7 @@ What each figure counts:
 The figures of the last row say what the comp looks like, and a board that is not full does not
 show that. They also decide a comp's name and id, which a losing board must not move. Their
 placements compare with the average of the comp's full boards, the snapshot's `full_avg`, and the
-comp's page says so under its title. A subcomp's play rate is its full boards out of every board.
+comp's page says so on the "i" beside its figures. A subcomp's play rate is its full boards out of every board.
 
 A comp is tier S when it averages 4.15 or better, A to 4.35, B to 4.60 and C after that
 (`snapshot._TIERS`). S ended at 4.10 until every board counted, which left one S comp on patch 19.2.
@@ -782,6 +782,10 @@ and the browser keeps a maximized page across a reload.
 The page works by keyboard. `js/keys.js` gives every row, unit and item a click works on a place in the
 Tab order, and Enter or Space presses it. The keys 1 to 5 open the tabs, and `/` goes to the open tab's
 search box. Each tab keeps how far down its right-hand pane was scrolled.
+
+The planner's roster has a search box of its own: it takes a name, a trait or a cost, and Enter puts the
+first unit it leaves on the board. Undo, or Ctrl+Z, takes back one change at a time until the page is left.
+The hexes of a board grow with the pane, up to 56 pixels, and carry the unit's name and the colour of its cost.
 
 The odds and the trait rewards of the Tables tab have no list to stand beside, so they take the whole
 width in as many columns as fit. A cell of the shop odds is tinted by its share, in the colour of its cost.

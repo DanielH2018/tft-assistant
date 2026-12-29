@@ -4,7 +4,7 @@ import { drawPicker } from "js/augment-picker.js";
 import { edits, problemOf, problemsOf, putEdit } from "js/edits.js";
 import { el, esc, tipOf } from "js/html.js";
 import { augmentOf, compOf, traitName } from "js/lookups.js";
-import { state } from "js/state.js";
+import { snap, state } from "js/state.js";
 import { render } from "js/views.js";
 
 // No match says which augments a board took, so the page derives nothing about them. It lists
@@ -32,13 +32,17 @@ export function setAugment(comp, id, member) {
   const others = augmentsOf(comp).filter((other) => other !== id);
   saveAugments(comp, (member ? [...others, id] : others).join(","));
 }
+// Whether the set's data states a tier for any augment, and a pick. A set whose data states none has no
+// buttons for it, since each would leave an empty list.
+const statesTier = () => Object.values(snap().augments).some((augment) => augment.tier);
+const statesStage = () => Object.values(snap().augments).some((augment) => augment.stages.length);
 // Whether an augment is of the tier and the pick asked for and holds every phrase in its name,
 // its text, its tier or a trait it is tied to. An augment the data marks no pick for passes only
 // when no pick is asked for.
 export function augmentMatches(id, { tier, stage, phrases }) {
   const augment = augmentOf(id);
-  if (tier !== null && augment.tier !== tier) return false;
-  if (stage !== null && !augment.stages.includes(stage)) return false;
+  if (tier !== null && statesTier() && augment.tier !== tier) return false;
+  if (stage !== null && statesStage() && !augment.stages.includes(stage)) return false;
   const words = [augment.name, augment.desc, TIER_NAMES[augment.tier] || "", ...augment.traits.map(traitName)].join(" ").toLowerCase();
   return phrases.every((phrase) => words.includes(phrase));
 }
@@ -48,8 +52,9 @@ export function augmentButtons(tier, stage) {
     [[null, all], ...Object.entries(names).map(([value, name]) => [Number(value), name])]
       .map(([value, name]) => `<button ${attribute}="${value === null ? "" : value}" class="${value === on ? "on" : ""}">${name}</button>`)
       .join("");
-  return `<div class="stat-kinds">${row("data-augment-tier", TIER_NAMES, tier, "All tiers")}</div>
-    <div class="stat-kinds" ${tipOf("The pick that offers an augment: the first at stage 2-1, the second at 3-2, the third at 4-2.", "Read from marks in the game's data whose names are hidden, so treat it as likely, not certain.")}>${row("data-augment-stage", STAGE_NAMES, stage, "Any stage")}</div>`;
+  const tiers = statesTier() ? `<div class="stat-kinds">${row("data-augment-tier", TIER_NAMES, tier, "All tiers")}</div>` : "";
+  const picks = `<div class="stat-kinds" ${tipOf("The pick that offers an augment: the first at stage 2-1, the second at 3-2, the third at 4-2.", "Read from marks in the game's data whose names are hidden, so treat it as likely, not certain.")}>${row("data-augment-stage", STAGE_NAMES, stage, "Any stage")}</div>`;
+  return `${tiers}${statesStage() ? picks : ""}`;
 }
 
 export function augmentIcon(id) {

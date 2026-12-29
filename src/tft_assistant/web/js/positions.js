@@ -1,9 +1,9 @@
 // Where a comp's units stand on its page, and the places the reader gave them.
 
-import { CORNER_IN, HEXES, standing } from "js/boards.js";
+import { CORNER_IN, HEXES, hexRows, standing } from "js/boards.js";
 import { edits, problemOf, putEdit } from "js/edits.js";
 import { el, esc, tipOf } from "js/html.js";
-import { openedComp, unitOf } from "js/lookups.js";
+import { openedComp } from "js/lookups.js";
 import { state } from "js/state.js";
 import { teamUnits } from "js/team.js";
 import { unitTip } from "js/tiles.js";
@@ -43,15 +43,9 @@ export function placesOf(comp) {
 // A page that can save edits lets the reader drag a unit to another hex. Dropping it on a unit
 // swaps the two.
 export function boardHtml(comp) {
-  const at = placesOf(comp);
-  const lines = [0, 1, 2, 3].map((row) => {
-    const hexes = CORNER_IN.map((column) => {
-      const id = at[`${row},${column}`];
-      const unit = id && unitOf(id);
-      const image = unit && unit.icon ? `<img src="${esc(unit.icon)}" alt="" draggable="false">` : "";
-      return `<span class="hex" data-hex="${row},${column}" ${id && edits ? `draggable="true"` : ""} ${id ? `data-unit="${esc(id)}" ${unitTip(id)}` : ""}>${image}</span>`;
-    });
-    return `<div class="line">${hexes.join("")}</div>`;
+  const hexes = hexRows(placesOf(comp), {
+    named: true,
+    more: (place, id) => `data-hex="${place}" ${id && edits ? `draggable="true"` : ""} ${id ? unitTip(id) : ""}`,
   });
   const mine = Object.keys(ownPlaces(comp)).length > 0;
   const how = edits ? "Drag a unit to another hex to place it; the page keeps your places for this comp." : "";
@@ -59,7 +53,7 @@ export function boardHtml(comp) {
     ? "Your own places for these units. A unit you have not placed stands in its derived row."
     : "The core and the picked flex units, each in its derived row.";
   const reset = mine ? `<button id="reset-board" ${tipOf("Forget your places for this comp and show the derived ones.")}>Derived positions</button>` : "";
-  return `<div class="board-box"><div class="board" ${tipOf(about, "The front row is at the top.", how)}>${lines.join("")}</div>
+  return `<div class="board-box"><div class="board" ${tipOf(about, "The front row is at the top.", how)}>${hexes}</div>
     <p class="note">${mine ? "your positions" : "derived positions"} ${reset}<span class="edit-state">${esc(problemOf(comp.id, "board"))}</span></p></div>`;
 }
 

@@ -22,8 +22,26 @@ export function plannerBoard() {
     return {};
   }
 }
+// What the board, its emblems, its items and its comp were before each change, newest last, by set. It is
+// for a slip, so it lasts until the page is left.
+const past = new Map();
+const kept = () => [plannerKey(), emblemKey(), selectedKey(), compKey()].map((key) => [key, localStorage.getItem(key)]);
+export const undoable = () => Boolean(past.get(plannerKey())?.length);
+// Writes a change of what the browser keeps, as one step to undo however many parts it has.
+function change(write) {
+  const before = kept();
+  write();
+  if (JSON.stringify(before) !== JSON.stringify(kept())) past.set(plannerKey(), [...(past.get(plannerKey()) || []), before]);
+}
+export function undoPlanner() {
+  for (const [key, value] of past.get(plannerKey())?.pop() || []) {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  }
+  renderPlanner();
+}
 export function keepPlanner(board) {
-  localStorage.setItem(plannerKey(), JSON.stringify(board));
+  change(() => localStorage.setItem(plannerKey(), JSON.stringify(board)));
   renderPlanner();
 }
 // The emblems the board holds, as trait → 1. An emblem gives its trait to a unit that lacks it,
@@ -48,28 +66,39 @@ export function addPlanned(ids, comp) {
     const hex = !Object.values(board).includes(id) && freeHexFor(id, board);
     if (hex) board[hex] = id;
   }
-  if (comp) localStorage.setItem(compKey(), comp.id);
-  keepPlanner(board);
+  change(() => {
+    if (comp) localStorage.setItem(compKey(), comp.id);
+    localStorage.setItem(plannerKey(), JSON.stringify(board));
+  });
+  renderPlanner();
 }
 // Opens the planner on a whole board, in place of the one it holds. `save` is what the save form
-// then offers: a name, a stage, and the id of the comp the board is for or null.
-export function openPlanner(board, emblems, { name, stage, compId }) {
-  localStorage.setItem(emblemKey(), JSON.stringify(emblems));
-  localStorage.setItem(plannerKey(), JSON.stringify(board));
+// then offers: a name, a stage, and the id of the comp the board is for or null. `write` keeps what else
+// belongs to the board, in the same step.
+export function openPlanner(board, emblems, { name, stage, compId }, write = () => {}) {
+  change(() => {
+    write();
+    localStorage.setItem(emblemKey(), JSON.stringify(emblems));
+    localStorage.setItem(plannerKey(), JSON.stringify(board));
+  });
   Object.assign(state, { saveName: name, saveStage: stage, saveComp: compId });
   setView("planner");
 }
 export function clearPlanner() {
-  for (const key of [emblemKey(), selectedKey(), compKey()]) localStorage.removeItem(key);
-  keepPlanner({});
+  change(() => {
+    for (const key of [emblemKey(), selectedKey(), compKey()]) localStorage.removeItem(key);
+    localStorage.setItem(plannerKey(), "{}");
+  });
+  renderPlanner();
 }
 // Replaces the planner's board with the comp's board as its page draws it, the reader's own
 // places included. Given `items`, they replace the planner's selected items; without, the
 // selection stays.
 export function openInPlanner(comp, items) {
-  localStorage.setItem(compKey(), comp.id);
-  if (items) localStorage.setItem(selectedKey(), JSON.stringify(items));
-  openPlanner(placesOf(comp), {}, { name: nameOf(comp), stage: "", compId: comp.id });
+  openPlanner(placesOf(comp), {}, { name: nameOf(comp), stage: "", compId: comp.id }, () => {
+    localStorage.setItem(compKey(), comp.id);
+    if (items) localStorage.setItem(selectedKey(), JSON.stringify(items));
+  });
 }
 export function plannerEmblems() {
   try {
@@ -84,7 +113,7 @@ export function plannerEmblems() {
   }
 }
 export function keepEmblems(emblems) {
-  localStorage.setItem(emblemKey(), JSON.stringify(emblems));
+  change(() => localStorage.setItem(emblemKey(), JSON.stringify(emblems)));
   renderPlanner();
 }
 
@@ -110,7 +139,7 @@ export function plannerItems() {
   }
 }
 export function keepItems(items) {
-  localStorage.setItem(selectedKey(), JSON.stringify(items));
+  change(() => localStorage.setItem(selectedKey(), JSON.stringify(items)));
   renderPlanner();
 }
 export function movePlanned(from, to) {
