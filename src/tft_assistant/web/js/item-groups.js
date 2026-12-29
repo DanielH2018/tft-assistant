@@ -123,16 +123,10 @@ export function itemGroupsHtml() {
   const heldBy = (group, id) => (group.held || {})[id];
   // What a unit holds of the picked items, as [item, share of its boards, placement with it].
   const matches = (group, id) => picked.map((item) => [item, ...((heldBy(group, id) || { items: {} }).items[item] || [])]).filter((match) => match.length > 1);
-  const shares = (group, id) => matches(group, id).reduce((sum, match) => sum + match[1], 0);
-  const artifacts = new Set((s.item_stats || []).filter((stat) => stat.kind === "artifact").map((stat) => stat.item));
-  const isRare = (item) => Boolean((s.items[item] || {}).emblem_of) || artifacts.has(item);
   // What the picked items do to a unit's placement: its placement with the item less its own average.
   const gain = (group, id) => Math.min(...matches(group, id).map((match) => match[2] - heldBy(group, id).avg));
   const order = (group) => (a, b) => {
-    // An emblem or an artifact is on few boards of any unit, so its holders run from the unit it
-    // helps most. An item a player builds runs from the unit that holds it most.
-    if (picked.length && picked.every(isRare)) return gain(group, a) - gain(group, b);
-    if (picked.length) return matches(group, b).length - matches(group, a).length || shares(group, b) - shares(group, a);
+    if (picked.length) return matches(group, b).length - matches(group, a).length || gain(group, a) - gain(group, b);
     const avg = (id) => (heldBy(group, id) || { avg: 9 }).avg;
     return avg(a) - avg(b) || unitOf(a).cost - unitOf(b).cost;
   };
@@ -180,7 +174,7 @@ export function itemGroupsHtml() {
       }</div>
     </div>`,
     );
-  const info = "Units in one group build alike on real boards, so they can hold each other's items.\nA group lists the items its units hold most, then its units, the best placed first.\nClick one or two items in the grid or the table to list only the units that hold them, each with its placement with the item and, before it, how far that is from its own average. The unit that holds the item most comes first, or for an emblem or an artifact the unit it helps most.\nA unit after \"also\" belongs to another group and builds this group's way on a fifth of its boards or more.";
+  const info = "Units in one group build alike on real boards, so they can hold each other's items.\nA group lists the items its units hold most, then its units, the best placed first.\nClick one or two items in the grid or the table to list only the units that hold them, each with its placement with the item and, before it, how far that is from its own average. The unit the item helps most comes first.\nA unit after \"also\" belongs to another group and builds this group's way on a fifth of its boards or more.";
   // With an item picked the groups answer who holds it, so they show whichever list is chosen.
   const byGroup = state.itemsByGroup || picked.length > 0;
   const choice = picked.length ? "" : `<span class="stat-kinds"><button data-items-by="unit" class="${byGroup ? "" : "on"}">By unit</button><button data-items-by="group" class="${byGroup ? "on" : ""}">By group</button></span>`;
