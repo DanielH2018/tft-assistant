@@ -7,9 +7,13 @@ recipe. Those come from elsewhere:
 - A unit's traits and a trait's breakpoints are read from the trait tallies of the set's stored
   boards (`Observed`). A breakpoint is the fewest units any board counted at that tier.
 - An item Community Dragon knows under the same id keeps its recipe there.
-- An item's text and stats, and a unit's range and role, are numbers and words a set defines.
-  Community Dragon gives them once it describes this set (`static_data.of_set`), and until then
-  there are none. Another set's are never read in their place.
+- An item's text and stats, a unit's ability, range and role, a trait's text, and the traits an
+  augment is tied to are numbers and words a set defines. Community Dragon gives them once it
+  describes this set (`static_data.of_set`), and until then there are none. Another set's are
+  never read in their place.
+- A tier few boards reach may be on none of the stored ones, so a trait's breakpoints are
+  Community Dragon's where those hold every breakpoint the boards show. Its list for a trait can
+  also be a stub, and then the boards' stands.
 """
 
 from __future__ import annotations
@@ -21,7 +25,7 @@ from functools import cached_property
 from typing import Any
 from urllib.parse import quote
 
-from tft_assistant.descriptions import render
+from tft_assistant.descriptions import render, render_trait
 from tft_assistant.static_data import (
     Augment,
     Breakpoint,
@@ -29,6 +33,7 @@ from tft_assistant.static_data import (
     StaticData,
     Trait,
     Unit,
+    _ability_text,
     _described,
     _emblem_trait,
     _is_defensive,
@@ -147,6 +152,17 @@ class Observed:
         )
 
 
+def _breakpoints(seen: tuple[Breakpoint, ...], effects: Iterable[Mapping[str, Any]]) -> tuple[Breakpoint, ...]:
+    """A trait's breakpoints: the ones `effects` list, each count once, where every one of `seen` is among them."""
+    styles: dict[int, int] = {}
+    for effect in effects:
+        styles.setdefault(effect["minUnits"], effect["style"])
+    counts = sorted(styles)
+    if not {point.min_units for point in seen} <= set(counts) or not seen:
+        return seen
+    return tuple(Breakpoint(count, following - 1, styles[count]) for count, following in zip(counts, [*counts[1:], _LAST_MAX_UNITS + 1]))
+
+
 def _image(version: str, record: Mapping[str, Any], key: str = "full") -> str | None:
     image = record.get("image") or {}
     return IMAGE_URL.format(version=version, group=image["group"], file=quote(image[key])) if image.get(key) else None
@@ -168,27 +184,36 @@ def roster(
     """
     defensive, offensive = set(defensive_components), set(offensive_components)
     artifact_starts = tuple(artifact_prefixes)
-    traits = {
-        api_name: Trait(api_name, record.get("name") or api_name, observed.breakpoints(api_name), _image(version, record))
-        for api_name, record in files["tft-trait"]["data"].items()
-    }
     entry, listed = of_set(community, mutator)
-    placed = {
-        unit.get("name") or "": ((unit.get("stats") or {}).get("range") or 0.0, unit.get("role"))
-        for unit in (entry["champions"] if entry else ())
-    }
+    entry = entry or {}
+    trait_entries = {trait["apiName"]: trait for trait in entry.get("traits") or ()}
+    traits = {}
+    for api_name, record in files["tft-trait"]["data"].items():
+        told = trait_entries.get(api_name, {})
+        effects = told.get("effects") or []
+        points = _breakpoints(observed.breakpoints(api_name), effects)
+        text, lines = render_trait(told.get("desc"), effects)
+        traits[api_name] = Trait(
+            api_name,
+            record.get("name") or api_name,
+            points,
+            _image(version, record),
+            text,
+            tuple(lines.get(point.min_units, "") for point in points),
+        )
+    champions = {unit["apiName"]: unit for unit in entry.get("champions") or ()}
     units = {}
     for api_name, record in files["tft-champion"]["data"].items():
-        name = record.get("name") or api_name
-        attack_range, role = placed.get(name, (0.0, None))
+        told = champions.get(api_name, {})
         units[api_name] = Unit(
             api_name,
-            name,
+            record.get("name") or api_name,
             record.get("cost") or 0,
             tuple(trait for trait in observed.traits_of(api_name) if trait in traits),
-            attack_range,
-            role,
+            (told.get("stats") or {}).get("range") or 0.0,
+            told.get("role"),
             _image(version, record, "icon"),
+            ability=_ability_text(told.get("ability") or {}),
             in_shop=True,
         )
     current = {item["apiName"]: item for item in listed}
@@ -224,8 +249,17 @@ def roster(
             _item_text(record, described, traits.get(emblem or "")),
             _item_stats(record, described),
         )
+    offered = set(entry.get("augments") or ())
+    tied = {item["apiName"]: item.get("associatedTraits") or () for item in community["items"] if item["apiName"] in offered}
     augments = {
-        api_name: Augment(api_name, record.get("name") or api_name, render(record.get("description"), {}), _image(version, record), None)
+        api_name: Augment(
+            api_name,
+            record.get("name") or api_name,
+            render(record.get("description"), {}),
+            _image(version, record),
+            None,
+            tuple(trait for trait in tied.get(api_name, ()) if trait in traits),
+        )
         for api_name, record in files["tft-augments"]["data"].items()
     }
     return StaticData(units, traits, items, mutator, augments)

@@ -68,9 +68,9 @@ FILES = {
 }
 COMMUNITY = {
     "setData": [
-        {"mutator": "TFTSet17", "champions": [{"name": "Ahri", "stats": {"range": 2}, "role": "Caster"}]},
-        {"mutator": "TFTSet18", "champions": [{"name": "Ahri", "stats": {"range": 4}, "role": "APCarry"}]},
-        {"mutator": "TFTSet18_PAIRS", "champions": [{"name": "Ahri", "stats": {"range": 1}, "role": "Tank"}]},
+        {"mutator": "TFTSet17", "champions": [{"apiName": "U_Ahri", "name": "Ahri", "stats": {"range": 2}, "role": "Caster"}]},
+        {"mutator": "TFTSet18", "champions": [{"apiName": "U_Ahri", "name": "Ahri", "stats": {"range": 4}, "role": "APCarry"}]},
+        {"mutator": "TFTSet18_PAIRS", "champions": [{"apiName": "U_Ahri", "name": "Ahri", "stats": {"range": 1}, "role": "Tank"}]},
     ],
     "items": [{"apiName": "I_Stone", "name": "Stoneplate", "composition": ["I_Vest", "I_Vest"], "desc": "Blocks.", "effects": {"Armor": 50}}],
 }
@@ -106,11 +106,41 @@ def test_a_set_change_takes_the_old_sets_numbers_away_and_brings_the_new_sets_in
 
     # The document comes to describe the new set, and its record of the item changes with it.
     described = {
-        "setData": [*COMMUNITY["setData"], {"mutator": "TFTSet19", "items": ["I_Stone"], "champions": [{"name": "Ahri", "stats": {"range": 3}, "role": "APTank"}]}],
+        "setData": [*COMMUNITY["setData"], {"mutator": "TFTSet19", "items": ["I_Stone"], "champions": [{"apiName": "U_Ahri", "name": "Ahri", "stats": {"range": 3}, "role": "APTank"}]}],
         "items": [{**COMMUNITY["items"][0], "desc": "Blocks more.", "effects": {"Armor": 60}}],
     }
 
     assert _of_set(described, "TFTSet19") == ("Blocks more.", "+60 Armor", 3, "APTank")
+
+
+def test_a_described_set_gives_its_abilities_trait_texts_and_the_traits_of_its_augments():
+    effects = [{"minUnits": count, "style": style, "variables": {"AP": count * 5}} for count, style in ((2, 1), (4, 3), (4, 5), (9, 6))]
+    entry = {
+        "mutator": "TFTSet19",
+        "items": [],
+        "augments": ["A_Gold"],
+        "champions": [{"apiName": "U_Ahri", "ability": {"name": "Orb", "desc": "Throw an orb.", "variables": []}}],
+        "traits": [{"apiName": "T_Mage", "desc": "Mages gain power." + "<row>(@MinUnits@) @AP@ %i:scaleAP%</row>" * 4, "effects": effects}],
+    }
+    document = {"setData": [entry], "items": [{"apiName": "A_Gold", "associatedTraits": ["T_Mage", "T_Gone"]}]}
+    seen = Observed.of([match((["U_Ahri"], [tally("T_Mage", 2, 1)]), (["U_Ahri"], [tally("T_Mage", 4, 2, style=3)]))])
+
+    static = roster("16.23.1", FILES, document, seen, "TFTSet19")
+
+    mage = static.traits["T_Mage"]
+    assert static.units["U_Ahri"].ability == "Orb\nThrow an orb."
+    assert [(b.min_units, b.max_units, b.style) for b in mage.breakpoints] == [(2, 3, 1), (4, 8, 3), (9, 25, 6)]
+    assert (mage.description, mage.rows) == ("Mages gain power.", ("(2) 10 Ability Power", "(4) 20 Ability Power", "(9) 45 Ability Power"))
+    assert static.augments["A_Gold"].traits == ("T_Mage",)
+
+
+def test_the_boards_breakpoints_stand_where_the_document_lacks_one_of_them():
+    stub = {"mutator": "TFTSet19", "items": [], "traits": [{"apiName": "T_Mage", "desc": "Mages gain power.<row>To do</row>", "effects": [{"minUnits": 0, "style": 1}]}]}
+    seen = Observed.of([match((["U_Ahri"], [tally("T_Mage", 3, 1)]))])
+
+    mage = roster("16.23.1", FILES, {"setData": [stub], "items": []}, seen, "TFTSet19").traits["T_Mage"]
+
+    assert ([b.min_units for b in mage.breakpoints], mage.description, mage.rows) == ([3], "Mages gain power.", ("",))
 
 
 def test_a_record_the_set_does_not_list_lends_an_item_no_numbers():

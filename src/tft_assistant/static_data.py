@@ -347,12 +347,14 @@ class StaticData:
         traits = {}
         for trait in entry["traits"]:
             effects = sorted(trait["effects"], key=lambda effect: effect["minUnits"])
+            text, lines = render_trait(trait.get("desc"), trait["effects"])
             traits[trait["apiName"]] = Trait(
                 trait["apiName"],
                 trait["name"],
                 tuple(Breakpoint(effect["minUnits"], effect["maxUnits"], effect["style"]) for effect in effects),
                 _icon_url(trait.get("icon")),
-                *render_trait(trait.get("desc"), effects),
+                text,
+                tuple(lines.get(effect["minUnits"], "") for effect in effects),
             )
         trait_by_name = {trait.name: trait.api_name for trait in traits.values()}
         # The planner lists one unit where the roster has a variant of it per origin, named

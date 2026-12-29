@@ -4,7 +4,8 @@ import os
 import httpx
 
 from tft_assistant import academy
-from tft_assistant.academy import Guide, guide_for, guides, parse
+from tft_assistant.academy import Guide, guide_for, guides, offers, parse, with_offers
+from tft_assistant.static_data import Augment, StaticData
 
 
 def record(title, carry, units, *, tier="A", public=True, game_set=18, augments=("Hunt",), disabled=()):
@@ -83,3 +84,26 @@ def test_a_comp_takes_the_guide_built_around_its_carry_whose_board_holds_its_cor
     assert guide_for(core, ["A1"], [around_tank, around_carry, another_board, another_unit]) is around_carry
     assert guide_for(core, ["A1"], [around_tank, another_board, another_unit]) is around_tank
     assert guide_for(core, ["A1"], [another_board, another_unit]) is None
+
+
+def test_an_augment_takes_its_tier_and_picks_from_the_sites_list_where_the_data_states_none(tmp_path):
+    def listed(name, title, tier, stages, game_set=19):
+        return {"apiName": name, "name": title, "tier": tier, "stages": stages, "set": game_set}
+
+    records = [
+        listed("Hunt", "Hunt", 2, ["3-2", "2-1"]),
+        listed("Known", "Known", 1, ["2-1"]),
+        listed("Box_New", "Box", 3, ["4-2"]),
+        listed("Twin_A", "Twin", 1, None),
+        listed("Twin_B", "Twin", 2, None),
+        listed("Old", "Old", 1, [], game_set=18),
+    ]
+    found = offers(19, cache=tmp_path, fetch=lambda url: json.dumps({"augments": records}))
+    names = {"Hunt": "Hunt", "Known": "Known", "Box": "Box", "Twin": "Twin", "Old": "Old"}
+    static = StaticData({}, {}, {}, augments={name: Augment(name, title, "", None, 3 if name == "Known" else None) for name, title in names.items()})
+
+    augments = with_offers(static, found).augments
+
+    assert {name: (augment.tier, augment.stages) for name, augment in augments.items()} == {
+        "Hunt": (2, (1, 2)), "Known": (3, ()), "Box": (3, (3,)), "Twin": (None, ()), "Old": (None, ()),
+    }

@@ -36,6 +36,14 @@ def test_an_odds_cell_is_tinted_by_its_share_in_the_colour_of_its_cost(app):
     expect(app.section("Shop Odds").locator("tbody tr").first.locator("td").nth(1)).to_have_attribute("style", "--share: 100%")
 
 
+def test_an_augment_odds_cell_has_the_colour_of_its_tier(app):
+    app.tab("Tables")
+
+    cells = app.section("Augment Odds").locator("td.tier-odds")
+    expect(cells).to_have_text(["60% Silver", "40% Gold", "5% Prismatic", "50% Gold"])
+    assert [cell.get_attribute("class") for cell in cells.all()] == [f"tier-odds tier{tier}" for tier in (1, 2, 3, 2)]
+
+
 def test_a_browser_that_was_left_on_the_augments_tab_opens_the_augments(app):
     app.page.evaluate("() => localStorage.setItem('tft-assistant.view', 'augments')")
     app.load()

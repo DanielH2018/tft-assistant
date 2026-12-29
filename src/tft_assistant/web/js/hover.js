@@ -149,6 +149,7 @@ function drawTrait(marked, trait) {
   const reached = (trait.breakpoints || []).filter((needed) => needed <= Number(marked.dataset.traitCount)).length;
   const rows = made("div", "tip-rows");
   (trait.rows || []).forEach((line, index) => {
+    if (!line) return;
     const row = made("div", index === reached - 1 ? "on" : "");
     row.append(...tinted(line));
     rows.append(row);

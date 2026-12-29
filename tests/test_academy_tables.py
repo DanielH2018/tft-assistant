@@ -61,7 +61,6 @@ def test_the_index_leads_to_the_games_and_the_traits_tables_and_a_table_that_can
     found = tables(19, cache=tmp_path, fetch=site(main=page(INDEX, SHOP), orbs="<html>changed</html>", coals=page(INDEX, COALS)))
 
     assert [(table["slug"], table["title"], table["group"]) for table in found] == [("shop-odds", "Shop Odds", "game"), ("coals", "Coals", "traits")]
-    assert found[1]["url"] == f"{URL}/coals"
     assert "'Orbs'" in capsys.readouterr().out
 
 

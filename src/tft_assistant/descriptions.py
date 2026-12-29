@@ -30,6 +30,11 @@ _STATS = {
     "scaleManaRegen": "Mana Regen",
     "TFTManaRegen": "Mana Regen",
     "goldCoins": "gold",
+    "scaleCrit": "Crit Chance",
+    "scaleCritMult": "Crit Damage",
+    "scaleDA": "Damage Amp",
+    "scaleSV": "Omnivamp",
+    "star": "★",
 }
 """What each stat picture stands for. A picture this does not name is dropped."""
 
@@ -41,6 +46,8 @@ _KEYWORD = re.compile(r"\{\{[^}]*\}\}|\{[^{}\s]+\}")
 _BREAK = re.compile(r"<br\s*/?>|<li>|\n|\\n", re.IGNORECASE)
 UNKNOWN = "?"
 _TAG = re.compile(r"</?[A-Za-z][^<>]*>|</>")
+_COUNTER = re.compile(r"\((?:[^():]+: )?0(?:/\d+)?\)|^[^:.]+: 0(?:/\d+)?$|^Current\b[^:]*: 0\b.*")
+"""A counter the game fills as it runs, such as "(Current Health: 0)" or "(0/7)". The data holds only its zero."""
 
 
 def hashed(name: str) -> str:
@@ -52,7 +59,7 @@ def hashed(name: str) -> str:
 
 
 def _number(value: float) -> str:
-    return f"{round(value, 2):g}"
+    return f"{round(value, 2):.10g}"
 
 
 def _by_stars(values: list[Any], scale: float) -> str:
@@ -92,7 +99,10 @@ def _line(line: str, values: Mapping[str, Any], *, ability: bool = False) -> str
         return " " + " and ".join(name for name in names if not rest.startswith(name.lower())) + " "
 
     text = _TAG.sub("", _KEYWORD.sub("", _PICTURES.sub(stats, filled))).replace("&nbsp;", " ")
-    return re.sub(r"\s+([:.,])", r"\1", re.sub(r"\s+", " ", text)).strip() or None
+    text = _COUNTER.sub("", re.sub(r"\s+", " ", text).strip())
+    text = re.sub(r"\s+([:;.,)])", r"\1", text)
+    # Some templates write the brackets round an ability's stats themselves.
+    return re.sub(r"\(\s*(\([^()]*\))\)", r"\1", text).strip() or None
 
 
 def render(template: str | None, values: Mapping[str, Any]) -> str:
@@ -101,20 +111,28 @@ def render(template: str | None, values: Mapping[str, Any]) -> str:
     return "\n".join(line for line in lines if line)
 
 
-def render_trait(template: str | None, effects: list[dict[str, Any]]) -> tuple[str, tuple[str, ...]]:
-    """A trait's opening text, and one line for each breakpoint in the order of `effects`.
+def render_trait(template: str | None, effects: list[dict[str, Any]]) -> tuple[str, dict[int, str]]:
+    """A trait's opening text, and the line of each breakpoint by the units it needs.
 
-    A breakpoint with no row of its own, or whose row names a value the data lacks, gets an empty line.
+    `effects` are in the data's order, which is the order of the template's rows. Of several in a
+    row at one count, such as a tier and its prismatic form, the first gives the line. A trait
+    whose counts start again has a list for each of its forms, and those lines join the opening
+    text. A breakpoint with no row, or whose row names a value the data lacks, has no line.
     """
     template = template or ""
     first = (effects[0].get("variables") or {}) if effects else {}
     opening = render(_ROW.sub("", template), first)
     rows = _ROW.findall(template)
-    lines = []
-    for number, effect in enumerate(effects):
-        values = {**(effect.get("variables") or {}), "MinUnits": effect["minUnits"]}
-        lines.append((render(rows[number], values) if number < len(rows) else ""))
-    return opening, tuple(lines)
+    lines: list[tuple[int, str]] = []
+    for row, effect in zip(rows, effects):
+        count = effect["minUnits"]
+        text = render(row, {**(effect.get("variables") or {}), "MinUnits": count})
+        if text and not (lines and lines[-1][0] == count):
+            lines.append((count, text))
+    counts = [count for count, _ in lines]
+    if counts != sorted(set(counts)):
+        return "\n".join(part for part in (opening, *(text for _, text in lines)) if part), {}
+    return opening, dict(lines)
 
 
 def render_ability(template: str | None, variables: list[dict[str, Any]] | None) -> str:

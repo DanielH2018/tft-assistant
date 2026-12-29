@@ -4,6 +4,8 @@
   --text: #cdd6f4; --subtext: #bac2de; --muted: #9399b2;
   --blue: #89b4fa; --green: #a6e3a1; --yellow: #f9e2af; --red: #f38ba8;
   --mauve: #cba6f7; --peach: #fab387; --grey: #9399b2;
+  /* The tiers of an augment. */
+  --silver: #b4bfd1; --gold: #ecc45c; --prismatic: #ee9df0;
   /* The Comp column is as wide as the longest name; the script measures it. The other columns,
      their gaps, the row's padding and a 15-pixel scrollbar gutter take the rest of the width
      at which the list shows every column. The list never gets wider. */
@@ -155,7 +157,10 @@ body[data-tables="augments"] .bar > label, body[data-view="planner"] .bar > labe
 .odds tbody :is(td, th) { border-top: 1px solid var(--surface0); font-weight: 400; }
 .odds tbody th { white-space: nowrap; }
 .odds tbody th .note { display: block; white-space: normal; width: max-content; max-width: 34ch; }
-.odds + .note a { color: var(--mauve); }
+.tier1 { --tier: var(--silver); } .tier2 { --tier: var(--gold); } .tier3 { --tier: var(--prismatic); }
+.odds:has(.tier-odds) :is(td, th) { padding-left: 8px; }
+.odds td.tier-odds { background: color-mix(in srgb, var(--tier) 13%, transparent); }
+.odds td.tier-odds b { font-weight: 600; color: var(--tier); }
 .odds td.none { color: var(--muted); }
 .odds th[class^="cost"] { color: var(--cost); }
 .odds td.share { background: color-mix(in srgb, var(--cost) calc(var(--share) * 0.45), transparent); }
@@ -176,11 +181,9 @@ body[data-tables="augments"] .bar > label, body[data-view="planner"] .bar > labe
 #augments li .augment-name { flex: none; width: 190px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #augments li .augment-does { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #augments li .augment-count { flex: none; font-size: 11.5px; color: var(--mauve); }
-#augments li .augment-tier { flex: none; width: 80px; text-align: right; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
-#augments li .augment-tier.tier1 { color: #aeb7c6; } #augments li .augment-tier.tier2 { color: var(--yellow); } #augments li .augment-tier.tier3 { color: var(--mauve); }
-.augment-icon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 28px; height: 28px; border: 2px solid var(--surface1); border-radius: 6px; overflow: hidden; background: var(--crust); color: var(--muted); font-size: 12px; font-weight: 700; }
+#augments li .augment-tier { flex: none; width: 80px; text-align: right; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--tier); }
+.augment-icon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 28px; height: 28px; border: 2px solid var(--tier, var(--surface1)); border-radius: 6px; overflow: hidden; background: var(--crust); color: var(--muted); font-size: 12px; font-weight: 700; }
 .augment-icon img { width: 100%; height: 100%; }
-.augment-icon.tier1 { border-color: #aeb7c6; } .augment-icon.tier2 { border-color: var(--yellow); } .augment-icon.tier3 { border-color: var(--mauve); }
 h1 .augment-icon { width: 36px; height: 36px; }
 .augment-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 .augment-chip { display: inline-flex; align-items: center; gap: 7px; padding: 2px 3px 2px 3px; background: var(--surface0); border-radius: 7px; font-size: 12.5px; }

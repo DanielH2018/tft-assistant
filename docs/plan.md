@@ -84,6 +84,12 @@ team planner file stop at `TFTSet18`. Data Dragon 16.23.1 has Set 19, and the se
   set.** Each would be an older set's (rule 7 under *Built to take a new set*). An emblem keeps
   the line that names its trait, and a unit takes its row from the set's own boards (*Default
   positions*). The next build after the set is described fills them in.
+- **Community Dragon describes Set 19 since December 2026, and the roster stays Data Dragon's.**
+  Read on 2026-12-29, it has a text for the ability of each of the 94 units and for 45 of the 50
+  traits, and the build puts them on the hover cards. Its costs are wrong for the four 7-cost
+  units, and it has a placeholder for the tiers of one trait. So a trait's breakpoints are
+  Community Dragon's only where they hold every breakpoint the boards show, which adds a tier no
+  stored board reached. A trait with a list of tiers for each of its forms has them in its text.
 - **No team code.** The team planner lists no Set 19, so the planner offers every unit of the
   export and the page hides "Copy team code". The export lists only the units a player buys, so
   a unit counts whether or not a trait was read for it (`Unit.playable`).
@@ -951,6 +957,15 @@ list stays the reader's. The crawler therefore calls one more host, `tftacademy.
 `robots.txt` allows the tier list. The guides are TFT Academy's work, which is one more
 reason the page stays private.
 
+### Augment tiers from TFT Academy
+
+Neither Data Dragon nor Community Dragon says which Set 19 augments are silver, gold or prismatic,
+or which picks offer them. The build reads both from the list TFT Academy's own page loads,
+`https://tftacademy.com/api/assets/augments?set=19` (`academy.offers`), which its `robots.txt`
+allows. It names an augment by Riot's id. On 2026-12-29, 335 of the page's 346 augments were in it
+under the same id, and the other 11 under the same name with one tier. An augment whose tier the
+set's own data states keeps it. The site's rating of each augment is not read.
+
 ### Tables from TFT Academy
 
 The *Tables* tab holds what a reader looks up in a game and no match can give. *Game* has the shop
@@ -960,7 +975,7 @@ set's augments. The list pane names the tables of the open button, and a click o
 it. The filter box belongs to the augments, so the other two hide it.
 
 No file the build reads holds these numbers for Set 19: Data Dragon lists the encounters by name
-alone, and Community Dragon has no Set 19 data. The build takes them from
+alone, and Community Dragon has none of them. The build takes them from
 `https://tftacademy.com/tools/tables` (`academy_tables.py`), whose `robots.txt` allows it:
 
 - The tables page carries some tables and an index of all of them. The build follows the index's
@@ -971,8 +986,9 @@ alone, and Community Dragon has no Set 19 data. The build takes them from
 - A page names its patch. A page of another set gives no table, so an earlier set's odds never show.
 - Each page is read at most once in six hours, and its last copy stays in use when a fetch fails, as
   with the guides. A table that cannot be read is left out, and the build's log names it.
-- The page draws a unit's or an item's own picture beside a reward it knows by name, and links each
-  table to its source.
+- The page draws a unit's or an item's own picture beside a reward it knows by name. Under each
+  table is the patch its numbers are of. A cell that gives an augment tier's chance has the tier's
+  colour.
 
 ### Comp names
 

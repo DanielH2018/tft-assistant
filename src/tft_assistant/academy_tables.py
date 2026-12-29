@@ -184,7 +184,7 @@ def tables(set_number: int, *, cache: Path | None = None, fetch: Callable[[str],
     for group, slug, title in index:
         if group not in GROUPS:
             continue
-        entry = {"slug": slug, "title": title, "group": GROUPS[group], "url": f"{URL}/{slug}"}
+        entry = {"slug": slug, "title": title, "group": GROUPS[group]}
         if title in shown:
             first.append(entry | shown[title])
         elif held := read(f"{URL}/{slug}", f"academy-table-{slug}.html")[1]:
