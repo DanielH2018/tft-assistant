@@ -21,7 +21,9 @@ const EXPLORE_BOARDS = 20;
 const EXPLORE_SHARE = 0.005;
 const EXPLORE_ROWS = 40;
 const FLOORS = [20, 50, 100, 200, 500, 1000];
-const rowFloor = (total) => state.exploreFloor ?? Math.max(EXPLORE_BOARDS, EXPLORE_SHARE * total[0]);
+// With fewer boards than that, the page's own rule shows every row, and the page says the figures are weak.
+const isWeak = (total) => state.exploreFloor === null && total[0] < EXPLORE_BOARDS;
+const rowFloor = (total) => state.exploreFloor ?? (isWeak(total) ? 1 : Math.max(EXPLORE_BOARDS, EXPLORE_SHARE * total[0]));
 // The tallies of the boards that pass every condition. `holders` limits the items to the ones those
 // units hold and counts each unit's own, under a key such as "Unit|Item". `starred` is the unit whose star levels are counted, and `split` counts each star level
 // of a unit on its own, under a key such as "2 Unit".
@@ -107,27 +109,28 @@ function exploreTable({ key: table, title, buttons = "", counts, total, name, sh
     .sort((a, b) => (state.exploreAscending ? -1 : 1) * order(a, b));
   const cut = !find && !state.exploreWhole.has(table) && kept.length > EXPLORE_ROWS;
   const rows = (cut ? kept.slice(0, EXPLORE_ROWS) : kept).map(
-    ([key, row]) => `<tr data-explore="${esc(ask(key))}" ${tipOf(`On ${row[0].toLocaleString()} of these ${total[0].toLocaleString()} boards.`, "Click to add it to the filters.")}>
+    ([key, row]) => `<tr data-explore="${esc(ask(key))}">
         <td><span class="explore-name">${show(key)}</span></td>
         ${columnCells(row, total, apart)}</tr>`,
   );
   if (cut) rows.push(`<tr data-explore-whole="${table}"><td colspan="8">Show all ${kept.length} rows</td></tr>`);
   const head = columnHeadings("data-explore-sort", state.exploreSort, state.exploreAscending, "these boards without it");
-  const none = find ? "No row has that name." : `Nothing is on ${Math.ceil(floor)} of these boards.`;
+  const none = find ? "No row has that name." : floor > 1 ? `Nothing is on ${Math.ceil(floor)} of these boards.` : "Nothing here is on these boards.";
   return `<div class="explore-part" data-table="${table}"><div class="explore-caption"><span id="explore-${table}">${title}</span>${buttons}</div>
     <table class="explore-table" aria-labelledby="explore-${table}"><thead><tr><th></th>${head}</tr></thead>
     <tbody>${rows.join("") || `<tr class="none"><td colspan="8">${none}</td></tr>`}</tbody></table></div>`;
 }
 // What the reader sets for the tables: which one a page without room for all shows, a search of their rows, the split
 // of a unit by its stars and the fewest boards a row needs.
-function toolsHtml(hasStars) {
+function toolsHtml(hasStars, total) {
   const tabs = [["units", "Units"], ["items", "Items"], ["traits", "Traits"], ...(hasStars ? [["stars", "Stars"]] : [])];
   const floors = [["", "auto"], ...FLOORS.map((floor) => [floor, floor.toLocaleString()])];
   return `<div class="explore-tools">
     <span class="stat-kinds explore-tabs">${tabs.map(([table, label]) => `<button data-explore-table="${table}" class="${table === state.exploreTable ? "on" : ""}">${label}</button>`).join("")}</span>
     <input id="explore-find" type="search" placeholder="search the rows" autocomplete="off" value="${esc(state.exploreFind)}">
     <label class="switch" ${tipOf("On: a row for each star level of a unit. Off: one row for a unit at any star level.")}><input id="explore-split" type="checkbox" ${state.exploreSplit ? "checked" : ""}><i></i>Split units by stars</label>
-    <label ${tipOf(`The fewest boards a row needs. Auto is ${EXPLORE_BOARDS} boards and ${EXPLORE_SHARE * 100}% of the boards that pass: a few boards make an average that means little.`)}>min. boards <select id="explore-floor">${floors.map(([floor, label]) => `<option value="${floor}" ${floor === (state.exploreFloor ?? "") ? "selected" : ""}>${label}</option>`).join("")}</select></label>
+    <label ${tipOf(`The fewest boards a row needs. Auto is ${EXPLORE_BOARDS} boards and ${EXPLORE_SHARE * 100}% of the boards that pass: a few boards make an average that means little. When fewer than ${EXPLORE_BOARDS} boards pass, it shows every row.`)}>min. boards <select id="explore-floor">${floors.map(([floor, label]) => `<option value="${floor}" ${floor === (state.exploreFloor ?? "") ? "selected" : ""}>${label}</option>`).join("")}</select></label>
+    ${isWeak(total) ? `<span class="weak">Fewer than ${EXPLORE_BOARDS} boards pass, so these numbers are weak.</span>` : ""}
   </div>`;
 }
 
@@ -197,7 +200,7 @@ export function renderExplorer() {
     ask: (key) => (holders.length ? `${unitName(holderOf(key))}: ${itemName(itemOf(key))}` : itemName(key)),
   };
   const tables = all[0]
-    ? `<div class="explore-box">${toolsHtml(one.length === 1)}<div class="explore-tables">
+    ? `<div class="explore-box">${toolsHtml(one.length === 1, all)}<div class="explore-tables">
         ${exploreTable({ key: "units", title: "Units", counts: units, total: all, ...unitTable })}
         ${exploreTable({ key: "items", title: holders.length > 1 ? "Items by unit" : holders.length ? `Items on ${esc(unitName(holders[0]))}` : "Items", buttons: kindButtons, counts: ofKind, total: all, ...itemTable })}
         ${exploreTable({ key: "traits", title: "Traits", counts: traits, total: all, name: traitText, show: (key) => `${traitIcon(key)}<span class="trait-name">${esc(traitText(key))}</span>`, ask: traitText })}

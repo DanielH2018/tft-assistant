@@ -1219,7 +1219,8 @@ A switch splits the units table by star level, a row for each. A search box abov
 their rows by name. A table shows its first 40 rows and a last row that opens the rest.
 
 A row needs 20 boards and 0.5% of the boards that pass, unless the reader picks another number in the
-"min. boards" menu. A board's active traits come from
+"min. boards" menu. When fewer than 20 boards pass, that rule shows every row, and a line above the
+tables says that the numbers are weak. A row has no hover card of its own: the cards on its pictures stay. A board's active traits come from
 Riot's own tally, so they include what an emblem, a unit's own rule or an augment adds. The step
 is the last breakpoint the tally's unit count reaches. A radiant item counts as its base, and an
 item the snapshot's item table lacks, one on fewer than 50 boards that no comp names, is left out.
