@@ -94,8 +94,12 @@ export function renderComps() {
   const rule = fullBoardRule();
   el("subcomp-note").textContent = rule && `A comp's averages and rates count every board. Those of its subcomps count only full boards: ${rule}.`;
   el("subcomp-note").hidden = !comps.some((comp) => isListed(comp) && isExpanded(comp) && subcompsOf(comp).length);
-  el("comps").innerHTML = comps
-    .filter(isListed)
+  const listed = comps.filter(isListed);
+  // The list's own words where it has no row: what the filters found, and how to get a row back.
+  const none = low
+    ? `Only comps of low play rate match (${low}). The switch above lists them.`
+    : "No comp matches. Remove a filter to list the comps.";
+  el("comps").innerHTML = listed
     .map(
       (comp) => `<li data-id="${comp.id}" class="comp-row ${comp.id === state.comp ? "selected" : ""}">
         <span class="c-tier"><span class="tier t${comp.tier}">${comp.tier}</span></span>
@@ -110,7 +114,7 @@ export function renderComps() {
         ${trendCell(comp)}
       </li>${isExpanded(comp) ? subcompsOf(comp).map((sub) => subcompRow(comp, sub)).join("") : ""}`,
     )
-    .join("");
+    .join("") || `<li class="none">${none}</li>`;
   renderDetail();
 }
 
@@ -177,7 +181,7 @@ export function startCompList() {
       render();
       return;
     }
-    const row = event.target.closest("li");
+    const row = event.target.closest("li[data-id]");
     if (row)
       openPage(() => {
         state.comp = row.dataset.id;

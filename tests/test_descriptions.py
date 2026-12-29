@@ -9,7 +9,7 @@ def test_a_value_is_read_by_its_name_or_by_the_hash_of_its_name_and_may_be_a_sha
 
 
 def test_markup_becomes_lines_and_a_stat_picture_becomes_the_stat_unless_its_name_follows():
-    template = "<tftbold>Gain 2 effects:</tftbold><li>@AD*100@% %i:scaleAD%%i:scaleAP%<br><br>%i:scaleHealth% +@HP@ Health {{TFT_Keyword_X}}"
+    template = "<tftbold>Gain 2 effects:</tftbold><li>@AD*100@% %i:scaleAD%%i:scaleAP%<br><br>%i:scaleHealth% +@HP@ Health {{TFT_Keyword_X}}{ItemTags.Moss.Stacks}"
 
     assert render(template, {"AD": 0.12, "HP": 150.0}) == "Gain 2 effects:\n12% Attack Damage and Ability Power\n+150 Health"
 
@@ -38,7 +38,7 @@ def test_a_trait_has_an_opening_and_a_line_for_each_breakpoint_read_with_its_own
 
 def test_an_ability_keeps_a_sentence_whose_number_the_data_lacks_and_gives_a_number_for_each_star():
     template = "<Bright>Adaptor </Bright>%i:scaleAD%<Bright>:</Bright> Deal @DamageCalc1@ %i:scaleAD%%i:scaleAP% damage.\n\nHeal @Heal@ over @Duration@ seconds."
-    variables = [{"name": "Heal", "value": [60.0, 350.0, 400.0, 475.0, 100.0]}, {"name": "Duration", "value": [2.0, 2.0, 2.0, 2.0, 2.0]}]
+    variables = [{"name": "Heal", "value": [60.0, 350.0, 400.0, 475.0, 100.0]}, {"name": "Duration", "value": [2.0, 2.0, 2.0, 2.0, 2.0]}, {"name": "DamageCalc1", "value": [None, None, None, None, None]}]
 
     assert render_ability(template, variables) == (
         "Adaptor (Attack Damage): Deal ? (Attack Damage + Ability Power) damage.\nHeal 350/400/475 over 2 seconds."
