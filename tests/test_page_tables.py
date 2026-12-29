@@ -9,12 +9,34 @@ def kind(app, name):
     return app.page.locator("#tables").get_by_role("button", name=name)
 
 
+def test_the_tables_start_folded_and_an_opened_one_stays_open(app):
+    app.tab("Tables")
+    shop, augment = app.section("Shop Odds").locator("table"), app.section("Augment Odds").locator("table")
+    expect(app.section("Shop Odds").locator("h2")).to_be_visible()
+    expect(shop).to_be_hidden()
+    expect(augment).to_be_hidden()
+
+    app.fold("Shop Odds")
+    expect(shop).to_be_visible()
+    # The page makes a heading it drew reachable by keyboard a frame later.
+    expect(app.section("Augment Odds").locator("h2")).to_have_attribute("tabindex", "0")
+    app.section("Augment Odds").locator("h2").press("Enter")
+    expect(augment).to_be_visible()
+
+    app.load()
+    expect(shop).to_be_visible()
+    app.fold("Shop Odds")
+    expect(shop).to_be_hidden()
+    expect(augment).to_be_visible()
+
+
 def test_the_tab_opens_on_the_games_tables_and_its_buttons_open_the_others(app):
     app.tab("Tables")
     expect(app.section("Shop Odds").locator("tbody tr")).to_have_text([re.compile(r"1\s*100%\s*0%"), re.compile(r"2\s*70%\s*30%")])
     expect(app.page.locator("#filter")).to_be_hidden()
 
     kind(app, "Trait rewards").click()
+    app.fold("Ember Coals")
     row = app.section("Ember Coals").locator("tbody tr")
     expect(row).to_have_text(re.compile(r"10 Coals\s*Coal level 1\s*6\s*25%\s*2x Longshot\s*4 gold\s*75%.*2-star Cinder"))
     expect(row.locator(".reward [data-item='Longshot'], .reward [data-unit='Cinder']")).to_have_count(2)

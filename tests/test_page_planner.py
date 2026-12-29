@@ -397,6 +397,8 @@ def test_an_item_drags_onto_a_unit_which_keeps_it_when_it_moves(planner):
 
 def test_a_unit_is_picked_and_taken_off_by_keyboard(planner):
     add(planner, "Moss", "Cinder")
+    # The page makes a thing it drew reachable by keyboard a frame later.
+    expect(hex_of(planner, "Cinder")).to_have_attribute("tabindex", "0")
     hex_of(planner, "Cinder").press("Enter")
     expect(planner.detail.locator(".picked-unit b").first).to_have_text("Cinder")
     expect(hex_of(planner, "Cinder")).to_be_focused()

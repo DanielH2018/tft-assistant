@@ -53,11 +53,10 @@ const tableHtml = ({ columns, rows }) =>
 export function renderTables() {
   const open = openTables();
   const tables = tablesOf(open);
-  el("tables").innerHTML = `<div class="stat-kinds">${offered().map((kind) => `<button data-tables-kind="${kind}" class="${kind === open ? "on" : ""}">${KINDS[kind]}</button>`).join("")}</div>
-    <ol>${tables.map((table) => `<li><button data-table-at="${esc(table.title)}">${esc(table.title)}</button></li>`).join("")}</ol>`;
+  el("tables").innerHTML = `<div class="stat-kinds">${offered().map((kind) => `<button data-tables-kind="${kind}" class="${kind === open ? "on" : ""}">${KINDS[kind]}</button>`).join("")}</div>`;
   if (open === "augments") return renderAugments();
   showTip(null);
-  const sections = tables.map((table) => section(esc(table.title), `<div>${tableHtml(table)}<p class="note">Patch ${esc(table.patch)}</p></div>`));
+  const sections = tables.map((table) => section(esc(table.title), `<div>${tableHtml(table)}<p class="note">Patch ${esc(table.patch)}</p></div>`, { closed: true }));
   el("detail").innerHTML = `<div id="sheet"><h1 class="unseen">${KINDS[open]}</h1><div class="flow">${sections.join("")}</div></div>`;
   fitWidth();
 }
@@ -65,10 +64,8 @@ export function renderTables() {
 export function startTablesTab() {
   el("tables").addEventListener("click", (event) => {
     const kind = event.target.closest("[data-tables-kind]");
-    const table = event.target.closest("[data-table-at]");
-    if (kind) {
-      state.tables = kind.dataset.tablesKind;
-      setView("tables");
-    } else if (table) document.querySelector(`#detail [data-section="${CSS.escape(table.dataset.tableAt)}"]`).scrollIntoView({ block: "start" });
+    if (!kind) return;
+    state.tables = kind.dataset.tablesKind;
+    setView("tables");
   });
 }

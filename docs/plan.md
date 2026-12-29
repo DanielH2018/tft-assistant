@@ -801,7 +801,8 @@ first unit it leaves on the board. Undo, or Ctrl+Z, takes back one change at a t
 The hexes of a board grow with the pane, up to 56 pixels, and carry the unit's name and the colour of its cost.
 
 The odds and the trait rewards of the Tables tab have no list to stand beside, so they take the whole
-width in as many columns as fit. A cell of the shop odds is tinted by its share, in the colour of its cost.
+width in as many columns as fit. A table keeps its column whichever others are open, so a click moves no
+heading sideways. A cell of the shop odds is tinted by its share, in the colour of its cost.
 
 ### Edits
 
@@ -976,8 +977,8 @@ set's own data states keeps it. The site's rating of each augment is not read.
 The *Tables* tab holds what a reader looks up in a game and no match can give. *Game* has the shop
 odds, the experience of each level, the augment tiers, the champion pool, the encounters and the
 orb of one encounter. *Trait rewards* has what each trait that pays out gives. *Augments* has the
-set's augments. The list pane names the tables of the open button, and a click on a name scrolls to
-it. The filter box belongs to the augments, so the other two hide it.
+set's augments. Every table starts folded to its heading, because a reader comes for one
+of them; the browser keeps the ones they open. The filter box belongs to the augments, so the other two hide it.
 
 No file the build reads holds these numbers for Set 19: Data Dragon lists the encounters by name
 alone, and Community Dragon has none of them. The build takes them from
