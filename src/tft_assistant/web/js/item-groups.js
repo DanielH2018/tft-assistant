@@ -7,20 +7,12 @@ import { signed } from "js/figures.js";
 import { el, esc, pct, tipOf } from "js/html.js";
 import { renderItems } from "js/items.js";
 import { MAXIMIZE } from "js/layout.js";
-import { traitName, unitOf } from "js/lookups.js";
+import { unitOf, unitPasses } from "js/lookups.js";
 import { snap, state } from "js/state.js";
 import { itemIcon, unitTile } from "js/tiles.js";
 import { setView } from "js/views.js";
 
 Object.assign(state, { groupFilters: [], groupFilter: "" });
-// A unit passes a filter that is part of its name, of one of its traits' names or of its cost:
-// "4", "4 cost" and "cost 4" all list the 4-cost units.
-function unitPasses(id, phrase) {
-  const unit = unitOf(id);
-  const asked = phrase.toLowerCase().replace("-", " ").trim();
-  if (/^\d+$/.test(asked)) return unit.cost === Number(asked);
-  return [unit.name, `${unit.cost} cost`, `cost ${unit.cost}`, ...unit.traits.map(traitName)].some((name) => name.toLowerCase().includes(asked));
-}
 const groupPhrases = () => [...state.groupFilters, state.groupFilter].filter((phrase) => phrase.trim());
 
 const PICKED_ITEMS = 2;

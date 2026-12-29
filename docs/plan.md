@@ -783,6 +783,10 @@ The page works by keyboard. `js/keys.js` gives every row, unit and item a click 
 Tab order, and Enter or Space presses it. The keys 1 to 5 open the tabs, and `/` goes to the open tab's
 search box. Each tab keeps how far down its right-hand pane was scrolled.
 
+The planner's roster has a search box of its own: it takes a name, a trait or a cost, and Enter puts the
+first unit it leaves on the board. Undo, or Ctrl+Z, takes back one change at a time until the page is left.
+The hexes of a board grow with the pane, up to 56 pixels, and carry the unit's name and the colour of its cost.
+
 The odds and the trait rewards of the Tables tab have no list to stand beside, so they take the whole
 width in as many columns as fit. A cell of the shop odds is tinted by its share, in the colour of its cost.
 

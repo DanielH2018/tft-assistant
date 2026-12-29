@@ -1,7 +1,7 @@
 // The Planner tab's page: the board, what it makes, and what to add to it.
 
 import { AUGMENTS_INFO, augmentsHtml } from "js/augments.js";
-import { activeTraits, ASSUMED_STARS, CORNER_IN } from "js/boards.js";
+import { activeTraits, ASSUMED_STARS, hexRows } from "js/boards.js";
 import { edits, nameOf } from "js/edits.js";
 import { loadExplorer } from "js/explorer-boards.js";
 import { showTip } from "js/hover.js";
@@ -11,7 +11,7 @@ import { compOf, hasTeamCodes, itemName, traitName, unitName, unitOf } from "js/
 import { plannerContext, selectedOn, suggestedGroups, suggestions, unitAdvice } from "js/planner-advice.js";
 import {
   addPlanned, clearPlanner, keepEmblems, keepItems, keepPlanner, plannedComp, plannerBoard, plannerEmblems,
-  plannerItems, togglePlanned,
+  plannerItems, togglePlanned, undoable, undoPlanner,
 } from "js/planner-board.js";
 import { rosterHtml } from "js/roster.js";
 import { allSaved, boardsProblem, STAGES } from "js/saved-boards.js";
@@ -31,14 +31,9 @@ export const offeredItems = () => (snap().item_stats || []).filter((stat) => sta
 
 function plannerHtml(board) {
   const units = Object.values(board);
-  const lines = [0, 1, 2, 3].map((row) => {
-    const hexes = CORNER_IN.map((column) => {
-      const id = board[`${row},${column}`];
-      const unit = id && unitOf(id);
-      const image = unit && unit.icon ? `<img src="${esc(unit.icon)}" alt="" draggable="false">` : "";
-      return `<span class="hex" data-hex="${row},${column}" ${id ? `draggable="true" data-unit="${esc(id)}" ${unitTip(id, "Drag to move it. Click to take it off the board.")}` : ""}>${image}</span>`;
-    });
-    return `<div class="line">${hexes.join("")}</div>`;
+  const hexes = hexRows(board, {
+    named: true,
+    more: (place, id) => `data-hex="${place}" ${id ? `draggable="true" ${unitTip(id, "Drag to move it. Click to take it off the board.")}` : ""}`,
   });
   const emblems = plannerEmblems();
   const emblemRow = emblemItems()
@@ -128,13 +123,14 @@ function plannerHtml(board) {
   return `<div id="sheet">
     <header><div class="title">${MAXIMIZE}<h1>Planner</h1>
       ${hasTeamCodes() ? `<button id="copy-plan" ${tipOf(teamCodeOf(units), cut)}>Copy team code</button>` : ""}
+      <button id="undo-plan" ${undoable() ? "" : "disabled"} ${tipOf("Take back the last change to the board, its items or its emblems. Ctrl+Z does the same.")}>Undo</button>
       <button id="clear-plan" ${tipOf("Take every unit off the board.")}>Clear</button>${
         boardComp ? `<button id="open-comp" data-open="${boardComp.id}" ${tipOf(`The board holds ${boardComp.core.filter((id) => units.includes(id)).length} of the ${boardComp.core.length} core units of ${nameOf(boardComp)}.`, "Click to open its page.")}>Open ${esc(nameOf(boardComp))}</button>` : ""
       }</div>
-      <p class="stats">${units.length} unit${units.length === 1 ? "" : "s"} on the board. Click a unit in the roster to add it, and drag it on the board to place it.</p></header>
+      <p class="stats">${units.length} unit${units.length === 1 ? "" : "s"} on the board. ${units.length ? "Drag a unit to place it, and click it to take it off." : "Click a unit in the roster to add it, or type its name and press Enter."}</p></header>
     <div class="flow">
-      ${section("Board", `<div class="board planner-board" ${tipOf("The front row is at the top.")}>${lines.join("")}</div>`)}
-      ${section("Traits", `<div class="row">${traits || `<span class="note">no unit on the board</span>`}</div>${starNote}`, { width: "wraps" })}
+      ${section("Board", `<div class="board planner-board" ${tipOf("The front row is at the top.")}>${hexes}</div>`)}
+      ${section("Traits", `<div><div class="row">${traits || `<span class="note">no unit on the board</span>`}</div>${starNote}</div>`, { width: "wraps" })}
       ${itemRow ? section("Items", `<div>${itemRow}</div>`, { width: "wraps wide", info: "Items you have or expect, on no unit in particular, each kind with its most held first.\nTank: the recipe has a defensive component and no offensive one. Carry: every other item.\nA selected item brings forward the comps that build it and the units that hold it." }) : ""}
       ${section("Emblems", `<div class="row emblems">${emblemRow || `<span class="note">This set's data names no emblem.</span>`}</div>`, { width: "wraps" })}
       ${boardComp && augmentsHtml(boardComp) ? section("Augments", `<div><span class="note">${esc(nameOf(boardComp))}</span>${augmentsHtml(boardComp)}</div>`, { info: AUGMENTS_INFO }) : ""}
@@ -154,12 +150,17 @@ export function renderPlanner() {
   showTip(null);
   loadExplorer();
   const board = plannerBoard();
-  el("roster").innerHTML = rosterHtml(board);
+  redraw(el("roster"), () => (el("roster").innerHTML = rosterHtml(board)));
   redraw(el("detail"), () => (el("detail").innerHTML = plannerHtml(board)));
   fitWidth();
 }
 
 export function startPlanner() {
+  document.addEventListener("keydown", (event) => {
+    if (state.view !== "planner" || !(event.ctrlKey || event.metaKey) || event.shiftKey || event.key !== "z" || event.target.matches("input, textarea")) return;
+    event.preventDefault();
+    undoPlanner();
+  });
   el("detail").addEventListener("click", (event) => {
     if (state.view !== "planner") return;
     const hex = event.target.closest(".planner-board .hex[data-tip]");
@@ -185,6 +186,8 @@ export function startPlanner() {
       addPlanned(picked.picks.split(","), compOf(picked.picksComp));
     } else if (event.target.closest("[data-pick]")) {
       togglePlanned(event.target.closest("[data-pick]").dataset.pick);
+    } else if (event.target.closest("#undo-plan")) {
+      undoPlanner();
     } else if (event.target.closest("#clear-plan")) {
       clearPlanner();
     } else if (event.target.closest("#copy-plan")) {

@@ -1,9 +1,9 @@
 // The planner's roster of units, in the groups the reader chose.
 
-import { el, esc } from "js/html.js";
-import { rosterUnits, traitName, unitOf } from "js/lookups.js";
+import { el, esc, redraw, tipOf } from "js/html.js";
+import { rosterUnits, traitName, unitOf, unitPasses } from "js/lookups.js";
 import { renderPlanner } from "js/planner.js";
-import { togglePlanned } from "js/planner-board.js";
+import { plannerBoard, togglePlanned } from "js/planner-board.js";
 import { snap, state } from "js/state.js";
 import { unitTile } from "js/tiles.js";
 
@@ -41,19 +41,37 @@ function rosterGroups() {
   return state.rosterBy === "cost" ? ordered : ordered.sort((a, b) => (a.label === none) - (b.label === none) || a.label.localeCompare(b.label));
 }
 
+// The units the search box leaves, in the groups' order, so Enter takes the first one drawn.
+state.rosterFind = "";
+const found = () =>
+  rosterGroups()
+    .map(({ label, ids }) => ({ label, ids: ids.filter((id) => unitPasses(id, state.rosterFind)) }))
+    .filter(({ ids }) => ids.length);
+
 export function rosterHtml(board) {
   const on = new Set(Object.values(board));
   const buttons = rosterGroupings().map(([key, label]) => `<button data-roster-by="${key}" class="${key === state.rosterBy ? "on" : ""}">${label}</button>`).join("");
-  return `<div class="stat-kinds roster-by"><span class="note">Group by</span>${buttons}</div>${rosterGroups()
+  return `<div class="stat-kinds roster-by"><span class="note">Group by</span>${buttons}<input id="roster-find" type="search" placeholder="unit, trait or cost" autocomplete="off" value="${esc(state.rosterFind)}" ${tipOf("Enter puts the first unit on the board, or takes it off.")}></div>${found()
     .map(
       ({ label, ids }) => `<div class="roster-cost"><span class="note">${esc(label)}</span><div class="roster-units">${ids
         .map((id) => `<span class="pick ${on.has(id) ? "on" : ""}" data-pick="${id}">${unitTile(id, "m", { label: variantOf(id), note: on.has(id) ? "Click to take it off the board." : "Click to put it on the board." })}</span>`)
         .join("")}</div></div>`,
     )
-    .join("")}`;
+    .join("") || `<p class="note">No unit has that name, trait or cost.</p>`}`;
 }
 
 export function startRoster() {
+  const find = (typed) => {
+    state.rosterFind = typed;
+    redraw(el("roster"), () => (el("roster").innerHTML = rosterHtml(plannerBoard())));
+  };
+  el("roster").addEventListener("input", ({ target }) => target.id === "roster-find" && find(target.value));
+  el("roster").addEventListener("keydown", ({ target, key }) => {
+    if (target.id !== "roster-find" || key !== "Enter" || !state.rosterFind.trim() || !found().length) return;
+    const [first] = found()[0].ids;
+    state.rosterFind = "";
+    togglePlanned(first);
+  });
   el("roster").addEventListener("click", (event) => {
     const pick = event.target.closest("[data-pick]");
     const by = event.target.closest("[data-roster-by]");

@@ -77,3 +77,12 @@ export const rosterUnits = () =>
   Object.keys(snap().units)
     .filter((id) => (unitOf(id).planner_code || !hasTeamCodes()) && unitOf(id).playable)
     .sort((a, b) => unitOf(a).cost - unitOf(b).cost || unitOf(a).name.localeCompare(unitOf(b).name));
+
+// A unit passes a filter that is part of its name, of one of its traits' names or of its cost:
+// "4", "4 cost" and "cost 4" all list the 4-cost units.
+export function unitPasses(id, phrase) {
+  const unit = unitOf(id);
+  const asked = phrase.toLowerCase().replace("-", " ").trim();
+  if (/^\d+$/.test(asked)) return unit.cost === Number(asked);
+  return [unit.name, `${unit.cost} cost`, `cost ${unit.cost}`, ...unit.traits.map(traitName)].some((name) => name.toLowerCase().includes(asked));
+}

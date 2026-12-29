@@ -28,17 +28,18 @@ export function standing(units, carries) {
 
 export const HEXES = Array.from({ length: ROWS }, (_, row) => CORNER_IN.map((column) => `${row},${column}`)).flat();
 
-export function miniBoardHtml(units) {
-  const lines = [0, 1, 2, 3].map((row) => {
-    const hexes = CORNER_IN.map((column) => {
-      const id = units[`${row},${column}`];
-      const unit = snap().units[id];
-      return `<span class="hex" ${unit ? `data-unit="${esc(id)}"` : ""}>${unit && unit.icon ? `<img src="${esc(unit.icon)}" alt="">` : ""}</span>`;
-    });
-    return `<div class="line">${hexes.join("")}</div>`;
-  });
-  return `<div class="board mini">${lines.join("")}</div>`;
+// The rows of a board's hexes. A hex with a unit is ringed in the colour of its cost and holds its picture,
+// with its name when the board is `named`. `more` gives a hex the attributes its board needs.
+export function hexRows(units, { named = false, more = () => "" } = {}) {
+  const hex = (place) => {
+    const id = units[place];
+    const unit = snap().units[id];
+    const face = unit ? `${unit.icon ? `<img src="${esc(unit.icon)}" alt="" draggable="false">` : ""}${named ? `<b>${esc(unit.name)}</b>` : ""}` : "";
+    return `<span class="hex ${unit ? `cost${unit.cost}` : ""}" ${unit ? `data-unit="${esc(id)}"` : ""} ${more(place, unit && id)}>${face}</span>`;
+  };
+  return Array.from({ length: ROWS }, (_, row) => `<div class="line">${CORNER_IN.map((column) => hex(`${row},${column}`)).join("")}</div>`).join("");
 }
+export const miniBoardHtml = (units) => `<div class="board mini">${hexRows(units)}</div>`;
 
 // A board here holds no star levels, so a trait that counts them takes every unit as this many stars.
 export const ASSUMED_STARS = 2;

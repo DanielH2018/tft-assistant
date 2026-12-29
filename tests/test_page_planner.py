@@ -128,6 +128,34 @@ def test_the_board_is_kept_across_a_reload(planner):
     expect_board(planner, ["Moss", "Cinder"])
 
 
+def test_enter_in_the_search_box_puts_the_first_unit_it_leaves_on_the_board(planner):
+    find = planner.page.locator("#roster-find")
+    find.fill("moss")
+    expect(planner.page.locator("#roster .pick")).to_have_count(1)
+
+    find.press("Enter")
+
+    expect(on_board(planner)).to_have_attribute("data-unit", "Moss")
+    expect(find).to_have_value("")
+    expect(find).to_be_focused()
+    find.fill("nobody")
+    expect(planner.page.locator("#roster")).to_contain_text("No unit has that name")
+
+
+def test_undo_takes_back_one_change_at_a_time_and_a_cleared_board_whole(planner):
+    undo = planner.page.locator("#undo-plan")
+    expect(undo).to_be_disabled()
+    add(planner, "Moss", "Cinder")
+    planner.page.locator("#clear-plan").click()
+    expect(on_board(planner)).to_have_count(0)
+
+    undo.click()
+    expect(on_board(planner)).to_have_count(2)
+
+    planner.page.keyboard.press("Control+z")
+    expect(on_board(planner)).to_have_count(1)
+
+
 def test_a_unit_drags_to_another_hex_and_swaps_with_the_unit_there(planner):
     add(planner, "Moss", "Cinder")
     hex_at = lambda place: planner.detail.locator(f'.planner-board [data-hex="{place}"]')
