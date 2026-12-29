@@ -340,6 +340,24 @@ def test_the_fewest_boards_a_row_needs_and_the_search_choose_the_rows(explorer):
     expect(explorer.page.locator("#explore-find")).to_have_value("")
 
 
+def test_filters_that_few_boards_pass_show_every_row_and_say_the_numbers_are_weak(explorer):
+    weak = explorer.page.get_by_text("Fewer than 20 boards pass")
+    expect(weak).to_have_count(0)
+
+    keep_filter(explorer, "2 star brindle")
+    keep_filter(explorer, "level 9")
+
+    few = [board for board in explorer.site.boards[0] if board.level == 9 and any(unit.character_id == "Brindle" and unit.stars == 2 for unit in board.units)]
+    assert 0 < len(few) < 20
+    fielded = {unit.character_id for board in few for unit in board.units} - {"Brindle"}
+    expect(table(explorer, "Units").locator("tbody tr")).to_have_count(len(fielded))
+    expect(weak).to_be_visible()
+
+    explorer.page.locator("#explore-floor").select_option("20")
+    expect(table(explorer, "Units").locator("tbody")).to_have_text(re.compile("Nothing is on 20 of these boards"))
+    expect(weak).to_have_count(0)
+
+
 def test_the_address_keeps_the_filters_and_back_undoes_the_last_one(explorer):
     keep_filter(explorer, "cinder: longshot")
     one = explorer.page.locator("#explore .big").inner_text()

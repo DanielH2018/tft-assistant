@@ -213,6 +213,7 @@ h1 .augment-icon { width: 36px; height: 36px; }
 .explore-tools :is(input[type="search"], select) { background: var(--crust); color: var(--text); border: 1px solid var(--surface1); border-radius: 4px; font: inherit; padding: 3px 7px; }
 .explore-tools input[type="search"] { width: 18ch; }
 .explore-tools label { display: flex; align-items: center; gap: 6px; }
+.explore-tools .weak { color: var(--yellow); }
 .explore-tabs [data-explore-table="stars"] { display: none; }
 body[data-exploring="traits"] :is([data-table="units"], [data-table="items"]), body:not([data-exploring="traits"]) [data-table="traits"] { display: none; }
 @container (min-width: 960px) and (min-width: 107ch) {
