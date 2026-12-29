@@ -140,7 +140,7 @@ function loadEarly(compId, level, option) {
   const comp = compOf(compId);
   const [stage] = EARLY_STAGES.find(([, levels]) => levels.includes(level));
   const line = earlyLines(comp)[option];
-  openPlanner(standing(line.levels[level], [...comp.carries, ...Object.keys(line.holds)]), {}, { name: `Level ${level}`, stage, compId });
+  openPlanner({ units: standing(line.levels[level], [...comp.carries, ...Object.keys(line.holds)]) }, { name: `Level ${level}`, stage, compId });
 }
 
 export function startEarlyBoards() {

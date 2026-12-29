@@ -46,7 +46,7 @@ export function setView(view) {
 }
 
 export function startViews() {
-  if (readAddress()) state.view = "explorer";
+  state.view = readAddress() || state.view;
   el("selection").innerHTML = SNAPSHOTS.map((s, index) => `<option value="${index}">${esc(s.label)}</option>`).join("");
   el("selection").addEventListener("change", (event) => {
     state.snapshot = Number(event.target.value);

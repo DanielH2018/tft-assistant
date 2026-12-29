@@ -1078,8 +1078,27 @@ A group of the roster is as wide as its units. The next group stands on the same
 there whole, and otherwise starts the next one.
 
 A click on a roster unit puts it on the board, in the free hex of its usual row nearest the
-centre, and a second click takes it off. On the board a unit drags to another hex, a drop on a
-unit swaps the two, and a click takes it off. The pane shows:
+centre, and a second click takes it off. On the board a unit drags to another hex, and a drop on a
+unit swaps the two.
+
+A click on a unit of the board picks it. A line under the board then sets its star level, lists its
+items and the ones it holds most on real boards, and takes the unit off the board, as the Delete key
+does. With a unit picked, a click on an item or an emblem gives it to that unit; without one, an item
+drags onto a unit. A unit holds three items, and takes no emblem of a trait it has. An item that a unit
+cannot take is dimmed, and its hover card says why. The board draws a unit's items under its picture and
+its stars above it. A unit at two stars shows none, because that is the level the page assumes.
+
+What a unit has goes by the unit and not by its hex (`plannerKit` in `js/planner-board.js`), so a unit
+keeps it when it moves and loses it when it leaves the board. A comp opened in the planner brings the
+three items each of its key units holds most and the units it three-stars. A unit added with its comp
+brings them too; a unit already on the board keeps what the reader gave it.
+
+The page's address names the board: each unit with its hex, star level and items, and the emblems on no
+unit. A reload or a bookmark keeps the board, and *Copy link* copies the address for someone else. A board
+opened from an address replaces the working one, and *Undo* brings that back until the page is left. An
+address that names no unit of the page's set leaves the working board alone.
+
+The pane shows:
 
 - the traits the units field, each with its count and next breakpoint, the ones that reach a
   breakpoint first;
@@ -1146,21 +1165,22 @@ board.
 
 A row of the set's emblems sits under the board. Each is a toggle: a click adds the emblem and a
 second click takes it off, so the board holds one of a trait's emblem or none. An emblem counts
-toward its trait only on a unit that lacks the trait, so the page keeps the traits and not which
-unit holds which emblem. A board saved with two of one emblem loads with one.
+toward its trait only on a unit that lacks the trait. This row is for an emblem on no unit in
+particular; one given to a unit is an item of that unit. A board saved with two of one emblem loads with one.
 
 A trait the set file lists under `star_traits` counts each unit's star level and not the unit.
-The planner holds no star levels, so it takes every unit as two stars, an emblem's holder
-included, and says so under the traits. Its unit suggestions and the early boards count the same
-way.
+The planner takes a unit as two stars until the reader sets its level, and says so under the traits. The
+holder of an emblem on no unit in particular counts as two stars, and so does every unit of an early
+board.
 
-The working board and its emblems are kept in the browser, one for each set, so they need no
+The working board, what its units have and its emblems are kept in the browser, one for each set, so they need no
 server and a page opened from a file has them too.
 
 With `tft serve`, the planner saves boards. A saved board has a name, a stage (Stage 2, 3, 4,
 Late or none) and the comp it is attached to, if any. It is kept in the `boards` field of that
 comp's edit, and a board attached to no comp is kept under the id `0000000000`. A board saved
-under the name and stage of another board of its comp replaces it. The planner lists every
+under the name and stage of another board of its comp replaces it. Its `kit` holds what the units have; a
+board saved before 0.2.76 has none and opens with bare units. The planner lists every
 saved board; a click puts one back on the working board, and a button deletes one. A comp's
 page shows the boards saved for it, and a click opens one in the planner.
 

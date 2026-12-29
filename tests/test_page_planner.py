@@ -114,6 +114,7 @@ def test_a_roster_unit_goes_on_the_board_in_its_row_and_comes_off(planner):
     expect_board(planner, ["Cinder", "Coal"])
 
     planner.detail.locator('.planner-board [data-unit="Coal"]').click()
+    planner.detail.get_by_role("button", name="Take off the board").click()
     expect_board(planner, ["Cinder"])
 
     planner.detail.get_by_role("button", name="Clear").click()
@@ -238,7 +239,7 @@ def test_a_trait_that_counts_stars_takes_every_unit_as_two_and_the_page_says_so(
 
     add(app, "Coal")
     expect(ember).to_have_text("2/4 Ember")
-    expect(note).to_contain_text("every unit taken as 2 stars: Ember")
+    expect(note).to_contain_text("a unit taken as 2 stars until you set its level: Ember")
     # One more unit adds two, so a trait two short of its next step is one unit from it.
     reasons = app.page.evaluate("async () => (await import('js/planner-advice.js')).suggestions(['Coal'], {}, [], null).flatMap((one) => one.reasons)")
     assert "Takes Ember to 4." in reasons
@@ -246,6 +247,10 @@ def test_a_trait_that_counts_stars_takes_every_unit_as_two_and_the_page_says_so(
     app.section("Emblems").locator('[data-emblem="Ember"]').click()
     add(app, "Reef")
     expect(ember).to_have_text("4/6 Ember")
+
+    app.detail.locator('.planner-board [data-unit="Coal"]').click()
+    app.detail.get_by_role("button", name="3 stars").click()
+    expect(ember).to_have_text("5/6 Ember")
 
 
 def test_a_comps_board_opens_in_the_planner_as_its_page_draws_it_and_leads_back(comps):
@@ -331,6 +336,134 @@ def test_a_unit_on_the_board_lists_its_usual_items_and_comps(planner):
     expect(fielded.locator(".plays")).to_have_text([re.compile("Ember Cinder"), re.compile("Grove Brindle"), re.compile("Storm Monsoon")])
 
 
+def hex_of(app, unit):
+    return app.detail.locator(f'.planner-board .hex[data-unit="{unit}"]')
+
+
+def items_of(app, unit):
+    """The items the board draws on a unit."""
+    drawn = app.detail.locator(".planner-board .spot", has=app.page.locator(f'[data-unit="{unit}"]')).locator(".hex-items [data-item]")
+    return drawn.evaluate_all("(all) => all.map((item) => item.dataset.item)")
+
+
+def offer(app, item):
+    return app.detail.locator(f'[data-select-item="{item}"]')
+
+
+def test_a_picked_unit_takes_items_and_a_star_level_and_gives_them_back(planner):
+    add(planner, "Moss", "Cinder")
+    stars = planner.detail.locator(".planner-board .hex-stars")
+    hex_of(planner, "Cinder").click()
+
+    offer(planner, "Longshot").click()
+    offer(planner, "Keen Edge").click()
+    planner.detail.get_by_role("button", name="3 stars").click()
+    expect(stars).to_have_text("★★★")
+    assert items_of(planner, "Cinder") == ["Longshot", "Keen Edge"]
+    assert items_of(planner, "Moss") == []
+
+    planner.detail.get_by_role("button", name="Take off Longshot").click()
+    planner.detail.get_by_role("button", name="2 stars").click()
+    expect(stars).to_have_count(0)
+    assert items_of(planner, "Cinder") == ["Keen Edge"]
+
+    planner.page.locator("#undo-plan").click()
+    expect(stars).to_have_text("★★★")
+    planner.load()
+    expect(stars).to_have_text("★★★")
+    assert items_of(planner, "Cinder") == ["Keen Edge"]
+
+
+def test_a_unit_takes_three_items_and_the_page_says_when_it_is_full(planner):
+    add(planner, "Cinder")
+    hex_of(planner, "Cinder").click()
+    for item in ("Longshot", "Longshot", "Keen Edge", "Night Blade"):
+        offer(planner, item).click()
+
+    assert items_of(planner, "Cinder") == ["Longshot", "Longshot", "Keen Edge"]
+    expect(planner.section("Items")).to_contain_text("Cinder holds 3 items. Take one off to give another.")
+
+
+def test_an_item_drags_onto_a_unit_which_keeps_it_when_it_moves(planner):
+    add(planner, "Moss", "Cinder")
+
+    offer(planner, "Stone Plate").drag_to(hex_of(planner, "Moss"))
+    assert items_of(planner, "Moss") == ["Stone Plate"]
+
+    hex_of(planner, "Moss").drag_to(planner.detail.locator('.planner-board [data-hex="1,1"]'))
+    expect(planner.detail.locator('.planner-board [data-hex="1,1"]')).to_have_attribute("data-unit", "Moss")
+    assert items_of(planner, "Moss") == ["Stone Plate"]
+
+
+def test_a_unit_is_picked_and_taken_off_by_keyboard(planner):
+    add(planner, "Moss", "Cinder")
+    hex_of(planner, "Cinder").press("Enter")
+    expect(planner.detail.locator(".picked-unit b").first).to_have_text("Cinder")
+    expect(hex_of(planner, "Cinder")).to_be_focused()
+
+    planner.page.keyboard.press("Delete")
+    expect_board(planner, ["Moss"])
+
+
+def test_an_emblem_a_unit_holds_counts_for_its_trait_and_a_unit_of_the_trait_takes_none(planner):
+    ember = planner.section("Traits").locator(".trait", has_text="Ember")
+    emblem = planner.section("Emblems").locator('[data-emblem="Ember"]')
+    add(planner, "Coal", "Moss")
+    expect(ember).to_have_text("1/2 Ember")
+
+    hex_of(planner, "Coal").click()
+    emblem.click()
+    expect(ember).to_have_text("1/2 Ember")
+
+    hex_of(planner, "Moss").click()
+    emblem.click()
+    expect(ember).to_have_text("2/4 Ember")
+    assert items_of(planner, "Moss") == ["Ember Emblem"]
+
+
+def test_a_comp_opens_in_the_planner_with_its_items_and_three_star_units(comps):
+    comp = comps.comp("Grove Brindle")
+    comps.open_comp("Grove Brindle")
+    comps.page.get_by_role("button", name="Open in planner").click()
+
+    for key in comp["key_units"]:
+        assert items_of(comps, key["unit"]) == [pick["item"] for pick in key["build"][:3]]
+    starred = comps.detail.locator(".planner-board .spot:has(.hex-stars) .hex")
+    expect(starred).to_have_attribute("data-unit", "Brindle")
+
+
+def test_the_address_opens_the_board_elsewhere_and_undo_brings_the_readers_own_back(planner):
+    add(planner, "Moss", "Cinder")
+    hex_of(planner, "Cinder").click()
+    offer(planner, "Longshot").click()
+    planner.detail.get_by_role("button", name="3 stars").click()
+    planner.section("Emblems").locator('[data-emblem="Tide"]').drag_to(hex_of(planner, "Moss"))
+    drawn = places(planner, ".planner-board")
+    link = planner.page.url
+
+    planner.page.locator("#clear-plan").click()
+    add(planner, "Reef")
+    planner.page.goto(link)
+
+    expect(planner.detail.locator("h1")).to_have_text("Planner")
+    expect_board(planner, ["Moss", "Cinder"])
+    assert places(planner, ".planner-board") == drawn
+    assert (items_of(planner, "Cinder"), items_of(planner, "Moss")) == (["Longshot"], ["Tide Emblem"])
+    expect(planner.detail.locator(".planner-board .hex-stars")).to_have_text("★★★")
+
+    planner.page.locator("#undo-plan").click()
+    expect_board(planner, ["Reef"])
+
+
+def test_an_address_with_no_unit_of_this_set_leaves_the_board_alone(planner):
+    add(planner, "Moss")
+
+    planner.page.goto(f"{planner.address}/?view=planner&u=03.Stranger.2&u=99.Cinder.2")
+
+    expect_board(planner, ["Moss"])
+    expect(planner.page.locator("#undo-plan")).to_be_disabled()
+
+
 def save_as(app, name, stage="", comp=""):
     app.page.locator("#save-name").fill(name)
     app.page.locator("#save-stage").select_option(stage)
@@ -341,6 +474,7 @@ def save_as(app, name, stage="", comp=""):
 def test_a_saved_board_is_listed_loads_again_and_is_deleted(planner):
     saved = planner.section("Saved boards").locator(".saved-row")
     add(planner, "Moss", "Cinder")
+    offer(planner, "Longshot").drag_to(hex_of(planner, "Cinder"))
     save_as(planner, "Opener", stage="Stage 2")
     expect(saved).to_contain_text("Opener")
     expect(saved).to_contain_text("Stage 2 · no comp · 2 units")
@@ -352,9 +486,21 @@ def test_a_saved_board_is_listed_loads_again_and_is_deleted(planner):
     expect_board(planner, [])
     saved.click()
     expect_board(planner, ["Moss", "Cinder"])
+    assert items_of(planner, "Cinder") == ["Longshot"]
 
     saved.get_by_role("button").click()
     expect(planner.section("Saved boards")).to_contain_text("No saved board yet.")
+
+
+def test_a_board_saved_before_units_had_items_opens(planner):
+    planner.edit_elsewhere("Ember Cinder", boards=json.dumps([{"name": "Old", "stage": "", "units": {"0,3": "Moss"}, "emblems": {}}]))
+    planner.load()
+    planner.tab("Planner")
+
+    planner.section("Saved boards").locator(".saved-row").click()
+
+    expect_board(planner, ["Moss"])
+    assert items_of(planner, "Moss") == []
 
 
 def test_two_boards_saved_in_quick_succession_are_both_kept(planner):

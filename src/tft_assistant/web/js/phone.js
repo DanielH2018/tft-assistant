@@ -37,7 +37,7 @@ export function startPhone() {
   el("back").addEventListener("click", () => history.back());
   addEventListener("popstate", ({ state: was }) => {
     const asked = readAddress();
-    if (!was || !onPhone()) return asked && setView("explorer");
+    if (!was || !onPhone()) return asked && setView(asked);
     keepOpenName();
     Object.assign(state, { comp: was.comp, augment: was.augment, tables: was.tables });
     setView(was.view);

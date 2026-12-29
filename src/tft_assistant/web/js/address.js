@@ -1,28 +1,29 @@
-// The page's address: it names the Explorer and its filters, so a reload, a bookmark and the
-// browser's back button keep the question. Every other tab has the bare address.
+// The page's address: it names the Explorer with its filters or the Planner with its board, so a reload, a
+// bookmark or a link sent to someone keeps them. Every other tab has the bare address.
 
 import { place } from "js/phone.js";
+import { boardAsked, openAsked } from "js/planner-board.js";
 import { state } from "js/state.js";
 
-const named = () => {
-  const asked = new URLSearchParams(location.search);
-  return asked.get("view") === "explorer" ? asked : null;
-};
-
-// Takes the Explorer's filters from the address, and says whether it names the Explorer.
+// Takes what the address names, and returns the tab it names, or null.
 export function readAddress() {
-  const asked = named();
-  if (asked) state.exploreFilters = asked.getAll("f");
-  return Boolean(asked);
+  const asked = new URLSearchParams(location.search);
+  const view = asked.get("view");
+  if (view === "explorer") state.exploreFilters = asked.getAll("f");
+  else if (view === "planner") openAsked(asked);
+  else return null;
+  return view;
 }
 
 // Writes what the page shows into the address. A changed filter is a step the back button undoes;
-// a change of tab is not.
+// a change of tab is not, and neither is a change to the board, which has its own Undo.
 export function keepAddress() {
   if (location.protocol === "file:") return;
-  const asks = state.view === "explorer" ? new URLSearchParams([["view", "explorer"], ...state.exploreFilters.map((filter) => ["f", filter])]).toString() : "";
-  if (asks === new URLSearchParams(location.search).toString()) return;
+  const names = { explorer: () => state.exploreFilters.map((filter) => ["f", filter]), planner: boardAsked }[state.view];
+  const asks = names ? new URLSearchParams([["view", state.view], ...names()]).toString() : "";
+  const shown = new URLSearchParams(location.search);
+  if (asks === shown.toString()) return;
   const address = location.pathname + (asks && `?${asks}`);
-  if (asks && named()) history.pushState(place(), "", address);
+  if (state.view === "explorer" && shown.get("view") === "explorer") history.pushState(place(), "", address);
   else history.replaceState(history.state, "", address);
 }

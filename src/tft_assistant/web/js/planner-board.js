@@ -1,9 +1,9 @@
-// The planner's working board, its emblems, its selected items and the comp it was built from. The
-// browser keeps them, for each set, and this file alone reads and writes what it keeps.
+// The planner's working board, what its units have, its emblems, its selected items and the comp it was
+// built from. The browser keeps them, for each set, and this file alone reads and writes what it keeps.
 
-import { freeHexFor, HEXES } from "js/boards.js";
+import { ASSUMED_STARS, freeHexFor, HEXES } from "js/boards.js";
 import { nameOf } from "js/edits.js";
-import { compOf } from "js/lookups.js";
+import { compOf, unitOf } from "js/lookups.js";
 import { renderPlanner } from "js/planner.js";
 import { placesOf } from "js/positions.js";
 import { snap, state } from "js/state.js";
@@ -22,15 +22,62 @@ export function plannerBoard() {
     return {};
   }
 }
-// What the board, its emblems, its items and its comp were before each change, newest last, by set. It is
+// What each unit on the board has, as unit → { stars, items }. It goes by unit, so a unit that moves keeps
+// it, and a unit that leaves the board loses it. A unit with no items at the usual star level has no entry.
+const kitKey = () => `${plannerKey()}.kit`;
+export const STAR_LEVELS = [1, 2, 3];
+export const UNIT_ITEMS = 3;
+const BARE = { stars: ASSUMED_STARS, items: [] };
+function kitFor(units, given) {
+  const kit = {};
+  for (const id of units) {
+    const { stars, items } = (given || {})[id] || BARE;
+    const level = STAR_LEVELS.includes(stars) ? stars : ASSUMED_STARS;
+    const held = (Array.isArray(items) ? items : []).filter((item) => snap().items[item]).slice(0, UNIT_ITEMS);
+    if (level !== ASSUMED_STARS || held.length) kit[id] = { stars: level, items: held };
+  }
+  return kit;
+}
+export function plannerKit() {
+  try {
+    return kitFor(Object.values(plannerBoard()), JSON.parse(localStorage.getItem(kitKey()) || "{}"));
+  } catch {
+    return {};
+  }
+}
+export const kitOf = (id) => plannerKit()[id] || BARE;
+function keepKit(id, has) {
+  change(() => localStorage.setItem(kitKey(), JSON.stringify({ ...plannerKit(), [id]: has })));
+  renderPlanner();
+}
+export const setStars = (id, stars) => keepKit(id, { ...kitOf(id), stars });
+export const takeItem = (id, place) => keepKit(id, { ...kitOf(id), items: kitOf(id).items.filter((_, at) => at !== place) });
+// Why a unit cannot take an item, or an empty text when it can.
+export function refusal(id, item) {
+  if (kitOf(id).items.length >= UNIT_ITEMS) return `${unitOf(id).name} holds ${UNIT_ITEMS} items. Take one off first.`;
+  return unitOf(id).traits.includes((snap().items[item] || {}).emblem_of) ? `${unitOf(id).name} has this trait already.` : "";
+}
+export function giveItem(id, item) {
+  if (!refusal(id, item)) keepKit(id, { ...kitOf(id), items: [...kitOf(id).items, item] });
+}
+// What a comp's units have on its boards: the items its key units hold most, and three stars where it rolls for them.
+function compKit(comp) {
+  const builds = new Map(comp.key_units.map((key) => [key.unit, key.build.slice(0, UNIT_ITEMS).map((pick) => pick.item)]));
+  const units = [...builds.keys(), ...comp.three_stars];
+  return Object.fromEntries(units.map((id) => [id, { stars: comp.three_stars.includes(id) ? 3 : ASSUMED_STARS, items: builds.get(id) || [] }]));
+}
+// What the board, its units' items, its emblems, its items and its comp were before each change, newest last, by set. It is
 // for a slip, so it lasts until the page is left.
 const past = new Map();
-const kept = () => [plannerKey(), emblemKey(), selectedKey(), compKey()].map((key) => [key, localStorage.getItem(key)]);
+const kept = () => [plannerKey(), kitKey(), emblemKey(), selectedKey(), compKey()].map((key) => [key, localStorage.getItem(key)]);
 export const undoable = () => Boolean(past.get(plannerKey())?.length);
 // Writes a change of what the browser keeps, as one step to undo however many parts it has.
 function change(write) {
   const before = kept();
   write();
+  const kit = plannerKit();
+  if (Object.keys(kit).length) localStorage.setItem(kitKey(), JSON.stringify(kit));
+  else localStorage.removeItem(kitKey());
   if (JSON.stringify(before) !== JSON.stringify(kept())) past.set(plannerKey(), [...(past.get(plannerKey()) || []), before]);
 }
 export function undoPlanner() {
@@ -40,7 +87,7 @@ export function undoPlanner() {
   }
   renderPlanner();
 }
-export function keepPlanner(board) {
+function keepPlanner(board) {
   change(() => localStorage.setItem(plannerKey(), JSON.stringify(board)));
   renderPlanner();
 }
@@ -59,34 +106,69 @@ export function plannedComp(units) {
   localStorage.removeItem(compKey());
   return null;
 }
-// Puts units on the board beside what is there. The comp they make, if any, becomes the board's comp.
+// Puts units on the board beside what is there. The comp they make, if any, becomes the board's comp, and
+// the units it adds come with what they have in it.
 export function addPlanned(ids, comp) {
   const board = plannerBoard();
+  const kit = plannerKit();
+  const usual = comp ? compKit(comp) : {};
   for (const id of ids) {
     const hex = !Object.values(board).includes(id) && freeHexFor(id, board);
-    if (hex) board[hex] = id;
+    if (!hex) continue;
+    board[hex] = id;
+    if (usual[id]) kit[id] = usual[id];
   }
   change(() => {
     if (comp) localStorage.setItem(compKey(), comp.id);
+    localStorage.setItem(kitKey(), JSON.stringify(kit));
     localStorage.setItem(plannerKey(), JSON.stringify(board));
   });
   renderPlanner();
 }
-// Opens the planner on a whole board, in place of the one it holds. `save` is what the save form
-// then offers: a name, a stage, and the id of the comp the board is for or null. `write` keeps what else
-// belongs to the board, in the same step.
-export function openPlanner(board, emblems, { name, stage, compId }, write = () => {}) {
+// Writes a whole board in place of the one the planner holds.
+function replaceBoard({ units, kit = {}, emblems = {} }, write = () => {}) {
   change(() => {
     write();
     localStorage.setItem(emblemKey(), JSON.stringify(emblems));
-    localStorage.setItem(plannerKey(), JSON.stringify(board));
+    localStorage.setItem(kitKey(), JSON.stringify(kit));
+    localStorage.setItem(plannerKey(), JSON.stringify(units));
   });
+  state.plannedUnit = null;
+}
+// The board as the parts of an address, and back. A unit reads "03.id.stars.item.item", with its row and
+// column first; an emblem on no unit is its trait.
+export function boardAsked() {
+  const board = plannerBoard();
+  return [
+    ...HEXES.filter((hex) => board[hex]).map((hex) => ["u", [hex.replace(",", ""), board[hex], kitOf(board[hex]).stars, ...kitOf(board[hex]).items].join(".")]),
+    ...Object.keys(plannerEmblems()).sort().map((trait) => ["e", trait]),
+  ];
+}
+// Puts the board an address names on the planner, as a step to undo. An address that names no unit of this
+// set leaves the reader's board alone.
+export function openAsked(asked) {
+  const units = {};
+  const kit = {};
+  for (const [place, id, stars, ...items] of asked.getAll("u").map((part) => part.split("."))) {
+    const hex = [...place].join(",");
+    if (!HEXES.includes(hex) || !snap().units[id] || Object.values(units).includes(id)) continue;
+    units[hex] = id;
+    kit[id] = { stars: Number(stars), items };
+  }
+  const same = String(new URLSearchParams(boardAsked())) === String(new URLSearchParams([...asked].filter(([name]) => name === "u" || name === "e")));
+  if (!same && Object.keys(units).length) replaceBoard({ units, kit, emblems: Object.fromEntries(asked.getAll("e").map((trait) => [trait, 1])) });
+}
+// Opens the planner on a whole board: its units as "row,column" → unit, what they have, and its emblems.
+// The second argument is what the save form then offers: a name, a stage, and the id of the comp the board
+// is for or null. `write` keeps what else belongs to the board, in the same step.
+export function openPlanner(board, { name, stage, compId }, write) {
+  replaceBoard(board, write);
   Object.assign(state, { saveName: name, saveStage: stage, saveComp: compId });
   setView("planner");
 }
 export function clearPlanner() {
   change(() => {
-    for (const key of [emblemKey(), selectedKey(), compKey()]) localStorage.removeItem(key);
+    for (const key of [kitKey(), emblemKey(), selectedKey(), compKey()]) localStorage.removeItem(key);
     localStorage.setItem(plannerKey(), "{}");
   });
   renderPlanner();
@@ -95,7 +177,7 @@ export function clearPlanner() {
 // places included. Given `items`, they replace the planner's selected items; without, the
 // selection stays.
 export function openInPlanner(comp, items) {
-  openPlanner(placesOf(comp), {}, { name: nameOf(comp), stage: "", compId: comp.id }, () => {
+  openPlanner({ units: placesOf(comp), kit: compKit(comp) }, { name: nameOf(comp), stage: "", compId: comp.id }, () => {
     localStorage.setItem(compKey(), comp.id);
     if (items) localStorage.setItem(selectedKey(), JSON.stringify(items));
   });

@@ -5,7 +5,7 @@ import { EARLY_STAGES, ownEarly } from "js/early-boards.js";
 import { edits, NO_COMP, problemsOf, putEdits } from "js/edits.js";
 import { el, esc, tipOf } from "js/html.js";
 import { compOf } from "js/lookups.js";
-import { openPlanner, plannerBoard, plannerEmblems } from "js/planner-board.js";
+import { openPlanner, plannerBoard, plannerEmblems, plannerKit } from "js/planner-board.js";
 import { snap, state } from "js/state.js";
 import { render } from "js/views.js";
 
@@ -38,14 +38,14 @@ function putBoards(compId, boards) {
 function savePlanned() {
   // The form offers the comps of the open patch, so a comp only another patch has reads "no comp".
   const compId = compOf(state.saveComp) ? state.saveComp : NO_COMP;
-  const entry = { name: state.saveName.trim() || "Board", stage: state.saveStage, units: plannerBoard(), emblems: plannerEmblems() };
+  const entry = { name: state.saveName.trim() || "Board", stage: state.saveStage, units: plannerBoard(), kit: plannerKit(), emblems: plannerEmblems() };
   const boards = savedBoards(compId).filter((board) => board.name !== entry.name || board.stage !== entry.stage);
   putBoards(compId, [...boards, entry]);
 }
 function loadSaved(compId, place) {
   const board = savedBoards(compId)[place];
   if (!board) return;
-  openPlanner(board.units, board.emblems || {}, { name: board.name, stage: board.stage || "", compId: compId === NO_COMP ? null : compId });
+  openPlanner(board, { name: board.name, stage: board.stage || "", compId: compId === NO_COMP ? null : compId });
 }
 export function startSavedBoards() {
   el("detail").addEventListener("click", (event) => {
