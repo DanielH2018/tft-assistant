@@ -386,9 +386,8 @@ def test_a_filters_figures_stand_beside_those_of_every_board(explorer):
     every = [board.placement for board in explorer.site.boards[0]]
     kept = [board.placement for board in explorer.site.boards[0] if board.level == 9]
     top4, wins = ([sum(place <= last for place in places) / len(places) * 100 for places in (kept, every)] for last in (4, 1))
-    expect(against).to_have_text(
-        [f"{sum(kept) / len(kept) - sum(every) / len(every):+.2f}", f"{top4[0] - top4[1]:+.0f}%", f"{wins[0] - wins[1]:+.0f}%"]
-    )
+    figures = [f"{sum(kept) / len(kept) - sum(every) / len(every):+.2f}", f"{top4[0] - top4[1]:+.0f}%", f"{wins[0] - wins[1]:+.0f}%"]
+    expect(against).to_have_text([figure.replace("-", "−") for figure in figures])
     expect(against.first.locator("span")).to_have_class("better")
     expect(bars).to_have_text([f"{kept.count(place) / len(kept):.0%}{place}" for place in range(1, 9)])
 

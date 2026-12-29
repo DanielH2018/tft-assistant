@@ -137,7 +137,7 @@ def test_the_headings_of_the_two_item_table_stand_over_their_own_figures(items):
     figures = {
         "Play": f"{len(pair) / len(both):.0%}",
         "Avg": f"{average(pair):.2f}",
-        "Delta": f"{average(pair) - average(both):+.2f}",
+        "Delta": f"{average(pair) - average(both):+.2f}".replace("-", "−"),
         "Top 4": f"{sum(board.placement <= 4 for board in pair) / len(pair):.0%}",
         "Win": f"{sum(board.placement == 1 for board in pair) / len(pair):.0%}",
         "Boards": str(len(pair)),

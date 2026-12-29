@@ -26,6 +26,16 @@ def test_the_tab_opens_on_the_games_tables_and_its_buttons_open_the_others(app):
     expect(app.page.locator("#filter")).to_be_visible()
 
 
+def test_an_odds_cell_is_tinted_by_its_share_in_the_colour_of_its_cost(app):
+    app.tab("Tables")
+
+    first, second = app.section("Shop Odds").locator("tbody tr").nth(1).locator("td.share").all()
+    expect(first).to_have_class("share cost1")
+    expect(first).to_have_attribute("style", "--share: 70%")
+    expect(second).to_have_class("share cost2")
+    expect(app.section("Shop Odds").locator("tbody tr").first.locator("td").nth(1)).to_have_attribute("style", "--share: 100%")
+
+
 def test_a_browser_that_was_left_on_the_augments_tab_opens_the_augments(app):
     app.page.evaluate("() => localStorage.setItem('tft-assistant.view', 'augments')")
     app.load()

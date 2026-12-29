@@ -3,6 +3,7 @@
 import { SORTS } from "js/comp-list.js";
 import { nameOf } from "js/edits.js";
 import { columnCells, columnHeadings, columnOrder, explored, fromAll, loadedBoards, loadExplorer, Tally } from "js/explorer-boards.js";
+import { signed } from "js/figures.js";
 import { el, esc, pct, tipOf } from "js/html.js";
 import { renderItems } from "js/items.js";
 import { MAXIMIZE } from "js/layout.js";
@@ -135,7 +136,7 @@ export function itemGroupsHtml() {
       .map(([item, share, avg]) => {
         const apart = avg - held.avg;
         const tone = apart < -0.005 ? "better" : apart > 0.005 ? "worse" : "note";
-        return `<span class="held-line" ${tipOf(`Holds ${named(item)} on ${pct(share)} of its itemised boards, and places ${avg.toFixed(2)} there: ${Math.abs(apart).toFixed(2)} ${apart < 0 ? "better" : "worse"} than its ${held.avg.toFixed(2)} over all of them.`)}>${itemIcon(item)}<b class="${tone}">${apart > 0 ? "+" : ""}${apart.toFixed(2)}</b><span class="note">${avg.toFixed(2)} on ${pct(share)}</span></span>`;
+        return `<span class="held-line" ${tipOf(`Holds ${named(item)} on ${pct(share)} of its itemised boards, and places ${avg.toFixed(2)} there: ${Math.abs(apart).toFixed(2)} ${apart < 0 ? "better" : "worse"} than its ${held.avg.toFixed(2)} over all of them.`)}>${itemIcon(item)}<b class="${tone}">${signed(apart, 2)}</b><span class="note">${avg.toFixed(2)} on ${pct(share)}</span></span>`;
       })
       .join("");
     return `<div class="unit-card to-filter" data-filter="${esc(unitOf(id).name)}" ${tipOf("Click to list the comps that field it.")}>
