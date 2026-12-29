@@ -390,7 +390,8 @@ by day, for each day with 200 boards.
 The side panel has three tabs, and the browser keeps the open one across a reload. *Planner* has its own section below. *Comps* is the
 list beside one comp's page. *Items* puts the slam grid in the side panel and, in the pane beside it, a card for each unit with
 the three items it holds most, or the item groups. *By unit* and *By group* switch between the two,
-and the browser keeps the choice. The shares and placements on a card count the boards where the
+and the browser keeps the choice. A card shows no share beside an item, because the operator asked
+for the pictures alone; the item's hover card has it. Shares and placements count the boards where the
 unit holds two or more finished items. With an item picked the pane shows the item groups whichever
 is chosen, because they answer who holds it. The groups tanks build in come last (`snapshot.tank_groups_last`): a
 group is one of those when more of its units are some comp's tank than some comp's carry.
@@ -461,10 +462,10 @@ is picked as its base.
 With one item picked, a group lists only the units that hold it often enough, which is the
 floor the snapshot keeps a unit's items at: a tenth of the unit's itemised boards for an item a
 player builds. A tank leaves when a carry's item is picked, and a group with no unit left is not
-drawn. Each unit that stays is a card. Its first figure is what the item does to the unit: the
-unit's placement with the item less its placement over all its itemised boards. Then come the
-placement with the item and the share of boards, the unit's overall placement and the comp it
-carries.
+drawn. Each unit that stays is a card with two figures, which are all the operator wants on it. The first
+is what the item does to the unit: the unit's placement with the item less its placement over all
+its itemised boards. The second is the placement with the item. The card's hover text holds the
+share of boards. A card draws the item only when two are picked, to tell its two lines apart.
 
 An emblem or an artifact is on few boards of any unit, so a tenth is a bar it never clears. It
 is kept at a hundredth of the unit's itemised boards, on ten boards or more, which keeps out an
@@ -1273,9 +1274,10 @@ number of boards applies to each row.
 A switch splits the units table by star level, a row for each. A search box above the tables finds
 their rows by name. A table shows its first 40 rows and a last row that opens the rest.
 
-A row needs 20 boards and 0.5% of the boards that pass, unless the reader picks another number in the
-"min. boards" menu. When fewer than 20 boards pass, that rule shows every row, and a line above the
-tables says that the numbers are weak. A row has no hover card of its own: the cards on its pictures stay. A board's active traits come from
+A row needs 300 boards, unless the reader picks another number in the "Minimum sample size" menu,
+which the browser keeps. The last row of a table says how many rows that hides. When fewer boards than
+the minimum pass, no row could reach it, so every row shows and a line above the tables says that the
+numbers are weak. A row has no hover card of its own: the cards on its pictures stay. A board's active traits come from
 Riot's own tally, so they include what an emblem, a unit's own rule or an augment adds. The step
 is the last breakpoint the tally's unit count reaches. A radiant item counts as its base, and an
 item the snapshot's item table lacks, one on fewer than 50 boards that no comp names, is left out.

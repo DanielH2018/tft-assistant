@@ -620,7 +620,7 @@ wheels = [
 
 [[package]]
 name = "tft-assistant"
-version = "0.2.77"
+version = "0.2.78"
 source = { editable = "." }
 dependencies = [
     { name = "brotli" },

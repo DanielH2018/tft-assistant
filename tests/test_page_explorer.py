@@ -22,6 +22,11 @@ def keep_filter(app, text):
     app.page.keyboard.press("Enter")
 
 
+def show_rare_rows(app):
+    """Lowers the minimum sample, so the tables have the rows on few of the made-up boards."""
+    app.page.get_by_label("Minimum sample size").select_option("20")
+
+
 def table(app, title):
     return app.page.get_by_role("table", name=title, include_hidden=True)
 
@@ -136,6 +141,7 @@ def test_a_tables_row_agrees_with_the_item_stats_of_the_build(explorer):
 
 
 def test_a_click_on_a_row_adds_it_to_the_filters(explorer):
+    show_rare_rows(explorer)
     row(explorer, "Units", "Leviathan").click()
     row(explorer, "Traits", "4 Storm").click()
 
@@ -207,6 +213,7 @@ def test_a_sort_from_the_keyboard_keeps_the_focus_on_its_heading(explorer):
 
 
 def test_the_kind_buttons_choose_the_items_of_the_table(explorer):
+    show_rare_rows(explorer)
     names = table(explorer, "Items").locator("tbody .row-name")
     expect(names.filter(has_text="Sunken Idol")).to_have_count(0)
 
@@ -216,6 +223,7 @@ def test_the_kind_buttons_choose_the_items_of_the_table(explorer):
 
 
 def test_one_unit_in_the_filters_lists_its_stars_and_the_items_it_holds(explorer):
+    show_rare_rows(explorer)
     keep_filter(explorer, "brindle")
 
     expect(table(explorer, "Brindle by stars").locator("tbody tr")).to_have_count(3)
@@ -228,6 +236,7 @@ def test_one_unit_in_the_filters_lists_its_stars_and_the_items_it_holds(explorer
 
 
 def test_two_units_in_the_filters_each_have_a_row_for_the_same_item(explorer):
+    show_rare_rows(explorer)
     keep_filter(explorer, "pip")
     keep_filter(explorer, "cinder")
     both = [board for board in explorer.site.boards[0] if {"Pip", "Cinder"} <= {unit.character_id for unit in board.units}]
@@ -252,6 +261,7 @@ def test_the_page_says_when_the_boards_do_not_load(app):
 
 def test_the_page_tallies_filtered_boards_as_the_build_tallies_every_board(explorer, tmp_path):
     """The build counts the tables the tab opens with and the page counts the filtered ones, so the two must agree."""
+    show_rare_rows(explorer)
     kept = [board for board in explorer.site.boards[0] if board.level == 9]
     tallies = write(kept, explorer.live, tmp_path)["explorer_opening"]
 
@@ -261,9 +271,9 @@ def test_the_page_tallies_filtered_boards_as_the_build_tallies_every_board(explo
     keep_filter(explorer, "level 9")
     expect_boards(explorer, kept)
     for title, asked in (("Units", tallies["units"]), ("Traits", tallies["traits"])):
-        rows = table(explorer, title).locator("tbody tr")
+        rows = table(explorer, title).locator("tbody tr[data-explore]")
         cells = [[cell.strip() for cell in row.locator("td:visible").all_inner_texts()][1:3] for row in rows.all()]
-        listed = sorted((tally for tally in asked.values() if tally[0] >= max(20, 0.005 * len(kept))), key=lambda tally: -tally[0])
+        listed = sorted((tally for tally in asked.values() if tally[0] >= 20), key=lambda tally: -tally[0])
         expected = [[f"{shown(boards / len(kept) * 100, 0)}%", f"{Decimal(shown(placed / boards, 2)):.2f}"] for boards, placed, *_ in listed]
         assert len(cells) > 5
         assert sorted(cells) == sorted(expected)
@@ -317,6 +327,7 @@ def test_a_delta_compares_the_boards_with_a_unit_with_the_boards_without_it(expl
 
 
 def test_the_split_by_stars_gives_each_star_level_of_a_unit_a_row(explorer):
+    show_rare_rows(explorer)
     explorer.page.get_by_text("Split units by stars").click()
 
     for stars in (2, 3):
@@ -327,13 +338,29 @@ def test_the_split_by_stars_gives_each_star_level_of_a_unit_a_row(explorer):
     expect(row(explorer, "Units", "Brindle")).to_be_visible()
 
 
-def test_the_fewest_boards_a_row_needs_and_the_search_choose_the_rows(explorer):
-    rows = table(explorer, "Units").locator("tbody tr")
-    counts = rows.locator("td:visible:last-child")
-    explorer.page.locator("#explore-floor").select_option("500")
-    assert min(int(text.replace(",", "")) for text in counts.all_inner_texts()) >= 500
-    explorer.page.locator("#explore-floor").select_option("")
+def test_a_row_needs_the_minimum_sample_which_starts_at_300_and_the_browser_keeps(explorer):
+    rows = table(explorer, "Units").locator("tbody tr[data-explore]")
+    minimum = explorer.page.get_by_label("Minimum sample size")
+    fielded = [row[0] for row in explorer.live["explorer_opening"]["units"].values()]
 
+    def expect_rows_from(floor):
+        expect(rows).to_have_count(sum(boards >= floor for boards in fielded))
+
+    expect(minimum).to_have_value("300")
+    expect_rows_from(300)
+
+    minimum.select_option("1000")
+    expect_rows_from(1000)
+    hidden = sum(boards < 1000 for boards in fielded)
+    expect(table(explorer, "Units").locator("tbody .none")).to_have_text(f"{hidden} rows on fewer than 1,000 boards hidden")
+
+    explorer.page.reload()
+    expect(minimum).to_have_value("1000")
+    expect_rows_from(1000)
+
+
+def test_the_search_finds_a_row_and_a_click_on_it_empties_the_search(explorer):
+    rows = table(explorer, "Units").locator("tbody tr")
     explorer.page.locator("#explore-find").press_sequentially("levia")
     expect(rows).to_have_count(1)
     expect(explorer.page.locator("#explore-find")).to_be_focused()
@@ -341,8 +368,8 @@ def test_the_fewest_boards_a_row_needs_and_the_search_choose_the_rows(explorer):
     expect(explorer.page.locator("#explore-find")).to_have_value("")
 
 
-def test_filters_that_few_boards_pass_show_every_row_and_say_the_numbers_are_weak(explorer):
-    weak = explorer.page.get_by_text("Fewer than 20 boards pass")
+def test_filters_that_too_few_boards_pass_show_every_row_and_say_the_numbers_are_weak(explorer):
+    weak = explorer.page.get_by_text("Fewer than 300 boards pass")
     expect(weak).to_have_count(0)
 
     keep_filter(explorer, "2 star brindle")
@@ -353,10 +380,6 @@ def test_filters_that_few_boards_pass_show_every_row_and_say_the_numbers_are_wea
     fielded = {unit.character_id for board in few for unit in board.units} - {"Brindle"}
     expect(table(explorer, "Units").locator("tbody tr")).to_have_count(len(fielded))
     expect(weak).to_be_visible()
-
-    explorer.page.locator("#explore-floor").select_option("20")
-    expect(table(explorer, "Units").locator("tbody")).to_have_text(re.compile("Nothing is on 20 of these boards"))
-    expect(weak).to_have_count(0)
 
 
 def test_the_address_keeps_the_filters_and_back_undoes_the_last_one(explorer):

@@ -93,7 +93,7 @@ function bestItemsHtml(phrases) {
   }
   const card = ([id, held]) => {
     const best = Object.entries(held.items).sort(([, a], [, b]) => b[0] - a[0]).slice(0, BEST_ITEMS);
-    const items = best.map(([item, [share, avg]]) => `<span>${itemIcon(item, { note: `On ${pct(share)} of the boards where ${unitName(id)} holds items, and places ${avg.toFixed(2)} there.` })}${pct(share)}</span>`);
+    const items = best.map(([item, [share, avg]]) => itemIcon(item, { note: `On ${pct(share)} of the boards where ${unitName(id)} holds items, and places ${avg.toFixed(2)} there.` }));
     return `<div class="best-items to-filter" data-filter="${esc(unitOf(id).name)}">${unitTile(id, "m", { note: `Average placement ${held.avg.toFixed(2)} over ${held.boards.toLocaleString()} boards where it holds items.\nClick to list the comps that field it.` })}
       <div><span class="best-name"><b>${esc(unitName(id))}</b><span class="note">${held.avg.toFixed(2)}</span></span><span class="best-held">${items.join("")}</span></div></div>`;
   };
@@ -110,8 +110,8 @@ function bestItemsHtml(phrases) {
 // With an item picked, a group lists only the units that hold it on a tenth of their itemised
 // boards or more, or a hundredth for an emblem or an artifact: the floors the snapshot keeps an
 // item at. A tank leaves when a
-// carry's item is picked. The units that stay are drawn as cards, with how often each holds
-// the item and how it places with it. With two picked, `bothItemsHtml` takes over.
+// carry's item is picked. The units that stay are drawn as cards, with how each places with the
+// item and how far that is from its own average. With two picked, `bothItemsHtml` takes over.
 export function itemGroupsHtml() {
   const s = snap();
   const carried = new Map();
@@ -150,18 +150,16 @@ export function itemGroupsHtml() {
   };
   const card = (group) => (id) => {
     const held = heldBy(group, id);
-    const comp = carried.get(id);
     const lines = matches(group, id)
       .map(([item, share, avg]) => {
         const apart = avg - held.avg;
         const tone = apart < -0.005 ? "better" : apart > 0.005 ? "worse" : "note";
-        return `<span class="held-line" ${tipOf(`Holds ${named(item)} on ${pct(share)} of its itemised boards, and places ${avg.toFixed(2)} there: ${Math.abs(apart).toFixed(2)} ${apart < 0 ? "better" : "worse"} than its ${held.avg.toFixed(2)} over all of them.`)}>${itemIcon(item)}<b class="${tone}">${signed(apart, 2)}</b><span class="note">${avg.toFixed(2)} on ${pct(share)}</span></span>`;
+        return `<span class="held-line" ${tipOf(`Holds ${named(item)} on ${pct(share)} of its itemised boards, and places ${avg.toFixed(2)} there: ${Math.abs(apart).toFixed(2)} ${apart < 0 ? "better" : "worse"} than its ${held.avg.toFixed(2)} over all of them.`)}>${picked.length > 1 ? itemIcon(item) : ""}<b class="${tone}">${signed(apart, 2)}</b><span class="note">${avg.toFixed(2)}</span></span>`;
       })
       .join("");
     return `<div class="unit-card to-filter" data-filter="${esc(unitOf(id).name)}" ${tipOf("Click to list the comps that field it.")}>
       ${unitTile(id, "m")}
-      <div class="card-lines">${lines}
-        <span class="note">${held.avg.toFixed(2)} avg over ${held.boards.toLocaleString()}${comp ? ` · carries ${esc(nameOf(comp))}` : ""}</span></div>
+      <div class="card-lines">${lines}</div>
     </div>`;
   };
   const phrases = groupPhrases();
@@ -182,13 +180,13 @@ export function itemGroupsHtml() {
       }</div>
     </div>`,
     );
-  const info = "Units in one group build alike on real boards, so they can hold each other's items.\nA group lists the items its units hold most, then its units, the best placed first.\nClick one or two items in the grid or the table to list only the units that hold them, each with how often and how it places.\nA unit after \"also\" belongs to another group and builds this group's way on a fifth of its boards or more: Akali builds for attack damage or for ability power.";
+  const info = "Units in one group build alike on real boards, so they can hold each other's items.\nA group lists the items its units hold most, then its units, the best placed first.\nClick one or two items in the grid or the table to list only the units that hold them, each with its placement with the item and, before it, how far that is from its own average. The unit that holds the item most comes first, or for an emblem or an artifact the unit it helps most.\nA unit after \"also\" belongs to another group and builds this group's way on a fifth of its boards or more.";
   // With an item picked the groups answer who holds it, so they show whichever list is chosen.
   const byGroup = state.itemsByGroup || picked.length > 0;
   const choice = picked.length ? "" : `<span class="stat-kinds"><button data-items-by="unit" class="${byGroup ? "" : "on"}">By unit</button><button data-items-by="group" class="${byGroup ? "on" : ""}">By group</button></span>`;
   const title = byGroup
     ? `Item groups <span class="info" tabindex="0" ${tipOf(info)}>i</span>`
-    : `Best items <span class="info" tabindex="0" ${tipOf(`The ${BEST_ITEMS} items each unit holds most, and how often it holds each on the boards where it holds two or more finished items. The number after its name is its average placement on those boards, and the best placed come first.\nClick a unit to list the comps that field it, and an item in the grid or the table to list the units that hold it.`)}>i</span>`;
+    : `Best items <span class="info" tabindex="0" ${tipOf(`The ${BEST_ITEMS} items each unit holds most, on the boards where it holds two or more finished items. The hover card of an item says how often. The number after a unit's name is its average placement on those boards, and the best placed come first.\nClick a unit to list the comps that field it, and an item in the grid or the table to list the units that hold it.`)}>i</span>`;
   const heading = `<h1>${MAXIMIZE} ${title}${choice}</h1>`;
   const names = picked.map((item) => `<b>${esc(named(item))}</b>`).join(" + ");
   const ordered = picked.length ? `<p class="stats">${names} <button id="clear-item" ${tipOf("List every unit again.")}>Clear</button></p>` : "";

@@ -265,6 +265,7 @@ body[data-exploring="traits"] :is([data-table="units"], [data-table="items"]), b
 @container not ((min-width: 960px) and (min-width: 107ch)) {
   body[data-exploring="items"] [data-table="units"], body:not([data-exploring="items"]) [data-table="items"] { display: none; }
 }
+.explore-table .none td { text-align: center !important; color: var(--subtext); padding: 6px; }
 .explore-table [data-explore-whole] td { text-align: center !important; color: var(--mauve); padding: 6px; }
 .explore-part .explore-table { width: 100%; align-self: start; }
 #explore .explore-part { margin: 12px 0; }
@@ -420,16 +421,15 @@ caption .stat-kinds { display: inline-flex; flex-wrap: wrap; margin: 0 0 0 10px;
 .slam.safe b { background: var(--green); color: var(--crust); }
 .slam.unused .item-icon { opacity: 0.3; }
 /* A card for each unit, with the items it holds most: a lookup, so the cards line up. */
-.by-cost { display: grid; grid-template-columns: repeat(auto-fill, minmax(212px, 1fr)); gap: 6px; margin: 4px 0 14px; }
+.by-cost { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px; margin: 4px 0 14px; }
 .best-items { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 6px 8px; background: var(--mantle); border: 1px solid var(--surface0); border-radius: 6px; }
 .best-items:hover { border-color: var(--surface2); }
 .best-items .unit.m { flex: none; width: 36px; } .best-items .unit .unit-name { display: none; }
 .best-items > div { min-width: 0; }
 .best-items .best-name { display: flex; gap: 7px; align-items: baseline; }
-.best-items .best-name b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.best-held { display: flex; gap: 8px; margin-top: 3px; font-size: 11.5px; color: var(--subtext); font-variant-numeric: tabular-nums; }
-.best-held span { display: flex; align-items: center; gap: 3px; }
-.best-held .item-icon { width: 22px; height: 22px; border-radius: 4px; }
+.best-items .best-name b { font-weight: 600; line-height: 1.2; }
+.best-held { display: flex; gap: 5px; margin-top: 3px; }
+.best-held .item-icon { width: 24px; height: 24px; border-radius: 4px; }
 h1 .stat-kinds { display: inline-flex; margin: 0 0 0 10px; vertical-align: middle; font-weight: 400; }
 .group { display: flex; gap: 14px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--surface0); }
 .group-head { flex: none; width: 150px; padding-top: 5px; }
@@ -449,13 +449,12 @@ h1 .stat-kinds { display: inline-flex; margin: 0 0 0 10px; vertical-align: middl
 .pair-items { display: flex; gap: 2px; }
 .pair-items .item-icon { width: 20px; height: 20px; border-radius: 3px; }
 .pair-holders .joint { color: var(--muted); font-weight: 700; }
-.unit-card { display: flex; gap: 8px; align-items: flex-start; padding: 6px 10px 6px 6px; background: var(--mantle); border: 1px solid var(--surface0); border-radius: 6px; cursor: pointer; }
+.unit-card { display: flex; gap: 8px; align-items: center; padding: 6px 12px 6px 6px; background: var(--mantle); border: 1px solid var(--surface0); border-radius: 6px; cursor: pointer; }
 .unit-card:hover { border-color: var(--surface2); }
-.card-lines { display: flex; flex-direction: column; gap: 3px; min-width: 150px; }
+.card-lines { display: flex; flex-direction: column; gap: 3px; }
 .held-line { display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
 .held-line .item-icon { width: 20px; height: 20px; border-radius: 3px; }
 .held-line b { min-width: 34px; }
-.card-lines > .note { font-size: 12px; white-space: nowrap; }
 .group-items .picked img { outline: 2px solid var(--mauve); outline-offset: 1px; }
 #clear-item { font: inherit; color: var(--subtext); background: none; border: 1px solid var(--surface1); border-radius: 4px; padding: 0 6px; margin-left: 6px; cursor: pointer; }
 .plan li button svg { vertical-align: -2px; }
@@ -831,7 +830,7 @@ table.stats tbody tr.picked { background: var(--surface0); }
   .slams .item-icon { width: 80%; height: auto; }
   .group { flex-wrap: wrap; gap: 8px; }
   .group-head { width: 100%; }
-  .group.detailed .group-units, .card-lines { min-width: 0; }
+  .group.detailed .group-units { min-width: 0; }
   .suggest-group { flex-wrap: wrap; }
   .suggest-group .group-tiles { min-width: 0; flex-wrap: wrap; }
 
