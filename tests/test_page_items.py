@@ -85,6 +85,21 @@ def test_each_unit_has_a_card_with_the_three_items_it_holds_most(items):
         assert card.locator(".best-held [data-item]").evaluate_all("(all) => all.map((item) => item.dataset.item)") == [item for item, _ in most]
 
 
+def test_the_names_switch_takes_the_name_off_a_card_and_makes_the_card_smaller(items):
+    unit, holds = next((unit, group["held"][unit]) for group in items.live["item_groups"] for unit in group["units"])
+    card = items.detail.locator(".best-items").filter(has=items.page.locator(f'[data-unit="{unit}"]'))
+    name = card.locator(".best-name b")
+    expect(name).to_be_visible()
+    named_width = card.bounding_box()["width"]
+
+    items.page.get_by_label("names").uncheck()
+
+    expect(name).to_be_hidden()
+    expect(card.get_by_text(f"{holds['avg']:.2f}")).to_be_visible()
+    assert card.bounding_box()["width"] < named_width
+    assert card.evaluate("(card) => card.scrollWidth <= card.clientWidth")
+
+
 def test_the_item_groups_open_with_their_button_and_stay_after_a_reload(items):
     items.detail.get_by_role("button", name="By group").click()
     expect(groups(items).first).to_be_visible()

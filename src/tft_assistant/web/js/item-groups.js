@@ -95,7 +95,7 @@ function bestItemsHtml(phrases) {
     const best = Object.entries(held.items).sort(([, a], [, b]) => b[0] - a[0]).slice(0, BEST_ITEMS);
     const items = best.map(([item, [share, avg]]) => itemIcon(item, { note: `On ${pct(share)} of the boards where ${unitName(id)} holds items, and places ${avg.toFixed(2)} there.` }));
     return `<div class="best-items to-filter" data-filter="${esc(unitOf(id).name)}">${unitTile(id, "m", { note: `Average placement ${held.avg.toFixed(2)} over ${held.boards.toLocaleString()} boards where it holds items.\nClick to list the comps that field it.` })}
-      <div><span class="best-name"><b>${esc(unitName(id))}</b><span class="note">${held.avg.toFixed(2)}</span></span><span class="best-held">${items.join("")}</span></div></div>`;
+      <div><span class="best-name"><b class="row-name">${esc(unitName(id))}</b><span class="note">${held.avg.toFixed(2)}</span></span><span class="best-held">${items.join("")}</span></div></div>`;
   };
   return [...byCost]
     .sort(([a], [b]) => a - b)
@@ -180,7 +180,7 @@ export function itemGroupsHtml() {
   const choice = picked.length ? "" : `<span class="stat-kinds"><button data-items-by="unit" class="${byGroup ? "" : "on"}">By unit</button><button data-items-by="group" class="${byGroup ? "on" : ""}">By group</button></span>`;
   const title = byGroup
     ? `Item groups <span class="info" tabindex="0" ${tipOf(info)}>i</span>`
-    : `Best items <span class="info" tabindex="0" ${tipOf(`The ${BEST_ITEMS} items each unit holds most, on the boards where it holds two or more finished items. The hover card of an item says how often. The number after a unit's name is its average placement on those boards, and the best placed come first.\nClick a unit to list the comps that field it, and an item in the grid or the table to list the units that hold it.`)}>i</span>`;
+    : `Best items <span class="info" tabindex="0" ${tipOf(`The ${BEST_ITEMS} items each unit holds most, on the boards where it holds two or more finished items. The hover card of an item says how often. The number above a unit's items is its average placement on those boards, and the best placed come first.\nClick a unit to list the comps that field it, and an item in the grid or the table to list the units that hold it.`)}>i</span>`;
   const heading = `<h1>${MAXIMIZE} ${title}${choice}</h1>`;
   const names = picked.map((item) => `<b>${esc(named(item))}</b>`).join(" + ");
   const ordered = picked.length ? `<p class="stats">${names} <button id="clear-item" ${tipOf("List every unit again.")}>Clear</button></p>` : "";
