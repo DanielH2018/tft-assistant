@@ -3,7 +3,7 @@
 import { esc } from "js/html.js";
 import { traitName, unitOf } from "js/lookups.js";
 import { snap } from "js/state.js";
-import { itemIcon } from "js/tiles.js";
+import { itemIcon, starMark } from "js/tiles.js";
 
 // Where each unit stands on a board nobody has positioned by hand, as "row,column" → unit. A match
 // records no positions, so each unit takes its usual row: row 0 is the front. A row lines up its
@@ -38,7 +38,7 @@ export function hexRows(units, { named = false, more = () => "", kit = {} } = {}
     const unit = snap().units[id];
     const face = unit ? `${unit.icon ? `<img src="${esc(unit.icon)}" alt="" draggable="false">` : ""}${named ? `<b>${esc(unit.name)}</b>` : ""}` : "";
     const { stars = ASSUMED_STARS, items = [] } = (unit && kit[id]) || {};
-    const level = stars === ASSUMED_STARS ? "" : `<b class="hex-stars">${"★".repeat(stars)}</b>`;
+    const level = stars === ASSUMED_STARS ? "" : starMark(stars, "hex-stars");
     const held = items.length ? `<span class="hex-items">${items.map((item) => itemIcon(item)).join("")}</span>` : "";
     return `<span class="spot"><span class="hex ${unit ? `cost${unit.cost}` : ""}" ${more(place, unit && id)} ${unit ? `data-unit="${esc(id)}"` : ""}>${face}</span>${level}${held}</span>`;
   };

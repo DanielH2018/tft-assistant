@@ -264,6 +264,22 @@ def test_a_three_star_unit_is_marked(app):
 
     expect(app.section("Core").locator('.unit:has(.stars)')).to_have_attribute("data-unit", "Brindle")
     expect(app.rows.filter(has_text="Grove Brindle").locator(".c-core .unit:has(.stars)")).to_have_attribute("data-unit", "Brindle")
+    app.section("Core").locator('[data-unit="Brindle"]').hover()
+    expect(app.page.locator("#tip")).to_contain_text("The comp takes it to three stars.")
+
+
+def test_a_three_star_mark_stays_within_its_picture_at_a_large_minimum_font_size(app, launch_browser):
+    page = launch_browser(args=["--blink-settings=minimumFontSize=16"]).new_page()
+    page.goto(app.address)
+    page.locator("#comps li", has_text="Grove Brindle").click()
+
+    for place in ("#comps .c-core", '#detail section[data-section="Core"]'):
+        unit = page.locator(place).locator(".unit:has(.stars)")
+        expect(unit).to_have_count(1)
+        mark, picture = unit.locator(".stars").bounding_box(), unit.locator("img, .blank").bounding_box()
+        assert picture["x"] <= mark["x"]
+        assert mark["x"] + mark["width"] <= picture["x"] + picture["width"]
+        assert mark["y"] + mark["height"] <= picture["y"] + picture["height"] / 3
 
 
 def test_a_row_shows_the_items_its_main_carry_holds_most(app):
