@@ -1242,7 +1242,13 @@ A filter is a unit, an item, a trait (`4 elderwood` asks for that count), `level
 `unit: item` for a unit that holds an item. A unit takes a star level, `3 star yunara` or
 `yunara 3*`, also before a colon. With one unit in the filters a fourth table lists that
 unit's star levels. A kept filter shows its picture and a menu for each thing it can narrow: a
-unit's star level, the unit that holds an item, and a trait's count (`js/explorer-chips.js`). The
+unit's star level, the unit that holds an item, and a trait's count (`js/explorer-chips.js`). The holder menu lists the
+units that are filters of their own, and "any unit". A picked item starts on the one of those units whose row in the
+items table has the best delta (`js/explorer-holders.js`). A unit under the minimum sample size comes after the others,
+and equal deltas go to the unit on more boards. An item picked first gets its holder with the first unit. When its unit's
+filter goes, the item moves to the best of the units left, or back to any unit. The page moves only a holder it set: one the reader
+chose or typed stays, and so does an address. The owner chose this delta over the Items tab's on 2026-12-31, because it is the
+one the Explorer shows. The
 page's address holds the filters (`js/address.js`), so a reload and a bookmark keep them and the
 back button takes back the last one. There is no filter for boards without a thing: the owner declined one on
 2026-11-28. Two units can share a name, as Set 19's two Akalis do. The explorer then names each with

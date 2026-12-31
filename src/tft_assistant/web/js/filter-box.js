@@ -5,6 +5,7 @@ import { augmentsOf } from "js/augments.js";
 import { visibleComps } from "js/comp-list.js";
 import { chipOf } from "js/explorer-chips.js";
 import { explorableUnits } from "js/explorer-filters.js";
+import { filterPicked, settleHolders } from "js/explorer-holders.js";
 import { el, esc } from "js/html.js";
 import { unitName, unitOf } from "js/lookups.js";
 import { snap, state } from "js/state.js";
@@ -14,7 +15,8 @@ import { render } from "js/views.js";
 // filters the units of the item groups, and the Tables view filters the augments. Each keeps its own filters and its own typed text.
 export const filterKeys = () => ({ items: ["groupFilters", "groupFilter"], explorer: ["exploreFilters", "exploreFilter"], tables: ["augmentFilters", "augmentFilter"] })[state.view] || ["filters", "filter"];
 
-export function renderFilters() {
+// `undoable` is whether the back button takes back a change of the Explorer's filters.
+export function renderFilters({ undoable = true } = {}) {
   const [kept] = filterKeys();
   const drawn = (filter, index) => (state.view === "explorer" ? chipOf(filter, index) : esc(filter));
   el("chips").innerHTML = state[kept]
@@ -22,8 +24,19 @@ export function renderFilters() {
     .join("");
   const asks = { items: "unit, cost or trait", explorer: "unit, item, trait, level 8, 3 star unit, or unit: item", tables: "name, text, trait or tier" }[state.view] || "unit, trait, item, augment or level";
   el("filter").placeholder = state[kept].length ? "add a filter" : asks;
-  keepAddress();
+  keepAddress(undoable);
   render();
+}
+// Adds a filter the reader picked to the open view's.
+export function keepFilter(filter) {
+  state[filterKeys()[0]].push(filter);
+  if (state.view === "explorer") filterPicked(filter);
+  renderFilters();
+}
+function dropFilter(at) {
+  state[filterKeys()[0]].splice(at, 1);
+  if (state.view === "explorer") settleHolders();
+  renderFilters();
 }
 
 // The names the filter box can complete in the open view, each as { kind, name, icon }: a name
@@ -101,13 +114,11 @@ const browse = (open) => (state.browsing = open && state.view === "explorer" && 
 // Keeps a suggestion as a filter, in place of what is typed. A trait of the Explorer is kept with a
 // count, as a click on its row keeps it, so it stays a trait where a unit or an item shares its name.
 function takeSuggestion(at) {
-  const [kept, typed] = filterKeys();
   const { kind, name } = state.suggested[at];
-  state[kept].push(state.view === "explorer" && kind === "trait" ? `1 ${name}` : name);
-  el("filter").value = state[typed] = "";
+  el("filter").value = state[filterKeys()[1]] = "";
   state.suggestAt = -1;
   browse(false);
-  renderFilters();
+  keepFilter(state.view === "explorer" && kind === "trait" ? `1 ${name}` : name);
   drawSuggestions();
 }
 export function startFilterBox() {
@@ -153,21 +164,17 @@ export function startFilterBox() {
       browse(false);
       drawSuggestions(false);
     } else if (event.key === "Enter" && box.value.trim()) {
-      state[kept].push(box.value.trim());
+      const filter = box.value.trim();
       box.value = state[typed] = "";
-      renderFilters();
+      keepFilter(filter);
       drawSuggestions();
     } else if (event.key === "Backspace" && !box.value && state[kept].length) {
-      state[kept].pop();
-      renderFilters();
+      dropFilter(state[kept].length - 1);
     }
   });
   el("filters").addEventListener("click", (event) => {
     const remove = event.target.closest("[data-remove]");
-    if (remove) {
-      state[filterKeys()[0]].splice(Number(remove.dataset.remove), 1);
-      renderFilters();
-    }
+    if (remove) dropFilter(Number(remove.dataset.remove));
     // A chip's menu keeps the focus it was given.
     if (event.target.closest("select")) return;
     el("filter").focus();

@@ -1,7 +1,9 @@
 // Every board of the open snapshot, from the file beside the page, and tallies over them.
 
 import { drawAfterDrag } from "js/dragging.js";
+import { settleHolders } from "js/explorer-holders.js";
 import { ADJ_TIP, deltaCell } from "js/figures.js";
+import { renderFilters } from "js/filter-box.js";
 import { pct, tipOf } from "js/html.js";
 import { renderPlanner } from "js/planner.js";
 import { snap, state } from "js/state.js";
@@ -68,6 +70,9 @@ export function loadExplorer() {
     .then((buffer) => explored.set(path, decodeBoards(buffer)))
     .catch(() => explored.set(path, "failed"))
     .then(() => {
+      // An item picked before the boards were here waits for them to get its holder.
+      const settled = settleHolders();
+      if (settled && state.view === "explorer") return renderFilters({ undoable: false });
       if (state.view === "planner") return drawAfterDrag(() => state.view === "planner" && renderPlanner());
       // The Explorer's opening tables do not come from the file, so without a filter or the split by stars they stay as they are.
       const filtered = state.exploreFilters.length || state.exploreFilter || state.exploreSplit;
