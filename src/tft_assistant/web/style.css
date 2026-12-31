@@ -536,9 +536,10 @@ section.folded { grid-template-columns: 1fr; }
 .cost1 { --cost: var(--grey); } .cost2 { --cost: var(--green); } .cost3 { --cost: var(--blue); } .cost4 { --cost: var(--mauve); }
 .cost5 { --cost: var(--yellow); } .cost6, .cost7 { --cost: var(--peach); }
 .unit[class*="cost"] img { border-color: var(--cost, var(--grey)); }
-.stars { position: absolute; top: -7px; font-size: 12px; letter-spacing: 1px; color: var(--yellow); text-shadow: 0 0 3px var(--crust), 0 0 3px var(--crust); }
-.unit.m .stars { font-size: 10px; top: -6px; }
-.unit.s .stars { font-size: 7.5px; letter-spacing: 0; top: -4px; }
+.star-mark { position: absolute; overflow: visible; fill: var(--yellow); stroke: var(--crust); stroke-width: 2; stroke-linejoin: round; paint-order: stroke; }
+.stars { top: -4px; height: 12px; }
+.unit.m .stars { top: -3px; height: 10px; }
+.unit.s .stars { top: -2px; height: 7px; }
 
 .package { display: flex; align-items: center; gap: 6px; padding: 4px 8px; background: var(--mantle); border: 1px solid var(--surface0); border-radius: 6px; }
 .title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
@@ -611,9 +612,9 @@ table.items .rank { color: var(--muted); width: 16px; }
 .spot { position: relative; display: block; pointer-events: none; }
 .spot > .hex { display: block; pointer-events: auto; }
 /* What a unit has lies over its hex and over the row below, and lets the pointer through to the hex. */
-.hex-stars, .hex-items { position: absolute; left: 0; right: 0; z-index: 1; display: flex; justify-content: center; pointer-events: none; }
-.hex-stars { top: -4px; font-size: 11px; letter-spacing: 1px; line-height: 1; color: var(--yellow); text-shadow: 0 0 3px var(--crust), 0 0 3px var(--crust); }
-.hex-items { bottom: calc(var(--hex) * -0.06); gap: 1px; }
+.hex-stars, .hex-items { z-index: 1; pointer-events: none; }
+.hex-stars { top: -4px; left: 50%; height: 11px; transform: translateX(-50%); }
+.hex-items { position: absolute; left: 0; right: 0; display: flex; justify-content: center; bottom: calc(var(--hex) * -0.06); gap: 1px; }
 .hex-items .item-icon { width: calc(var(--hex) * 0.31); height: calc(var(--hex) * 0.31); border-radius: 3px; outline: 1px solid var(--crust); }
 .board .hex[data-picked] { background: var(--text); }
 .planner-box { min-width: 0; }

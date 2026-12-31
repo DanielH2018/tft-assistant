@@ -22,11 +22,19 @@ export function unitTip(id, note = "") {
   return tipOf(unitName(id), [unit.cost && `${unit.cost} cost`, ...unit.traits.map(traitName)].filter(Boolean).join(" · "), note);
 }
 
+// A unit's star level, drawn instead of typed: a browser's minimum font size makes a small typed star wider
+// than its picture. `className` places the mark and gives its height, and its width follows.
+export function starMark(count, className) {
+  const stars = Array.from({ length: count }, (_, at) => `M${at * 10 + 5} 0.5l1.2 3.1 3.3 0.2 -2.6 2.1 0.8 3.2 -2.8 -1.8 -2.8 1.8 0.8 -3.2 -2.6 -2.1 3.3 -0.2z`).join("");
+  return `<svg class="star-mark ${className}" viewBox="0 0 ${count * 10} 10" role="img" aria-label="${count} star${count === 1 ? "" : "s"}"><path d="${stars}"/></svg>`;
+}
+
 export function unitTile(id, size = "l", options = {}) {
   const unit = unitOf(id);
   const image = unit.icon ? `<img src="${esc(unit.icon)}" alt="" loading="lazy">` : `<span class="blank"></span>`;
-  const stars = options.threeStar ? `<b class="stars">★★★</b>` : "";
-  return `<span class="unit ${size} cost${unit.cost}" data-unit="${esc(id)}" ${unitTip(id, options.note)}>${image}${stars}<span class="unit-name">${esc(options.label || unitName(id))}</span></span>`;
+  const stars = options.threeStar ? starMark(3, "stars") : "";
+  const note = [options.threeStar && "The comp takes it to three stars.", options.note].filter(Boolean).join("\n");
+  return `<span class="unit ${size} cost${unit.cost}" data-unit="${esc(id)}" ${unitTip(id, note)}>${image}${stars}<span class="unit-name">${esc(options.label || unitName(id))}</span></span>`;
 }
 
 // An item's hover card names the item and the components it is built from, says what it gives,

@@ -358,7 +358,7 @@ def test_a_picked_unit_takes_items_and_a_star_level_and_gives_them_back(planner)
     offer(planner, "Longshot").click()
     offer(planner, "Keen Edge").click()
     planner.detail.get_by_role("button", name="3 stars").click()
-    expect(stars).to_have_text("★★★")
+    expect(stars).to_have_accessible_name("3 stars")
     assert items_of(planner, "Cinder") == ["Longshot", "Keen Edge"]
     assert items_of(planner, "Moss") == []
 
@@ -368,9 +368,9 @@ def test_a_picked_unit_takes_items_and_a_star_level_and_gives_them_back(planner)
     assert items_of(planner, "Cinder") == ["Keen Edge"]
 
     planner.page.locator("#undo-plan").click()
-    expect(stars).to_have_text("★★★")
+    expect(stars).to_have_accessible_name("3 stars")
     planner.load()
-    expect(stars).to_have_text("★★★")
+    expect(stars).to_have_accessible_name("3 stars")
     assert items_of(planner, "Cinder") == ["Keen Edge"]
 
 
@@ -451,7 +451,7 @@ def test_the_address_opens_the_board_elsewhere_and_undo_brings_the_readers_own_b
     expect_board(planner, ["Moss", "Cinder"])
     assert places(planner, ".planner-board") == drawn
     assert (items_of(planner, "Cinder"), items_of(planner, "Moss")) == (["Longshot"], ["Tide Emblem"])
-    expect(planner.detail.locator(".planner-board .hex-stars")).to_have_text("★★★")
+    expect(planner.detail.locator(".planner-board .hex-stars")).to_have_accessible_name("3 stars")
 
     planner.page.locator("#undo-plan").click()
     expect_board(planner, ["Reef"])
