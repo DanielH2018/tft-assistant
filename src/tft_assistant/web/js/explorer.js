@@ -3,7 +3,7 @@
 import { columnCells, columnHeadings, columnOrder, explored, fromTheRest, loadedBoards, loadExplorer, Tally } from "js/explorer-boards.js";
 import { boardTest, exploreCondition } from "js/explorer-filters.js";
 import { signed } from "js/figures.js";
-import { renderFilters } from "js/filter-box.js";
+import { keepFilter } from "js/filter-box.js";
 import { showTip } from "js/hover.js";
 import { el, esc, pct, redraw, tipOf } from "js/html.js";
 import { KINDS } from "js/items.js";
@@ -67,6 +67,19 @@ function statsOf(boards, ...asked) {
   const key = JSON.stringify(asked);
   if (counted.boards !== boards || counted.key !== key) counted = { boards, key, stats: exploreStats(boards, ...asked) };
   return counted.stats;
+}
+// The units that the conditions name, each once.
+const unitsNamed = (conditions) => [...new Set(conditions.map((condition) => condition.unit).filter(Boolean))];
+// The one of `units` whose row for the item has the best delta in the items table under these conditions, or
+// null when none of them holds it. A unit on too few boards for a row comes after the ones that have one.
+export function mostHelped(item, units, conditions) {
+  const named = unitsNamed(conditions);
+  const { all, items } = statsOf(loadedBoards(), conditions, named, named[0], state.exploreSplit);
+  const apart = fromTheRest(all);
+  const isThin = (row) => row[0] < rowFloor(all);
+  const rows = units.map((unit) => [unit, items.get(`${unit}|${item}`)]).filter(([, row]) => row);
+  rows.sort(([, a], [, b]) => isThin(a) - isThin(b) || apart(a) - apart(b) || b[0] - a[0]);
+  return rows.length ? rows[0][0] : null;
 }
 // The tallies of every board, which the build made, so the tab opens before the boards are here.
 function openingStats() {
@@ -143,7 +156,7 @@ export function renderExplorer() {
   const s = snap();
   const boards = loadedBoards();
   const conditions = [...state.exploreFilters, state.exploreFilter].map(exploreCondition).filter(Boolean);
-  const help = "Click the box and pick a unit, a trait or an item, or type a filter and press Enter. A filter's menus narrow it: a star level, the unit that holds an item, or a trait's count. A typed filter is one of:\na unit: sivir\nan item: infinity edge\na trait, with a count if you want one: elderwood, 4 elderwood\na level: level 8\na unit at a star level: 3 star sivir\na unit that holds an item: sivir: infinity edge\nEvery filter has to pass. A click on a row adds it as a filter, and a click on a column sorts by it.";
+  const help = "Click the box and pick a unit, a trait or an item, or type a filter and press Enter. A filter's menus narrow it: a star level, the unit that holds an item, or a trait's count. An item starts on the unit in the filters whose delta with it is best. A typed filter is one of:\na unit: sivir\nan item: infinity edge\na trait, with a count if you want one: elderwood, 4 elderwood\na level: level 8\na unit at a star level: 3 star sivir\na unit that holds an item: sivir: infinity edge\nEvery filter has to pass. A click on a row adds it as a filter, and a click on a column sorts by it.";
   const shell = (body) => `<div id="sheet"><header><h1><span class="explore-title">Explorer</span> <span class="info" tabindex="0" ${tipOf(help)}>i</span></h1></header>${body}</div>`;
   const failed = explored.get(s.explorer) === "failed";
   const counts = conditions.length > 0 || state.exploreSplit;
@@ -160,7 +173,7 @@ export function renderExplorer() {
     return;
   }
   // With units in the filters, the items table can list what each of them holds.
-  const one = [...new Set(conditions.filter((condition) => condition.kind === "unit" || condition.kind === "holds").map((condition) => condition.unit))];
+  const one = unitsNamed(conditions);
   const holders = state.exploreHolder ? one : [];
   const { all, finishes, units: fielded, items, traits, levels } = counts ? statsOf(boards, conditions, holders, one[0] ?? null, state.exploreSplit) : openingStats();
   if (!one.length && state.exploreTable === "stars") state.exploreTable = "units";
@@ -240,9 +253,8 @@ function exploreClick(event) {
     state.exploreSort = sort.dataset.exploreSort;
     redraw(event.currentTarget, renderExplorer);
   } else if (row && !state.exploreFilters.includes(row.dataset.explore)) {
-    state.exploreFilters.push(row.dataset.explore);
     state.exploreFind = "";
-    renderFilters();
+    keepFilter(row.dataset.explore);
   }
 }
 export function startExplorer() {

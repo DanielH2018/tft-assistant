@@ -1,7 +1,8 @@
 // A kept filter of the Explorer as the box draws it: its picture, its name, and a menu for each
 // thing the filter can narrow.
 
-import { exploreCondition, explorableUnits, phraseOf } from "js/explorer-filters.js";
+import { exploreCondition, phraseOf } from "js/explorer-filters.js";
+import { holderChosen, pickedUnits } from "js/explorer-holders.js";
 import { el, esc } from "js/html.js";
 import { renderFilters } from "js/filter-box.js";
 import { itemName, traitName, unitName } from "js/lookups.js";
@@ -19,9 +20,9 @@ function starMenu(index, { unit, stars }) {
   return menu(index, "stars", `Star level of ${unitName(unit)}`, stars, [["", "any ★"], ...levels.map((level) => [level, "★".repeat(level)])]);
 }
 function holderMenu(index, { item, unit }) {
-  const units = Object.keys(explorableUnits()).map((id) => [id, unitName(id)]);
-  units.sort((a, b) => a[1].localeCompare(b[1]));
-  return `<span class="note">on</span>${menu(index, "unit", `Unit that holds ${itemName(item)}`, unit, [["", "any unit"], ...units])}`;
+  const units = [...new Set([...pickedUnits(), ...(unit ? [unit] : [])])];
+  if (!units.length) return `<span class="note">on any unit</span>`;
+  return `<span class="note">on</span>${menu(index, "unit", `Unit that holds ${itemName(item)}`, unit, [["", "any unit"], ...units.map((id) => [id, unitName(id)])])}`;
 }
 function countMenu(index, { trait, at }) {
   const steps = snap().traits[trait].breakpoints;
@@ -48,6 +49,7 @@ export function startExplorerChips() {
     if (target.dataset.narrow === "unit") Object.assign(asked, { kind: target.value ? "holds" : "item", unit: target.value });
     else asked[target.dataset.narrow] = Number(target.value) || null;
     state.exploreFilters[at] = phraseOf(asked);
+    holderChosen(state.exploreFilters[at]);
     renderFilters();
   });
 }

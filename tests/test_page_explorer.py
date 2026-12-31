@@ -291,16 +291,149 @@ def test_a_filters_menus_narrow_it(explorer):
     expect_boards(explorer, [board for board in boards if fields(board, character_id="Brindle")])
     explorer.page.locator("#chips [data-remove]").click()
 
+    keep_filter(explorer, "cinder")
     keep_filter(explorer, "longshot")
-    menu("Unit that holds Longshot").select_option(label="Cinder")
-    expect_boards(explorer, [board for board in boards if any(unit.character_id == "Cinder" and holds(unit, "Longshot") for unit in board.units)])
+    fielding = [board for board in boards if fields(board, character_id="Cinder")]
     menu("Unit that holds Longshot").select_option("")
-    expect_boards(explorer, [board for board in boards if any(holds(unit, "Longshot") for unit in board.units)])
-    explorer.page.locator("#chips [data-remove]").click()
+    expect_boards(explorer, [board for board in fielding if any(holds(unit, "Longshot") for unit in board.units)])
+    menu("Unit that holds Longshot").select_option(label="Cinder")
+    expect_boards(explorer, [board for board in fielding if any(unit.character_id == "Cinder" and holds(unit, "Longshot") for unit in board.units)])
+    for _ in range(2):
+        explorer.page.locator("#chips [data-remove]").first.click()
 
     keep_filter(explorer, "storm")
     menu("Units of Storm").select_option("4")
     expect_boards(explorer, [board for board in boards if board.riot_traits.get("Storm") and board.riot_traits["Storm"].units >= 4])
+
+
+def holder_menu(app, item):
+    return app.page.get_by_label(f"Unit that holds {item}")
+
+
+def drop_filter(app, name):
+    app.page.locator("#chips .filter-chip", has_text=re.compile(f"^{re.escape(name)}")).locator("[data-remove]").click()
+
+
+def delta(boards, unit, item):
+    """The average placement of the boards where the unit holds the item, less that of the others."""
+    places = {True: [], False: []}
+    for board in boards:
+        places[any(fielded.character_id == unit and holds(fielded, item) for fielded in board.units)].append(board.placement)
+    return sum(places[True]) / len(places[True]) - sum(places[False]) / len(places[False])
+
+
+@pytest.mark.parametrize(("item", "helped"), [("Longshot", "Cinder"), ("Keen Edge", "Nix (Ember)")])
+def test_a_picked_item_starts_on_the_picked_unit_with_the_best_delta(explorer, item, helped):
+    picked = ["Cinder", "Nix (Ember)"]
+    both = [board for board in explorer.site.boards[0] if set(picked) <= {unit.character_id for unit in board.units}]
+    assert min(picked, key=lambda unit: delta(both, unit, item)) == helped
+    for unit in picked:
+        row(explorer, "Units", unit).click()
+
+    keep_filter(explorer, item)
+
+    expect(holder_menu(explorer, item)).to_have_value(helped)
+    expect(holder_menu(explorer, item).locator("option")).to_have_text(["any unit", *picked])
+    expect_boards(explorer, [board for board in both if any(unit.character_id == helped and holds(unit, item) for unit in board.units)])
+
+
+def test_an_item_picked_first_is_on_any_unit_until_a_unit_is_picked(explorer):
+    keep_filter(explorer, "longshot")
+    expect(explorer.page.locator("#chips .filter-chip")).to_have_text([re.compile("^Longshoton any unit")])
+    expect(holder_menu(explorer, "Longshot")).to_have_count(0)
+
+    keep_filter(explorer, "pip")
+    expect(holder_menu(explorer, "Longshot")).to_have_value("Pip")
+
+    keep_filter(explorer, "cinder")
+    expect(holder_menu(explorer, "Longshot")).to_have_value("Pip")
+
+
+def test_an_item_leaves_a_unit_whose_filter_is_removed(explorer):
+    for text in ("pip", "cinder", "longshot"):
+        keep_filter(explorer, text)
+    expect(holder_menu(explorer, "Longshot")).to_have_value("Cinder")
+
+    drop_filter(explorer, "Cinder")
+    expect(holder_menu(explorer, "Longshot")).to_have_value("Pip")
+
+    drop_filter(explorer, "Pip")
+    expect_boards(explorer, [board for board in explorer.site.boards[0] if any(holds(unit, "Longshot") for unit in board.units)])
+
+
+@pytest.mark.parametrize("chosen", ["", "Pip"])
+def test_a_holder_the_reader_chose_stays(explorer, chosen):
+    for text in ("pip", "cinder", "longshot"):
+        keep_filter(explorer, text)
+    holder_menu(explorer, "Longshot").select_option(chosen)
+
+    keep_filter(explorer, "flint")
+    drop_filter(explorer, "Pip")
+
+    expect(holder_menu(explorer, "Longshot")).to_have_value(chosen)
+
+
+@pytest.mark.parametrize(("minimum", "holder"), [("20", "Pip"), ("100", "Brindle")])
+def test_a_unit_on_fewer_boards_than_the_minimum_sample_comes_after_the_others(explorer, minimum, holder):
+    """Longshot helps Pip more than Brindle, on 49 of the boards with both."""
+    explorer.page.get_by_label("Minimum sample size").select_option(minimum)
+    for text in ("brindle", "pip", "longshot"):
+        keep_filter(explorer, text)
+
+    expect(holder_menu(explorer, "Longshot")).to_have_value(holder)
+
+
+def test_of_units_with_the_same_delta_the_one_on_more_boards_holds_the_item(app, tmp_path):
+    level = [replace(board, placement=4) for board in app.site.boards[0]]
+    planted = tmp_path / write(level, app.live, tmp_path)["explorer"]
+    app.page.route("**/explorer/*", lambda route: route.fulfill(path=planted))
+    app.tab("Explorer")
+
+    for text in ("pip", "cinder", "longshot"):
+        keep_filter(app, text)
+
+    expect(holder_menu(app, "Longshot")).to_have_value("Cinder")
+
+
+def test_a_typed_holder_that_is_not_a_filter_stays_and_is_in_the_menu(explorer):
+    keep_filter(explorer, "pip")
+    keep_filter(explorer, "cinder: longshot")
+
+    expect(holder_menu(explorer, "Longshot")).to_have_value("Cinder")
+    expect(holder_menu(explorer, "Longshot").locator("option")).to_have_text(["any unit", "Pip", "Cinder"])
+
+
+def test_a_unit_picked_at_a_star_level_holds_the_item_at_any_level(explorer):
+    keep_filter(explorer, "3 star brindle")
+    keep_filter(explorer, "longshot")
+
+    expect(holder_menu(explorer, "Longshot")).to_have_value("Brindle")
+    expect(explorer.page.get_by_label("Star level of Brindle")).to_have_count(2)
+    expect(explorer.page.get_by_label("Star level of Brindle").last).to_have_value("")
+
+
+def test_an_address_with_an_item_on_any_unit_opens_as_it_was_saved(app):
+    app.page.goto(f"{app.address}/?view=explorer&f=Cinder&f=Longshot")
+    kept = [board for board in app.site.boards[0] if any(unit.character_id == "Cinder" for unit in board.units)]
+
+    expect_boards(app, [board for board in kept if any(holds(unit, "Longshot") for unit in board.units)])
+    keep_filter(app, "pip")
+    expect(holder_menu(app, "Longshot")).to_have_value("")
+
+
+def test_an_item_picked_before_the_boards_load_gets_its_holder_when_they_do(app):
+    waiting = []
+    app.page.route("**/explorer/*", waiting.append)
+    app.tab("Explorer")
+    keep_filter(app, "cinder")
+    keep_filter(app, "longshot")
+    expect(holder_menu(app, "Longshot")).to_have_value("")
+
+    waiting[0].continue_()
+
+    expect(holder_menu(app, "Longshot")).to_have_value("Cinder")
+    app.page.go_back()
+    expect(app.page.locator("#chips .filter-chip")).to_have_text([re.compile("^Cinder")])
 
 
 def test_the_empty_box_lists_every_name_when_it_is_clicked_and_closes_once_one_is_taken(explorer):

@@ -16,14 +16,15 @@ export function readAddress() {
 }
 
 // Writes what the page shows into the address. A changed filter is a step the back button undoes;
-// a change of tab is not, and neither is a change to the board, which has its own Undo.
-export function keepAddress() {
+// a change of tab is not, and neither is a change to the board, which has its own Undo. `undoable` is
+// false for a filter the page changed by itself.
+export function keepAddress(undoable) {
   if (location.protocol === "file:") return;
   const names = { explorer: () => state.exploreFilters.map((filter) => ["f", filter]), planner: boardAsked }[state.view];
   const asks = names ? new URLSearchParams([["view", state.view], ...names()]).toString() : "";
   const shown = new URLSearchParams(location.search);
   if (asks === shown.toString()) return;
   const address = location.pathname + (asks && `?${asks}`);
-  if (state.view === "explorer" && shown.get("view") === "explorer") history.pushState(place(), "", address);
+  if (undoable && state.view === "explorer" && shown.get("view") === "explorer") history.pushState(place(), "", address);
   else history.replaceState(history.state, "", address);
 }
