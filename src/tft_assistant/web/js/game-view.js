@@ -1,7 +1,9 @@
 // The game view: one comp at a glance, in a window of its own beside a running game. It shows what
 // the reader chose before the game, and nothing in it follows the game.
 
+import { keepAddress } from "js/address.js";
 import { hexRows } from "js/boards.js";
+import { compsPassing, isListed } from "js/comp-list.js";
 import { flexHtml } from "js/comp-page.js";
 import { earlyLines, earlyTiles, EARLY_STAGES, ownEarly } from "js/early-boards.js";
 import { nameOf } from "js/edits.js";
@@ -9,6 +11,7 @@ import { el, esc, redraw, tipOf } from "js/html.js";
 import { hasTeamCodes, itemName, openedComp } from "js/lookups.js";
 import { planLines } from "js/notes.js";
 import { onPhone, openPage } from "js/phone.js";
+import { pinHtml, pinnedComps } from "js/pins.js";
 import { placesOf } from "js/positions.js";
 import { savedBoards } from "js/saved-boards.js";
 import { state } from "js/state.js";
@@ -17,8 +20,9 @@ import { itemIcon, tierMark, unitTile, unitTip } from "js/tiles.js";
 import { render, setView } from "js/views.js";
 
 // A narrow window shows one level and one stage at a time: the ones clicked last. `gameLine` is which
-// of the comp's ways through the early levels the boards follow.
-Object.assign(state, { gameLevel: null, gameStage: null, gameLine: 0 });
+// of the comp's ways through the early levels the boards follow. `gameFind` is what the reader typed to
+// find a comp, and null while the list of comps is closed.
+Object.assign(state, { gameLevel: null, gameStage: null, gameLine: 0, gameFind: null });
 
 const WINDOW = "popup,width=1200,height=900";
 // Opens the open comp's game view. A browser keeps one window of this name, so another comp's game view
@@ -82,13 +86,26 @@ function planHtml(comp) {
   return list(others) + (cells.length ? `<div>${cellsHtml("stage", cells, state.gameStage)}</div>` : "");
 }
 
+const compButton = (comp) => `<button class="plays ${comp.id === state.comp ? "on" : ""}" data-game-comp="${comp.id}">${tierMark(comp)}${esc(nameOf(comp))}</button>`;
+// The pinned comps, and the list that finds any other. A reader who pinned none learns how.
+function switcherHtml() {
+  const pins = pinnedComps();
+  const open = state.gameFind !== null;
+  const found = open ? compsPassing([state.gameFind]).filter((comp) => state.gameFind || isListed(comp)) : [];
+  return `<nav><span id="game-pins" ${tipOf("The comps you pinned. The keys 1 to 9 open them.")}>${pins.map(compButton).join("")}</span>
+      ${pins.length ? "" : `<span class="note">Pin the comps you may play, and they stand here.</span>`}
+      <button class="${open ? "on" : ""}" aria-expanded="${open}" data-game-all>All comps</button></nav>
+    ${open ? `<div class="game-all"><input id="game-find" type="search" placeholder="name, unit, trait or item" autocomplete="off" value="${esc(state.gameFind)}">${found.map(compButton).join("") || `<span class="note">No comp matches.</span>`}</div>` : ""}`;
+}
+
 const part = (name, title, content, more = "") => `<div class="game-part" data-part="${name}"><h2>${title}${more}</h2>${content}</div>`;
 function gameHtml(comp) {
   const lines = earlyLines(comp);
   const ways = lines.length > 1 ? `<span class="stat-kinds" ${tipOf("Ways through the early levels. The comp's page says how they are derived.")}>${lines.map((_, at) => choice("line", at, `Way ${at + 1}`, at === (lines[state.gameLine] ? state.gameLine : 0))).join("")}</span>` : "";
   const take = comp.take.map((id) => `<span class="game-take">${itemIcon(id)}${esc(itemName(id))}</span>`).join("");
   const places = hexRows(placesOf(comp), { named: true, kit: heldBy(comp), more: (_, id) => (id ? unitTip(id) : "") });
-  return `<header>${tierMark(comp)}<h1>${esc(nameOf(comp))}</h1><span class="note">${esc(comp.style)}</span>
+  return `${switcherHtml()}
+    <header>${tierMark(comp)}<h1>${esc(nameOf(comp))}</h1>${pinHtml(comp)}<span class="note">${esc(comp.style)}</span>
       ${hasTeamCodes() ? `<button data-game-copy ${tipOf("Paste it into the game's Team Planner, which can then mark these units in your shop.")}>Copy team code</button>` : ""}
       <button data-game-leave>Full page</button></header>
     ${part("team", "Team", `<div class="row">${teamHtml(comp)}</div>`)}
@@ -108,13 +125,23 @@ export function startGameView() {
   el("game").addEventListener("click", (event) => {
     const button = event.target.closest("button, [data-flex]");
     if (!button) return;
-    const { flex, gameLevel, gameStage, gameLine } = button.dataset;
+    const { flex, gameLevel, gameStage, gameLine, gameComp } = button.dataset;
     if (button.matches("[data-game-leave]")) return openPage(() => setView("comps"));
     if (button.matches("[data-game-copy]")) return copyFrom(button, teamCode(openedComp()));
+    if (button.matches("[data-game-all]")) state.gameFind = state.gameFind === null ? "" : null;
+    if (gameComp) {
+      Object.assign(state, { comp: gameComp, gameLine: 0, gameFind: null });
+      keepAddress();
+    }
     if (flex) togglePick(openedComp(), flex);
     if (gameLevel) state.gameLevel = gameLevel;
     if (gameStage) state.gameStage = gameStage;
     if (gameLine) state.gameLine = Number(gameLine);
+    render();
+    if (button.matches("[data-game-all]")) el("game-find")?.focus();
+  });
+  el("game").addEventListener("input", (event) => {
+    state.gameFind = event.target.value;
     render();
   });
 }

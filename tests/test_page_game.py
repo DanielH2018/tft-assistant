@@ -180,3 +180,64 @@ def test_an_address_with_a_comp_the_live_patch_lacks_shows_it_from_the_last_patc
         ).count(gone)
         == 0
     )
+
+
+def pin(app, *names):
+    for name in names:
+        row = app.rows.filter(has_text=name)
+        row.hover()
+        row.get_by_role("button", name=f"Pin {name}").click()
+
+
+def test_a_pin_leaves_the_open_comp_alone_survives_a_reload_and_comes_off(app):
+    app.open_comp("Ember Cinder")
+    pin(app, "Tide Riptide")
+    expect(app.detail.locator("h1")).to_contain_text("Ember Cinder")
+
+    app.load()
+    row = app.rows.filter(has_text="Tide Riptide")
+    unpin = row.get_by_role("button", name="Unpin Tide Riptide")
+    expect(unpin).to_be_visible()
+    unpin.click()
+
+    expect(app.page.locator("#comps .pin.on")).to_have_count(0)
+
+
+def test_a_click_or_a_number_key_switches_between_the_pinned_comps(app):
+    pin(app, "Tide Riptide", "Ember Cinder")
+    open_game(app, "Ember Cinder")
+    pins = app.page.locator("#game-pins button")
+    expect(pins).to_contain_text(["Tide Riptide", "Ember Cinder"])
+
+    pins.first.click()
+    expect(app.page.locator("#game h1")).to_have_text("Tide Riptide")
+    assert app.page.url.endswith(app.comp("Tide Riptide")["id"])
+
+    app.page.keyboard.press("2")
+    expect(app.page.locator("#game h1")).to_have_text("Ember Cinder")
+
+
+def test_a_comp_pinned_on_the_page_shows_in_the_open_game_view(app):
+    with app.page.expect_popup() as opened:
+        app.page.get_by_role("button", name="Game view").click()
+    pins = opened.value.locator("#game-pins button")
+    expect(opened.value.locator("#game")).to_contain_text("Pin the comps")
+
+    pin(app, "Grove Brindle")
+
+    expect(pins).to_contain_text(["Grove Brindle"])
+
+
+def test_the_list_of_all_comps_finds_one_by_a_unit_and_opens_it(app):
+    open_game(app, "Ember Cinder")
+    app.page.get_by_role("button", name="All comps").click()
+    found = app.page.locator(".game-all button")
+    expect(found).to_have_count(4)
+
+    app.page.keyboard.type("riptide")
+
+    expect(found).to_contain_text(["Tide Riptide"])
+    expect(app.page.locator("#game h1")).to_have_text("Ember Cinder")
+    found.click()
+    expect(app.page.locator("#game h1")).to_have_text("Tide Riptide")
+    expect(found).to_have_count(0)

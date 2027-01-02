@@ -332,6 +332,8 @@ tabs, and at its usual size nothing scrolls.
   clicks the level and the stage, and nothing moves by itself.
 - **It offers no way to enter a live board.** Riot's words do not settle whether that counts as the game
   state, so the planner and the Explorer stay out of it.
+- **Pinned comps stand along its top,** one click or one number key each. The reader pins them on the list or
+  on a comp's page, and the browser keeps the pins. "All comps" finds any other comp, in the list's own order.
 - **The address names the comp,** so the window survives a reload. The browser keeps one such window, and
   the button on another comp's page changes what it shows.
 - **A narrow window shows one level and one stage at a time.** A phone opens it in the page's place.
@@ -346,7 +348,7 @@ tabs, and at its usual size nothing scrolls.
   last block of `style.css` hold the same size.
 - **Figures that are not read during a game go in hover cards,** and so do explanations.
 - **Every click also works by keyboard** (`js/keys.js`). The keys 1 to 5 open the tabs, and `/` goes to
-  the search box.
+  the search box. In the game view, 1 to 9 open the pinned comps.
 - **Nothing is hidden without saying so.** Comps under 1% play rate are behind a switch that counts them.
 - **The build copies icons beside the page,** named by their content, so a browser keeps them for a
   year. An icon it cannot download keeps its address at the source.

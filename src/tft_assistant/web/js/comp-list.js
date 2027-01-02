@@ -10,6 +10,7 @@ import { keep, kept } from "js/kept.js";
 import { fitNames } from "js/layout.js";
 import { augmentOf, builtBy, fieldedBy, fullBoardRule, fullBoards, itemName, traitName, unitOf } from "js/lookups.js";
 import { openPage } from "js/phone.js";
+import { pinHtml } from "js/pins.js";
 import { arrowHtml, isSortedBy, sortBy, turned } from "js/sorting.js";
 import { snap, state } from "js/state.js";
 import { itemIcon, tierMark, unitTile } from "js/tiles.js";
@@ -23,11 +24,11 @@ function searchedNames(comp) {
   return names.map((name) => name.toLowerCase());
 }
 
-// A filter that is part of one name, such as "fae emblem", lists the comps with that name. Any
-// other filter lists the comps that hold every one of its words somewhere. The list shows the
-// comps that pass every kept filter and the one being typed.
-export function visibleComps() {
-  const filters = [...state.filters, state.filter].map((filter) => filter.trim().toLowerCase()).filter(Boolean);
+// The comps that pass every one of these filters, in the list's order. A filter that is part of one
+// name, such as "fae emblem", passes the comps with that name. Any other passes the comps that hold
+// every one of its words somewhere.
+export function compsPassing(texts) {
+  const filters = texts.map((filter) => filter.trim().toLowerCase()).filter(Boolean);
   const comps = snap().comps.map((comp) => [comp, filters.length ? searchedNames(comp) : []]);
   const passing = (phrase) => {
     const words = phrase.split(/\s+/);
@@ -40,6 +41,8 @@ export function visibleComps() {
     .map(([comp]) => comp)
     .sort(turned("comps", SORTS[state.sorts.comps.by]));
 }
+// The list shows the comps that pass the kept filters and the one being typed.
+export const visibleComps = () => compsPassing([...state.filters, state.filter]);
 
 // The list leaves out the comps few boards play, until its first switch asks for them. A comp of
 // 0.3% of boards can read as the best on the list from sixty boards.
@@ -105,7 +108,7 @@ export function renderComps() {
   el("comps").innerHTML = listed
     .map(
       (comp) => `<li data-id="${comp.id}" class="comp-row ${comp.id === state.comp ? "selected" : ""}">
-        <span class="c-tier">${tierMark(comp)}</span>
+        <span class="c-tier">${tierMark(comp)}${pinHtml(comp)}</span>
         <span class="c-name">${comp.subcomps.length ? `<button class="expand" data-expand="${comp.id}" title="${isExpanded(comp) ? "Hide" : "List"} its subcomps">${isExpanded(comp) ? "▾" : "▸"}</button>` : `<span class="no-subs"></span>`}${esc(nameOf(comp))}</span>
         <span class="c-level">${comp.roll_level}</span>
         <span class="c-core">${comp.core.map((id) => unitTile(id, "s", { threeStar: comp.three_stars.includes(id) })).join("")}</span>
@@ -188,6 +191,7 @@ export function startCompList() {
     render();
   });
   el("comps").addEventListener("click", (event) => {
+    if (event.target.closest("[data-pin]")) return;
     const mark = event.target.closest("[data-expand]");
     if (mark) {
       if (!state.flipped.delete(mark.dataset.expand)) state.flipped.add(mark.dataset.expand);
