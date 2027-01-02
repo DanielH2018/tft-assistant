@@ -2,7 +2,10 @@
 
 import { readAddress } from "js/address.js";
 import { isListed, renderComps, visibleComps } from "js/comp-list.js";
+import { loadProblem } from "js/edits.js";
 import { renderExplorer } from "js/explorer.js";
+import { retryBoards } from "js/explorer-boards.js";
+import { settleHolders } from "js/explorer-holders.js";
 import { hoursAgo } from "js/figures.js";
 import { filterKeys, renderFilters } from "js/filter-box.js";
 import { capitalised, el, esc, pct } from "js/html.js";
@@ -41,6 +44,7 @@ export function setView(view) {
   if (state.tables) localStorage.setItem(TABLES, state.tables);
   showList();
   el("filter").value = state[filterKeys()[1]];
+  retryBoards();
   renderFilters();
   if (shownView() !== left) el("detail").scrollTop = tops.get(shownView()) || 0;
 }
@@ -50,7 +54,9 @@ export function startViews() {
   el("selection").innerHTML = SNAPSHOTS.map((s, index) => `<option value="${index}">${esc(s.label)}</option>`).join("");
   el("selection").addEventListener("change", (event) => {
     state.snapshot = Number(event.target.value);
-    render();
+    // The other patch can lack what a filter names, or give an item another holder.
+    if (state.view === "explorer") settleHolders();
+    renderFilters({ undoable: false });
   });
   el("tabs").addEventListener("click", (event) => {
     const tab = event.target.closest("[data-view]");
@@ -74,7 +80,7 @@ export function render() {
   const ranks = (s.below_master || []).map(([platform, tier]) => `${capitalised(tier.split(" ")[0])} ${tier.split(" ")[1] || ""} on ${platform.toUpperCase()}`.replace("  ", " "));
   const floor = ranks.length ? ` · ranks down to ${ranks.join(", ")}` : "";
   el("version").textContent = s.version ? `v${s.version}` : "";
-  el("health").textContent = `${s.boards.toLocaleString()} boards · ${pct(s.unclassified)} unclassified · ${age}${floor}`;
+  el("health").innerHTML = `${loadProblem && `<span class="lost">${esc(loadProblem)}</span> `}${s.boards.toLocaleString()} boards · ${pct(s.unclassified)} unclassified · ${age}${floor}`;
   el("health").title = ranks.length ? "The latest crawl found too few players in Master and above, so it read lower ranks too." : "";
   // Every view has an open comp, the one the comps tab shows: a click that opens a comp from
   // another tab changes it and goes there. A comp the list leaves out opens by itself only when a

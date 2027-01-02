@@ -12,11 +12,13 @@ import { setView } from "js/views.js";
 // The reader builds a board from the roster. The board is "row,column" → unit.
 const PLANNER = "tft-assistant.planner";
 const plannerKey = () => `${PLANNER}.${snap().selection.set}`;
+// Whether the open patch has a thing of this name. A name can come from an address, so "constructor" is none.
+const has = (table, name) => Object.hasOwn(snap()[table], name);
 export function plannerBoard() {
   try {
     const kept = JSON.parse(localStorage.getItem(plannerKey()) || "{}");
     const board = {};
-    for (const hex of HEXES) if (kept && snap().units[kept[hex]]) board[hex] = kept[hex];
+    for (const hex of HEXES) if (kept && has("units", kept[hex])) board[hex] = kept[hex];
     return board;
   } catch {
     return {};
@@ -33,7 +35,7 @@ function kitFor(units, given) {
   for (const id of units) {
     const { stars, items } = (given || {})[id] || BARE;
     const level = STAR_LEVELS.includes(stars) ? stars : ASSUMED_STARS;
-    const held = (Array.isArray(items) ? items : []).filter((item) => snap().items[item]).slice(0, UNIT_ITEMS);
+    const held = (Array.isArray(items) ? items : []).filter((item) => has("items", item)).slice(0, UNIT_ITEMS);
     if (level !== ASSUMED_STARS || held.length) kit[id] = { stars: level, items: held };
   }
   return kit;
@@ -46,8 +48,8 @@ export function plannerKit() {
   }
 }
 export const kitOf = (id) => plannerKit()[id] || BARE;
-function keepKit(id, has) {
-  change(() => localStorage.setItem(kitKey(), JSON.stringify({ ...plannerKit(), [id]: has })));
+function keepKit(id, kit) {
+  change(() => localStorage.setItem(kitKey(), JSON.stringify({ ...plannerKit(), [id]: kit })));
   renderPlanner();
 }
 export const setStars = (id, stars) => keepKit(id, { ...kitOf(id), stars });
@@ -78,6 +80,8 @@ function change(write) {
   const kit = plannerKit();
   if (Object.keys(kit).length) localStorage.setItem(kitKey(), JSON.stringify(kit));
   else localStorage.removeItem(kitKey());
+  // A patch that lacks the comp cannot tell whether the board still holds it.
+  if (compOf(localStorage.getItem(compKey())) && !plannedComp(Object.values(plannerBoard()))) localStorage.removeItem(compKey());
   if (JSON.stringify(before) !== JSON.stringify(kept())) past.set(plannerKey(), [...(past.get(plannerKey()) || []), before]);
 }
 export function undoPlanner() {
@@ -102,9 +106,7 @@ export const COMP_PART = 0.75;
 export function plannedComp(units) {
   const comp = compOf(localStorage.getItem(compKey()));
   const held = comp ? comp.core.filter((id) => units.includes(id)).length / comp.core.length : 0;
-  if (held >= COMP_PART) return comp;
-  localStorage.removeItem(compKey());
-  return null;
+  return held >= COMP_PART ? comp : null;
 }
 // Puts units on the board beside what is there. The comp they make, if any, becomes the board's comp, and
 // the units it adds come with what they have in it.
@@ -151,7 +153,7 @@ export function openAsked(asked) {
   const kit = {};
   for (const [place, id, stars, ...items] of asked.getAll("u").map((part) => part.split("."))) {
     const hex = [...place].join(",");
-    if (!HEXES.includes(hex) || !snap().units[id] || Object.values(units).includes(id)) continue;
+    if (!HEXES.includes(hex) || !has("units", id) || Object.values(units).includes(id)) continue;
     units[hex] = id;
     kit[id] = { stars: Number(stars), items };
   }
@@ -187,7 +189,7 @@ export function plannerEmblems() {
     const kept = JSON.parse(localStorage.getItem(emblemKey()) || "{}");
     return Object.fromEntries(
       Object.entries(kept || {})
-        .filter(([trait, count]) => snap().traits[trait] && count > 0)
+        .filter(([trait, count]) => has("traits", trait) && count > 0)
         .map(([trait]) => [trait, 1]),
     );
   } catch {
@@ -215,7 +217,7 @@ const selectedKey = () => `${plannerKey()}.items`;
 export function plannerItems() {
   try {
     const kept = JSON.parse(localStorage.getItem(selectedKey()) || "[]");
-    return Array.isArray(kept) ? kept.filter((item) => snap().items[item]) : [];
+    return Array.isArray(kept) ? kept.filter((item) => has("items", item)) : [];
   } catch {
     return [];
   }

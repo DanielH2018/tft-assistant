@@ -157,17 +157,15 @@ export function renderExplorer() {
   const boards = loadedBoards();
   const conditions = [...state.exploreFilters, state.exploreFilter].map(exploreCondition).filter(Boolean);
   const help = "Click the box and pick a unit, a trait or an item, or type a filter and press Enter. A filter's menus narrow it: a star level, the unit that holds an item, or a trait's count. An item starts on the unit in the filters whose delta with it is best. A typed filter is one of:\na unit: sivir\nan item: infinity edge\na trait, with a count if you want one: elderwood, 4 elderwood\na level: level 8\na unit at a star level: 3 star sivir\na unit that holds an item: sivir: infinity edge\nEvery filter has to pass. A click on a row adds it as a filter, and a click on a column sorts by it.";
-  const shell = (body) => `<div id="sheet"><header><h1><span class="explore-title">Explorer</span> <span class="info" tabindex="0" ${tipOf(help)}>i</span></h1></header>${body}</div>`;
+  const shell = (body, above = "") => `<div id="sheet"><header><h1><span class="explore-title">Explorer</span> <span class="info" tabindex="0" ${tipOf(help)}>i</span></h1></header>${above}${body}</div>`;
   const failed = explored.get(s.explorer) === "failed";
   const counts = conditions.length > 0 || state.exploreSplit;
-  if (failed || !s.explorer || (counts && !boards)) {
-    const why = !s.explorer
-      ? "This page was built without its boards."
-      : failed
-        ? location.protocol === "file:"
-          ? "The boards did not load. A page opened from a file cannot load them: the explorer needs the page's server."
-          : "The boards did not load. Reload the page: a newer build may have replaced them."
-        : "Loading the boards…";
+  const lost =
+    location.protocol === "file:"
+      ? "The boards did not load. A page opened from a file cannot load them: filters need the page's server."
+      : "The boards did not load, so no filter works. Open the tab again to try again, or reload the page: a newer build may have replaced them.";
+  if (!s.explorer || (counts && !boards)) {
+    const why = !s.explorer ? "This page was built without its boards." : failed ? lost : "Loading the boards…";
     el("explore").innerHTML = "";
     el("detail").innerHTML = shell(`<p class="empty">${why}</p>`);
     return;
@@ -226,7 +224,7 @@ export function renderExplorer() {
         ${exploreTable({ key: "traits", title: "Traits", counts: traits, total: all, name: traitText, show: (key) => `${traitIcon(key)}<span class="trait-name">${esc(traitText(key))}</span>`, ask: traitText })}
       </div></div>`
     : `<p class="empty">Remove a filter to see boards.</p>`;
-  el("detail").innerHTML = shell(tables);
+  el("detail").innerHTML = shell(tables, failed ? `<p class="lost">${lost}</p>` : "");
   fitWidth();
 }
 

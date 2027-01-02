@@ -25,17 +25,34 @@ const seenOf = (key) => seen.get(key) || [""];
 // Whether the server may hold a text for the field, whatever the screen shows.
 export const mayHold = (compId, field) => seenOf(keyOf(compId, field)).some(Boolean);
 
+// Why the page has no edits yet, for the line under the list; empty when it has them, or when no server
+// keeps any: a page opened from a file, or one on a server that has only files.
+export let loadProblem = "";
+const RETRY = 3_000;
+async function askForEdits() {
+  const reply = await fetch(editsOf(), { signal: AbortSignal.timeout(TIMEOUT) });
+  if (!reply.ok && reply.status !== 404) throw new Error(`the server answered ${reply.status}`);
+  return reply.ok ? reply.json() : null;
+}
 export function loadEdits() {
-  fetch(editsOf())
-    .then((reply) => (reply.ok ? reply.json() : null))
-    .then((found) => {
-      if (!found) return;
+  if (location.protocol === "file:") return;
+  askForEdits().then(
+    (found) => {
+      const failed = loadProblem;
+      loadProblem = "";
+      if (!found) return failed && render();
       for (const [compId, fields] of Object.entries(found)) for (const [field, text] of Object.entries(fields)) seen.set(keyOf(compId, field), [text]);
       edits = found;
       addEventListener("pagehide", sendWaiting);
       render();
-    })
-    .catch(() => {});
+    },
+    () => {
+      setTimeout(loadEdits, RETRY);
+      if (loadProblem) return;
+      loadProblem = "Your notes and names did not load. The page keeps trying.";
+      render();
+    },
+  );
 }
 
 // Why the last save of a field failed, as the line the page shows beside it; empty when it did not.
@@ -141,7 +158,11 @@ async function send(save) {
     const reply = await coming;
     if (reply.ok) held = fields;
     else if (reply.status === 409) held = await reply.json();
-    else problem = `the server answered ${reply.status}`;
+    else {
+      problem = `the server answered ${reply.status}`;
+      // The server says what is wrong with a text it does not take.
+      if (reply.status === 400) problem = (await reply.json()).error || problem;
+    }
   } catch {
     // `problem` says it already.
   }

@@ -256,7 +256,22 @@ def test_the_page_says_when_the_boards_do_not_load(app):
 
     app.tab("Explorer")
 
-    expect(app.detail).to_contain_text("The boards did not load. Reload the page")
+    expect(app.detail).to_contain_text("The boards did not load")
+    expect(row(app, "Units", "Cinder")).to_be_visible()
+
+
+def test_boards_that_did_not_load_are_asked_for_again_when_a_tab_opens(app):
+    app.page.route("**/explorer/*", lambda route: route.fulfill(status=502))
+    app.tab("Explorer")
+    expect(app.detail).to_contain_text("The boards did not load")
+    app.page.unroute("**/explorer/*")
+
+    app.tab("Comps")
+    app.tab("Explorer")
+
+    keep_filter(app, "level 9")
+    expect_boards(app, [board for board in app.site.boards[0] if board.level == 9])
+    expect(app.detail).not_to_contain_text("The boards did not load")
 
 
 def test_the_page_tallies_filtered_boards_as_the_build_tallies_every_board(explorer, tmp_path):
@@ -393,6 +408,26 @@ def test_of_units_with_the_same_delta_the_one_on_more_boards_holds_the_item(app,
         keep_filter(app, text)
 
     expect(holder_menu(app, "Longshot")).to_have_value("Cinder")
+
+
+def test_an_item_no_picked_unit_holds_on_one_patch_gets_its_holder_on_the_other(explorer):
+    patch = lambda label: explorer.page.locator("#selection").select_option(label=label)
+    tempest_holds = [
+        [board for board in boards if any(unit.character_id == "Tempest" and holds(unit, "Keen Edge") for unit in board.units)]
+        for boards in explorer.site.boards
+    ]
+    assert tempest_holds[0] and not tempest_holds[1]
+    keep_filter(explorer, "tempest")
+    expect(explorer.page.locator("#explore .big")).to_be_visible()
+
+    patch("Patch 99.1")
+    keep_filter(explorer, "keen edge")
+    expect(explorer.page.locator("#explore .big")).to_be_visible()
+    expect(holder_menu(explorer, "Keen Edge")).to_have_value("")
+    patch("Patch 99.2")
+
+    expect(holder_menu(explorer, "Keen Edge")).to_have_value("Tempest")
+    expect_boards(explorer, tempest_holds[0])
 
 
 def test_a_typed_holder_that_is_not_a_filter_stays_and_is_in_the_menu(explorer):

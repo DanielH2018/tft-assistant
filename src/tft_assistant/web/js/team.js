@@ -38,7 +38,7 @@ export function teamUnits(comp) {
 export const TEAM_PLACES = 10;
 export const teamCode = (comp) => teamCodeOf(teamUnits(comp));
 
-export async function copyText(text) {
+async function copyText(text) {
   try {
     await navigator.clipboard.writeText(text);
   } catch {
@@ -49,6 +49,14 @@ export async function copyText(text) {
     document.execCommand("copy");
     area.remove();
   }
+}
+
+// Copies a text for a button, which says so for a moment.
+export async function copyFrom(button, text) {
+  await copyText(text);
+  button.dataset.label ??= button.textContent;
+  button.textContent = "Copied";
+  setTimeout(() => (button.textContent = button.dataset.label), 1500);
 }
 
 export function teamCodeOf(units) {

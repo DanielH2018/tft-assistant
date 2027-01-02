@@ -951,7 +951,8 @@ around by Riot's own ids, which are the ids the set's data uses.
 
 On the page a comp shows its guide's augments until the reader chooses their own. The first
 change copies the guide's list into the reader's edit with that change made, so the reader's
-list starts from the guide's. "Use the guide's", beside the augments, drops the reader's list. The comp list's
+list starts from the guide's. A reader who takes every augment off has none there, and only "Use the
+guide's", beside the augments, drops the reader's list. The comp list's
 filter and the augments of the Tables tab read whichever list shows.
 
 The guide's advice is the first of the comp's notes: its tips, a line for each of Stage 2, 3
@@ -1236,8 +1237,9 @@ level, units, stars, items and active traits, about 13 bytes a board, and nothin
 160,000 boards are 2.1 MB. The page holds the tables of every board, which the build counts, so the tab
 opens at once. It loads the file behind them, and a filter waits for it. The file is named by its content, so
 two selections of the same matches share one and a browser keeps it. A file goes a day after the
-last build that named it, so a page opened before a newer build still loads its boards. A page
-opened from a file cannot load it, and says so. The other choice was a query in the API. It would have put the
+last build that named it, so a page opened before a newer build still loads its boards. When the file
+does not load, the tab says so above the tables of every board, and the page asks for it again when a
+tab opens. A page opened from a file cannot load it. The other choice was a query in the API. It would have put the
 match store's memory in the server that otherwise serves files and a small edit store.
 
 A filter is a unit, an item, a trait (`4 elderwood` asks for that count), `level 8`, or

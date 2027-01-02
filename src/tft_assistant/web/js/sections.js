@@ -8,7 +8,14 @@ import { render } from "js/views.js";
 // The browser keeps the names of the folded sections, and of the opened ones among those that start folded.
 const FOLDED = "tft-assistant.folded-sections";
 const OPENED = "open ";
-const kept = new Set(JSON.parse(localStorage.getItem(FOLDED) || "[]"));
+function keptFolds() {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(FOLDED) || "[]"));
+  } catch {
+    return new Set();
+  }
+}
+const kept = keptFolds();
 // `width` says how a section shares a row with its neighbours. A section takes the width of its
 // content laid on one line. "wraps" and "half" mark a section whose content wraps, so its content
 // has no width of its own: it asks for a fixed width and takes what is left of the row.

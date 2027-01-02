@@ -233,7 +233,7 @@ h1 .augment-icon { width: 36px; height: 36px; }
 .filter-chip img { flex: none; width: 20px; height: 20px; border-radius: 3px; margin: 1px 6px 1px -3px; }
 .filter-chip select { font: inherit; font-size: 12px; color: var(--text); background: var(--crust); border: 1px solid var(--surface1); border-radius: 4px; margin-left: 6px; padding: 0 2px; min-width: 40px; max-width: 130px; }
 .filter-chip .note { margin-left: 6px; }
-.explore-figures .unread { color: var(--red); }
+.explore-figures .unread, .lost { color: var(--red); }
 .filter-chip.unmatched { text-decoration: line-through; color: var(--red); }
 /* The three tables stand side by side where they fit, and need no buttons. With room for two, Units and Items
    do, both their buttons are lit, and Traits takes the place of both. A narrower page shows the one its
@@ -808,6 +808,7 @@ table.stats tbody tr.picked { background: var(--surface0); }
   body[data-view="explorer"] main header { height: 0; justify-content: flex-end; z-index: 1; }
   .explore-tabs [data-explore-table="stars"] { display: inline-block; }
   .explore-tables, #explore .explore-part { order: 4; margin: 0 12px; }
+  #sheet > .lost { order: 4; margin: 12px; }
   body:not([data-exploring="units"]) [data-table="units"], body:not([data-exploring="items"]) [data-table="items"],
   body:not([data-exploring="stars"]) [data-table="stars"] { display: none; }
   :is(.stats, .explore-table) :is(td, th) { position: static; padding-left: 3px; padding-right: 3px; }

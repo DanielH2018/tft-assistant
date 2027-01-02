@@ -18,7 +18,7 @@ import { boardHtml } from "js/positions.js";
 import { compBoardsHtml } from "js/saved-boards.js";
 import { section } from "js/sections.js";
 import { snap, state } from "js/state.js";
-import { copyText, pickedFlex, TEAM_PLACES, teamCode, teamUnits, togglePick } from "js/team.js";
+import { copyFrom, pickedFlex, TEAM_PLACES, teamCode, teamUnits, togglePick } from "js/team.js";
 import { itemIcon, traitCard, unitTile } from "js/tiles.js";
 
 const SHOWN_IN_A_GROUP = 9;
@@ -240,11 +240,7 @@ export function startCompPage() {
     } else if (event.target.closest("#open-planner")) {
       openInPlanner(comp);
     } else if (event.target.closest("#copy-team")) {
-      copyText(teamCode(comp)).then(() => {
-        const button = el("copy-team");
-        button.textContent = "Copied";
-        setTimeout(() => (button.textContent = "Copy team code"), 1500);
-      });
+      copyFrom(el("copy-team"), teamCode(comp));
     }
   });
 }

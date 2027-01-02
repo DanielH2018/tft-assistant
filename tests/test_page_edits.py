@@ -148,6 +148,29 @@ def test_a_note_the_server_refuses_says_it_is_not_saved(ember):
     expect(ember.section("Notes")).to_contain_text("not saved: the server answered 500")
 
 
+def test_a_text_the_server_does_not_take_is_refused_in_the_servers_words(ember):
+    ember.edit_elsewhere("Ember Cinder", plan=plan(*["x" * 590] * 10))
+    ember.load()
+    ember.open_comp("Ember Cinder")
+
+    add_note(ember, "y" * 100)
+
+    expect(ember.section("Notes")).to_contain_text("not saved: plan takes 6000 characters")
+    expect(ember.page.locator("#plan-entry")).to_have_value("y" * 100)
+
+
+def test_edits_that_do_not_load_are_asked_for_again_and_the_page_says_so(ember):
+    ember.edit_elsewhere("Ember Cinder", name="Cinders")
+    ember.page.route("**/api/edits/99", lambda route: route.fulfill(status=502))
+    ember.load()
+    expect(ember.page.locator("#health")).to_contain_text("Your notes and names did not load.")
+
+    ember.page.unroute("**/api/edits/99")
+
+    expect(ember.rows.filter(has_text="Cinders")).to_be_visible(timeout=10_000)
+    expect(ember.page.locator("#health")).not_to_contain_text("did not load")
+
+
 CONFLICT = "not saved: another page changed this first"
 
 

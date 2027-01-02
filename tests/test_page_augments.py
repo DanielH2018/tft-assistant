@@ -86,6 +86,19 @@ def test_a_comp_shows_its_guides_augments_until_the_reader_picks_their_own(app):
     expect(on_comp(app)).to_have_text(["Kindling", "Kelp Reef"])
 
 
+def test_a_reader_who_takes_every_augment_off_a_comp_has_none_until_they_ask_for_the_guides(app):
+    app.open_comp("Ember Cinder")
+    for name in ("Kindling", "Kelp Reef"):
+        app.section("Augments").locator(".augment-chip", has_text=name).locator("[data-unaugment]").click()
+
+    expect(on_comp(app)).to_have_count(0)
+    app.load()
+    app.open_comp("Ember Cinder")
+    expect(on_comp(app)).to_have_count(0)
+    app.section("Augments").get_by_role("button", name="Use the guide's").click()
+    expect(on_comp(app)).to_have_text(["Kindling", "Kelp Reef"])
+
+
 def test_two_quick_clicks_in_the_picker_leave_the_list_another_page_saved(app):
     app.open_comp("Ember Cinder")
     app.section("Augments").get_by_role("button", name="Edit").click()
