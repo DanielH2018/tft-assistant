@@ -224,7 +224,7 @@ export function renderExplorer() {
         ${exploreTable({ key: "traits", title: "Traits", counts: traits, total: all, name: traitText, show: (key) => `${traitIcon(key)}<span class="trait-name">${esc(traitText(key))}</span>`, ask: traitText })}
       </div></div>`
     : `<p class="empty">Remove a filter to see boards.</p>`;
-  el("detail").innerHTML = shell(tables, failed ? `<p class="note unread">${lost}</p>` : "");
+  el("detail").innerHTML = shell(tables, failed ? `<p class="lost">${lost}</p>` : "");
   fitWidth();
 }
 

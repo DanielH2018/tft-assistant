@@ -80,7 +80,7 @@ export function render() {
   const ranks = (s.below_master || []).map(([platform, tier]) => `${capitalised(tier.split(" ")[0])} ${tier.split(" ")[1] || ""} on ${platform.toUpperCase()}`.replace("  ", " "));
   const floor = ranks.length ? ` · ranks down to ${ranks.join(", ")}` : "";
   el("version").textContent = s.version ? `v${s.version}` : "";
-  el("health").innerHTML = `${loadProblem && `<span class="edit-state">${esc(loadProblem)}</span> `}${s.boards.toLocaleString()} boards · ${pct(s.unclassified)} unclassified · ${age}${floor}`;
+  el("health").innerHTML = `${loadProblem && `<span class="lost">${esc(loadProblem)}</span> `}${s.boards.toLocaleString()} boards · ${pct(s.unclassified)} unclassified · ${age}${floor}`;
   el("health").title = ranks.length ? "The latest crawl found too few players in Master and above, so it read lower ranks too." : "";
   // Every view has an open comp, the one the comps tab shows: a click that opens a comp from
   // another tab changes it and goes there. A comp the list leaves out opens by itself only when a
