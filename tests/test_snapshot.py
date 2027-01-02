@@ -6,9 +6,9 @@ from datetime import UTC, datetime
 import pytest
 from conftest import A_CORE
 
-from tft_assistant.academy import Guide
+from tft_assistant.comp_guides import Guide
 from tft_assistant.boards import Board, BoardUnit
-from tft_assistant.build import build_site
+from tft_assistant.web_page import build_site
 from tft_assistant.comp_ids import CompIds
 from tft_assistant.comps import find_comps
 from tft_assistant.snapshot import (
@@ -174,7 +174,6 @@ def test_a_comp_carries_its_guide_with_the_augments_the_set_lists_under_the_ids_
     )
     guide = Guide(
         "Alpha reroll",
-        "alpha-reroll",
         "S",
         "A1",
         frozenset(A_CORE),
@@ -199,9 +198,6 @@ def test_a_comp_carries_its_guide_with_the_augments_the_set_lists_under_the_ids_
     )["comps"]
 
     assert comp_a["guide"] == {
-        "title": "Alpha reroll",
-        "tier": "S",
-        "url": "https://tftacademy.com/tierlist/comps/alpha-reroll",
         "augments": ["Hunt"],
         "priority": ["Econ", "Items"],
         "tip": "Cap late.",

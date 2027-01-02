@@ -11,7 +11,7 @@ from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from tft_assistant.boards import Board
+from tft_assistant.boards import Board, results
 from tft_assistant.context import Context
 from tft_assistant.static_data import Item, StaticData
 
@@ -84,15 +84,12 @@ def find_item_stats(
             item,
             kind_of(static.items[item]) or OTHER,
             bool(static.items[item].components),
-            len(placed),
-            len(placed) / len(boards),
-            sum(placed) / len(placed),
-            sum(1 for placement in placed if placement <= 4) / len(placed),
-            placed.count(1) / len(placed),
+            len(held),
+            len(held) / len(boards),
+            *results([board.placement for board in held]),
             context.adjusted(held),
         )
         for item, held in holding.items()
         if len(held) >= MIN_BOARDS
-        for placed in [[board.placement for board in held]]
     ]
     return tuple(sorted(stats, key=lambda stat: (-stat.boards, stat.item)))

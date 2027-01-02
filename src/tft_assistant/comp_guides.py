@@ -1,10 +1,10 @@
-"""TFT Academy's comp guides and augment list, for what the match data cannot give.
+"""Published comp guides and an augment list, for what the match data cannot give.
 
-No match records an augment, so the page derives none. TFT Academy publishes a guide for each
+No match records an augment, so the page derives none. The guide site publishes a guide for each
 comp of its tier list, and a guide names its augments by Riot's own ids and gives its advice
-for the comp and for each stage. The build reads the
-tier list's page, which carries every guide as data, and gives each comp the guide that
-describes it. The reader's own augments for a comp still come first on the page.
+for the comp and for each stage. The build reads the tier list's page, which carries every guide
+as data, and gives each comp the guide that describes it. The reader's own augments for a comp
+still come first on the page.
 
 The site's list of a set's augments gives each one's tier and the picks that offer it, by Riot's
 own ids. The build reads them where the game's data states neither, as in Set 19.
@@ -24,12 +24,12 @@ from typing import Any
 from tft_assistant.downloads import DownloadFailed, download, kept
 from tft_assistant.static_data import StaticData
 
-URL = "https://tftacademy.com/tierlist/comps"
-AUGMENTS_URL = "https://tftacademy.com/api/assets/augments?set={number}"
-GUIDE_URL = "https://tftacademy.com/tierlist/comps/{slug}"
+SITE = "https://tftacademy.com"
+URL = f"{SITE}/tierlist/comps"
+AUGMENTS_URL = f"{SITE}/api/assets/augments?set={{number}}"
 
 _MAX_AGE_SECONDS = 6 * 3600
-_CACHE_NAME = "academy-comps.html"
+_CACHE_NAME = "guides.html"
 _MARKER = '\\"compSlug\\"'
 _TIERS = "SABC"
 """The tiers of the published list, best first. A guide of any other tier is a draft or a joke."""
@@ -41,7 +41,6 @@ _PICKS = {"2-1": 1, "3-2": 2, "4-2": 3}
 @dataclass(frozen=True)
 class Guide:
     title: str
-    slug: str
     tier: str
     carry: str
     """The unit the guide is built around."""
@@ -94,7 +93,7 @@ def parse(html: str, set_number: int) -> tuple[Guide, ...]:
                 record.get("compSlug") or record.get("title")
             )
             print(
-                f"skipped a TFT Academy guide that could not be read, {named or f'number {place}'!r}: {failure!r}",
+                f"skipped a guide that could not be read, {named or f'number {place}'!r}: {failure!r}",
                 flush=True,
             )
     return tuple(found)
@@ -103,7 +102,6 @@ def parse(html: str, set_number: int) -> tuple[Guide, ...]:
 def _guide(record: dict[str, Any]) -> Guide:
     return Guide(
         record["title"],
-        record["compSlug"],
         record["tier"],
         (record.get("mainChampion") or {}).get("apiName", ""),
         frozenset(unit["apiName"] for unit in record.get("finalComp") or ()),
@@ -202,12 +200,12 @@ def offers(
     cache: Path | None = None,
     fetch: Callable[[str], bytes] = download,
 ) -> dict[str, Offer]:
-    """The set's augments as TFT Academy lists them."""
+    """The set's augments as the site lists them."""
     url = AUGMENTS_URL.format(number=set_number)
     return (
         kept_page(
             url,
-            "academy-augments.json",
+            "guide-augments.json",
             lambda text: parse_offers(text, set_number),
             cache=cache,
             fetch=fetch,

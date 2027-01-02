@@ -1,12 +1,12 @@
-"""TFT Academy's tables, for the odds and rewards no match and no game file gives.
+"""The guide site's tables, for the odds and rewards no match and no game file gives.
 
 Neither the match data nor the set's files hold the shop odds of a set, the experience a level
-needs or what a trait pays out. TFT Academy publishes each as a table. Its tables page carries
+needs or what a trait pays out. The guide site publishes each as a table. Its tables page carries
 some of them and an index of the rest, in groups, and the build reads the groups `GROUPS` names.
 The index says which tables a set has, so a new set's tables need no change here.
 
 A page names the patch its numbers are of. A page of another set than the one asked for has no
-tables, so the page never shows an earlier set's odds. `academy.kept_page` keeps the copies.
+tables, so the page never shows an earlier set's odds. `comp_guides.kept_page` keeps the copies.
 """
 
 from __future__ import annotations
@@ -18,10 +18,10 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
 
-from tft_assistant.academy import kept_page
+from tft_assistant.comp_guides import SITE, kept_page
 from tft_assistant.downloads import download
 
-URL = "https://tftacademy.com/tools/tables"
+URL = f"{SITE}/tools/tables"
 
 GROUPS = {"Game systems": "game", "Traits": "traits"}
 """The groups of the index the build reads, by the site's name, with the name the page gives each."""
@@ -250,7 +250,7 @@ def tables(
 
         return kept_page(url, name, found, cache=cache, fetch=fetch) or ([], {})
 
-    index, shown = read(URL, "academy-tables.html")
+    index, shown = read(URL, "guide-tables.html")
     first, rest = [], []
     for group, slug, title in index:
         if group not in GROUPS:
@@ -258,11 +258,11 @@ def tables(
         entry = {"slug": slug, "title": title, "group": GROUPS[group]}
         if title in shown:
             first.append(entry | shown[title])
-        elif held := read(f"{URL}/{slug}", f"academy-table-{slug}.html")[1]:
+        elif held := read(f"{URL}/{slug}", f"guide-table-{slug}.html")[1]:
             rest.append(entry | next(iter(held.values())))
         else:
             print(
-                f"skipped TFT Academy's table {title!r}: its page has none this can read",
+                f"skipped the table {title!r}: its page has none this can read",
                 flush=True,
             )
     order = list(shown)

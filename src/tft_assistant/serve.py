@@ -42,8 +42,14 @@ from socketserver import BaseServer
 
 import httpx
 
-from tft_assistant import build
-from tft_assistant.build import PAGE, PAGE_BROTLI, render_page, snapshots_of, web_stamp
+from tft_assistant import web_page
+from tft_assistant.web_page import (
+    PAGE,
+    PAGE_BROTLI,
+    render_page,
+    snapshots_of,
+    web_stamp,
+)
 from tft_assistant.edits import Conflict, Edits
 from tft_assistant.explorer import EXPLORER_DIR
 from tft_assistant.icons import ICON_DIR
@@ -286,7 +292,7 @@ class _DevHandler(_Handler):
         try:
             if self.path == "/api/dev/style":
                 status, kind = HTTPStatus.OK, "text/css; charset=utf-8"
-                body = (build.WEB_DIR / "style.css").read_bytes()
+                body = (web_page.WEB_DIR / "style.css").read_bytes()
             elif self.path.split("?")[0] in ("/", "/index.html"):
                 fetched = httpx.get(
                     f"{self._source}/index.html", timeout=60
@@ -346,6 +352,6 @@ def dev_server(
     port, and `server_address` then names it.
     """
     handler = partial(
-        _DevHandler, directory=str(build.WEB_DIR), edits=edits, source=source
+        _DevHandler, directory=str(web_page.WEB_DIR), edits=edits, source=source
     )
     return _Server((host, port), handler)

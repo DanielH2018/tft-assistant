@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -135,7 +135,7 @@ def _item_text(
     return f"The holder gains the {emblem_of.name} trait." if emblem_of else ""
 
 
-def _ability_text(ability: Mapping[str, Any]) -> str:
+def ability_text(ability: Mapping[str, Any]) -> str:
     text = render_ability(ability.get("desc"), ability.get("variables"))
     return "\n".join(part for part in (ability.get("name"), text) if part)
 
@@ -233,6 +233,44 @@ def _radiant_base(item: dict[str, Any], by_name: dict[str, str]) -> str | None:
         if name.startswith("Radiant ")
         else None
     )
+
+
+def items_of(
+    records: Sequence[dict[str, Any]],
+    texts: Iterable[dict[str, Any]],
+    traits: Mapping[str, Trait],
+    icon: Callable[[dict[str, Any]], str | None],
+    defensive_components: Iterable[str],
+    offensive_components: Iterable[str],
+    artifact_prefixes: Iterable[str],
+) -> dict[str, Item]:
+    """The items `records` describe, by id.
+
+    A record without a text or stats of its own takes those of the record of its name in `texts`.
+    """
+    defensive, offensive = set(defensive_components), set(offensive_components)
+    artifact_starts = tuple(artifact_prefixes)
+    described = _described(texts)
+    by_name = {(item.get("name") or "").lower(): item["apiName"] for item in records}
+    built_from = {part for item in records for part in item.get("composition") or ()}
+    items = {}
+    for item in records:
+        recipe = tuple(item.get("composition") or ())
+        emblem = _emblem_trait(item, traits.values())
+        items[item["apiName"]] = Item(
+            item["apiName"],
+            item.get("name") or item["apiName"],
+            recipe,
+            emblem,
+            _radiant_base(item, by_name),
+            item["apiName"] in built_from,
+            icon(item),
+            _is_defensive(recipe, defensive, offensive),
+            item["apiName"].startswith(artifact_starts),
+            _item_text(item, described, traits.get(emblem or "")),
+            _item_stats(item, described),
+        )
+    return items
 
 
 @dataclass(frozen=True)
@@ -362,8 +400,6 @@ class StaticData:
         The document holds no team planner numbers either; `planner` gives each unit's. It marks
         no artifact, so an item whose API name starts with one of `artifact_prefixes` is one.
         """
-        defensive, offensive = set(defensive_components), set(offensive_components)
-        artifact_starts = tuple(artifact_prefixes)
         planner = planner or {}
         entry, records = of_set(source, mutator)
         if entry is None:
@@ -410,37 +446,19 @@ class StaticData:
                     unit["apiName"],
                     planner_by_name.get((unit["name"] or "").split(" (")[0]),
                 ),
-                _ability_text(unit.get("ability") or {}),
+                ability_text(unit.get("ability") or {}),
             )
             for unit in entry["champions"]
         }
-        by_name = {
-            (item.get("name") or "").lower(): item["apiName"] for item in records
-        }
-        described = _described(records)
-        built_from = {
-            part for item in records for part in item.get("composition") or ()
-        }
-        items = {
-            item["apiName"]: Item(
-                item["apiName"],
-                item.get("name") or item["apiName"],
-                tuple(item.get("composition") or ()),
-                _emblem_trait(item, traits.values()),
-                _radiant_base(item, by_name),
-                item["apiName"] in built_from,
-                _icon_url(item.get("icon")),
-                _is_defensive(item.get("composition") or (), defensive, offensive),
-                item["apiName"].startswith(artifact_starts),
-                _item_text(
-                    item,
-                    described,
-                    traits.get(_emblem_trait(item, traits.values()) or ""),
-                ),
-                _item_stats(item, described),
-            )
-            for item in records
-        }
+        items = items_of(
+            records,
+            records,
+            traits,
+            lambda item: _icon_url(item.get("icon")),
+            defensive_components,
+            offensive_components,
+            artifact_prefixes,
+        )
         offered = set(entry.get("augments") or ())
         # The data ties an augment to a trait by the trait's id.
         named = {**trait_by_name, **{trait: trait for trait in traits}}

@@ -22,8 +22,8 @@ from functools import cache as remembered
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from tft_assistant.boards import Board, boards
-from tft_assistant.competetft import Lobby
+from tft_assistant.boards import Board, boards, results
+from tft_assistant.scout.stage import Lobby
 from tft_assistant.paths import state_path, write_whole
 from tft_assistant.riot import (
     REGION_OF_PLATFORM,
@@ -34,7 +34,7 @@ from tft_assistant.riot import (
     RiotError,
     Unreachable,
 )
-from tft_assistant.tactics_tools import SearchFailed
+from tft_assistant.scout.name_search import SearchFailed
 
 if TYPE_CHECKING:
     from tft_assistant.sets import GameSet
@@ -573,13 +573,13 @@ class Profile:
 
 
 def profile(identity: Identity, played: Sequence[Board], meta: Meta) -> Profile:
-    named: dict[str, list[Board]] = defaultdict(list)
+    placed: dict[str, list[int]] = defaultdict(list)
     meta_avg: dict[str, float | None] = {}
     traits: Counter[str] = Counter()
     carries: Counter[str] = Counter()
     for board in played:
         name, comp = comp_of(board, meta)
-        named[name].append(board)
+        placed[name].append(board.placement)
         meta_avg[name] = comp.avg_placement if comp else None
         traits.update(
             meta.trait(t)
@@ -594,22 +594,19 @@ def profile(identity: Identity, played: Sequence[Board], meta: Meta) -> Profile:
         (
             CompPlay(
                 name,
-                len(group),
-                len(group) / total,
-                sum(b.placement for b in group) / len(group),
-                sum(b.placement <= 4 for b in group) / len(group),
+                len(placements),
+                len(placements) / total,
+                *results(placements)[:2],
                 meta_avg[name],
             )
-            for name, group in named.items()
+            for name, placements in placed.items()
         ),
         key=lambda c: (-c.games, c.avg_placement),
     )
     return Profile(
         identity,
         total,
-        sum(b.placement for b in played) / total if total else 0.0,
-        sum(b.placement <= 4 for b in played) / total if total else 0.0,
-        sum(b.placement == 1 for b in played) / total if total else 0.0,
+        *results([board.placement for board in played]),
         tuple(b.placement for b in played[:RECENT]),
         tuple(comps),
         tuple(traits.most_common(6)),

@@ -16,7 +16,7 @@ from tft_assistant.boards import Board
 from tft_assistant.categories import TRAIT, categories_of
 from tft_assistant.comp_detail import TANK, ItemPick, Swap
 from tft_assistant.comp_ids import CompIds, Wish
-from tft_assistant.academy import GUIDE_URL, Guide, guide_for
+from tft_assistant.comp_guides import Guide, guide_for
 from tft_assistant.comps import MIN_UNITS, Comp, CompReport, Identity, recognised_by
 from tft_assistant.context import Trend, recent_days
 from tft_assistant.item_groups import ItemGroup, find_item_groups
@@ -252,9 +252,6 @@ def _guide(guide: Guide | None, static: StaticData) -> dict[str, Any] | None:
         for name in (augment.api_name, *augment.aliases)
     }
     return {
-        "title": guide.title,
-        "tier": guide.tier,
-        "url": GUIDE_URL.format(slug=guide.slug),
         "augments": list(
             dict.fromkeys(listed[name] for name in guide.augments if name in listed)
         ),
@@ -415,7 +412,7 @@ def build_snapshot(
     `report` holds the comps found among the boards, and the document lists them in its order.
     A comp takes the id `ids` remembers for it, so it has one id in every snapshot it is in, and
     one name in every snapshot of one build that covers the same `patch`.
-    `guides` are TFT Academy's, and a comp takes the one that describes it.
+    `guides` are the published ones, and a comp takes the one that describes it.
     `floors` is each platform's lowest tier in its latest crawl. The snapshot names the
     platforms whose crawl went below Master, so the page can say its data is not all from
     the top of the ladder.

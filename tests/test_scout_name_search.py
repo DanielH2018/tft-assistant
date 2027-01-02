@@ -1,8 +1,8 @@
 import httpx
 import pytest
 
-from tft_assistant import tactics_tools
-from tft_assistant.tactics_tools import riot_id
+from tft_assistant.scout import name_search
+from tft_assistant.scout.name_search import riot_id
 
 
 def answering(response):
@@ -53,5 +53,5 @@ def test_a_search_that_gives_no_answer_is_not_no_one(answer):
             raise answer
         return answer
 
-    with pytest.raises(tactics_tools.SearchFailed):
+    with pytest.raises(name_search.SearchFailed):
         riot_id("na1", "Somebody", 19, transport=httpx.MockTransport(handler))

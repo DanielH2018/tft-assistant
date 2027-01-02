@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import sys
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from functools import cache
 from typing import Any
@@ -69,3 +69,14 @@ def boards(matches: Iterable[dict[str, Any]]) -> list[Board]:
         for match in matches
         for participant in match["info"]["participants"]
     ]
+
+
+def results(placements: Sequence[int]) -> tuple[float, float, float]:
+    """The average of some boards' placements, the share in the top four and the share that won; zeros for no board."""
+    if not placements:
+        return 0.0, 0.0, 0.0
+    return (
+        sum(placements) / len(placements),
+        sum(placement <= 4 for placement in placements) / len(placements),
+        sum(placement == 1 for placement in placements) / len(placements),
+    )

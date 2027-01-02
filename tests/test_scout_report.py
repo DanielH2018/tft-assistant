@@ -4,9 +4,9 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from narrow import present
 
-from tft_assistant import tactics_tools
+from tft_assistant.scout import name_search
 from tft_assistant.boards import Board, BoardUnit, RiotTrait
-from tft_assistant.competetft import Lobby
+from tft_assistant.scout.stage import Lobby
 from tft_assistant.riot import (
     Account,
     AlwaysFails,
@@ -16,7 +16,7 @@ from tft_assistant.riot import (
     RiotError,
     Unreachable,
 )
-from tft_assistant.scout import (
+from tft_assistant.scout.report import (
     IdBook,
     Identity,
     MatchCache,
@@ -45,7 +45,7 @@ META = Meta(
 
 
 def meta_with(*comps):
-    from tft_assistant.scout import MetaComp
+    from tft_assistant.scout.report import MetaComp
 
     return Meta(
         META.label,
@@ -304,7 +304,7 @@ def test_a_name_is_not_kept_as_not_found_when_its_search_failed(tmp_path):
     path = tmp_path / "ids.json"
 
     def failing(name):
-        raise tactics_tools.SearchFailed("the search failed: down")
+        raise name_search.SearchFailed("the search failed: down")
 
     with pytest.raises(RiotError, match="the search failed"):
         IdBook(path).resolve(riot, "Rival", None, None, failing)

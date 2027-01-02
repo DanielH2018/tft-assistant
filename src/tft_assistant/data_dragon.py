@@ -33,19 +33,13 @@ from tft_assistant.static_data import (
     DAY,
     Augment,
     Breakpoint,
-    Item,
     StaticData,
     Trait,
     Unit,
-    _ability_text,
-    _described,
-    _emblem_trait,
-    _is_defensive,
-    _item_stats,
-    _item_text,
-    _radiant_base,
+    ability_text,
     daily,
     forget,
+    items_of,
     of_set,
 )
 
@@ -229,8 +223,6 @@ def roster(
 
     Data Dragon lists only the units a player buys, so each one is in the shop, traits or not.
     """
-    defensive, offensive = set(defensive_components), set(offensive_components)
-    artifact_starts = tuple(artifact_prefixes)
     entry, listed = of_set(community, mutator)
     entry = entry or {}
     trait_entries = {trait["apiName"]: trait for trait in entry.get("traits") or ()}
@@ -260,15 +252,14 @@ def roster(
             (told.get("stats") or {}).get("range") or 0.0,
             told.get("role"),
             _image(version, record, "icon"),
-            ability=_ability_text(told.get("ability") or {}),
+            ability=ability_text(told.get("ability") or {}),
             in_shop=True,
         )
     current = {item["apiName"]: item for item in listed}
-    described = _described(listed)
     # A recipe is no number, and it is the one thing read from a record of any set.
     recipes = {item["apiName"]: item.get("composition") for item in community["items"]}
-    records = {
-        api_name: {
+    records = [
+        {
             **current.get(api_name, {}),
             "apiName": api_name,
             "name": record.get("name") or api_name,
@@ -276,28 +267,16 @@ def roster(
             "composition": recipes.get(api_name),
         }
         for api_name, record in files["tft-item"]["data"].items()
-    }
-    by_name = {record["name"].lower(): api_name for api_name, record in records.items()}
-    built_from = {
-        part for record in records.values() for part in record.get("composition") or ()
-    }
-    items = {}
-    for api_name, record in records.items():
-        recipe = tuple(record.get("composition") or ())
-        emblem = _emblem_trait(record, traits.values())
-        items[api_name] = Item(
-            api_name,
-            record["name"],
-            recipe,
-            emblem,
-            _radiant_base(record, by_name),
-            api_name in built_from,
-            _image(version, record),
-            _is_defensive(recipe, defensive, offensive),
-            api_name.startswith(artifact_starts),
-            _item_text(record, described, traits.get(emblem or "")),
-            _item_stats(record, described),
-        )
+    ]
+    items = items_of(
+        records,
+        listed,
+        traits,
+        lambda record: _image(version, record),
+        defensive_components,
+        offensive_components,
+        artifact_prefixes,
+    )
     offered = set(entry.get("augments") or ())
     tied = {
         item["apiName"]: item.get("associatedTraits") or ()

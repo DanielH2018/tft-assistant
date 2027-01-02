@@ -11,35 +11,17 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from tft_assistant.boards import boards
-from tft_assistant.build import build_site
-from tft_assistant.comp_ids import CompIds
 from tft_assistant.crawl import MIN_PLAYERS, crawl_and_prune, crawl_platforms
-from tft_assistant import academy, academy_tables, explorer
 from tft_assistant.edits import Edits
-from tft_assistant.icons import mirror
-from tft_assistant.paths import prune_unnamed
 from tft_assistant.refresh import refresh
 from tft_assistant.riot import CRAWLED_PLATFORMS, RiotClient, load_key
 from tft_assistant.serve import dev_server, server
 from tft_assistant.sets import GameSet, latest_set_number
 from tft_assistant.static_data import StaticData
-from tft_assistant.store import Selection, Store
+from tft_assistant.store import Store
 
 if TYPE_CHECKING:
     from tft_assistant.comps import CompReport
-
-MIN_BOARDS = 1000
-"""A selection with fewer boards gets no snapshot: clustering that few finds noise, not comps."""
-
-_MATCH_BOARDS = 8
-
-MAX_MATCHES = 20_000
-"""A selection with more matches is analysed from its newest 20,000, about 160,000 boards.
-
-An unattended store grows by tens of thousands of matches a day, and a build holds every board
-of a selection in memory: 13,600 matches took 790 MB on 2026-11-26. The cap keeps a build near
-1 GB however long the store has run.
-"""
 
 _MECHANIC_FIELD = re.compile(r"encounter|portal|unlock|augment", re.IGNORECASE)
 _PLAYER_FIELDS = {"puuid", "riotIdGameName", "riotIdTagline", "participants"}
@@ -176,70 +158,6 @@ def comp_lines(report: CompReport, static: StaticData, top: int) -> list[str]:
     return lines
 
 
-def build_page(store: Store, set_number: int, out: Path) -> None:
-    """Analyse each standing selection of a set that has enough boards, and write the page."""
-    from tft_assistant.comps import find_comps  # here, so serve and crawl load no numpy
-    from tft_assistant.snapshot import build_snapshot
-
-    game_set = GameSet.load(set_number)
-    static = academy.with_offers(game_set.roster(store), academy.offers(set_number))
-    guides = academy.guides(set_number)
-    tables = academy_tables.tables(set_number)
-    print(f"{len(guides)} guides and {len(tables)} tables from TFT Academy")
-    now, snapshots, built = datetime.now(UTC), [], {}
-
-    def held(selection: Selection) -> int:
-        return store.count(selection) * _MATCH_BOARDS
-
-    live = game_set.live_patch(now, lambda selection: held(selection) >= MIN_BOARDS)
-    started = game_set.patch_at(now)
-    if started and started != live.name:
-        print(
-            f"Patch {started} waits: it has {held(game_set.selection(patch=started))} boards, and the page moves to it at {MIN_BOARDS}"
-        )
-    ids = CompIds()
-    for label, patch, standing in game_set.standing_selections(now, live):
-        selection = store.capped(standing, MAX_MATCHES)
-        if selection is not standing:
-            label += f", newest {MAX_MATCHES:,} matches"
-        if selection in built:
-            print(f"skipped {label}: the same matches as {built[selection]}")
-            continue
-        found = boards(store.matches(selection))
-        if len(found) < MIN_BOARDS:
-            print(
-                f"skipped {label}: {len(found)} boards, and a snapshot needs {MIN_BOARDS}"
-            )
-            continue
-        built[selection] = label
-        report = find_comps(found, static)
-        snapshots.append(
-            build_snapshot(
-                label,
-                selection,
-                found,
-                report,
-                static,
-                built_at=now,
-                newest_match=store.newest(selection),
-                ids=ids,
-                patch=patch,
-                floors=store.floors(),
-                guides=guides,
-            )
-        )
-        snapshots[-1] |= explorer.write(found, snapshots[-1], out) | {"tables": tables}
-        print(
-            f"built {label}: {len(found)} boards, {len(snapshots[-1]['comps'])} comps"
-        )
-    prune_unnamed(
-        out / explorer.EXPLORER_DIR,
-        [out / snapshot["explorer"] for snapshot in snapshots],
-    )
-    print(mirror(snapshots, out))
-    print(f"wrote {build_site(snapshots, out)}")
-
-
 def _given_id(text: str) -> tuple[str, str]:
     name, _, riot_id = text.partition("=")
     if not name or "#" not in riot_id:
@@ -256,16 +174,17 @@ def scout_lobby(
     set_number: int,
     out: Path,
 ) -> None:
-    """Find your lobby on a competetft stage, profile its players and write the report to `out`."""
+    """Find your lobby on a tournament stage, profile its players and write the report to `out`."""
     import json
 
     import httpx
 
-    from tft_assistant import competetft, scout_page, tactics_tools
-    from tft_assistant.build import snapshots_of
-    from tft_assistant.scout import IdBook, MatchCache, Meta, scout
+    from tft_assistant.scout import name_search, report_page
+    from tft_assistant.scout import stage as stages
+    from tft_assistant.web_page import snapshots_of
+    from tft_assistant.scout.report import IdBook, MatchCache, Meta, scout
 
-    lobby = competetft.lobby_of(competetft.stage_page(stage), me)
+    lobby = stages.lobby_of(stages.stage_page(stage), me)
     print(
         f"{lobby.heat}, station {lobby.station}: {', '.join(lobby.players)}", flush=True
     )
@@ -282,24 +201,25 @@ def scout_lobby(
         given_ids=given_ids,
         book=IdBook(),
         cache=MatchCache(),
-        search=lambda platform, name: tactics_tools.riot_id(platform, name, set_number),
+        search=lambda platform, name: name_search.riot_id(platform, name, set_number),
         log=lambda line: print(line, flush=True),
     )
-    out.write_text(scout_page.render(report))
+    out.write_text(report_page.render(report))
     print(f"wrote {out}")
 
 
 def prefetch_field(
     stage: str, me: str, given_ids: dict[str, str], games: int, set_number: int
 ) -> None:
-    """Read every player a competetft stage seats into the caches `tft scout` reads."""
-    from tft_assistant import competetft, tactics_tools
-    from tft_assistant.prefetch import Windows, prefetch
-    from tft_assistant.scout import IdBook, MatchCache
+    """Read every player a tournament stage seats into the caches `tft scout` reads."""
+    from tft_assistant.scout import name_search
+    from tft_assistant.scout import stage as stages
+    from tft_assistant.scout.prefetch import Windows, prefetch
+    from tft_assistant.scout.report import IdBook, MatchCache
 
     seated = [
         name
-        for lobby in competetft.lobbies(competetft.stage_page(stage))
+        for lobby in stages.lobbies(stages.stage_page(stage))
         for name in lobby.players
     ]
     if not seated:
@@ -316,7 +236,7 @@ def prefetch_field(
         book=IdBook(),
         cache=MatchCache(),
         windows=Windows(),
-        search=lambda platform, name: tactics_tools.riot_id(platform, name, set_number),
+        search=lambda platform, name: name_search.riot_id(platform, name, set_number),
         log=lambda line: print(line, flush=True),
     )
     print(
@@ -451,10 +371,10 @@ def main() -> None:
     )
     scouted = commands.add_parser(
         "scout",
-        help="write a report on the players of your lobby on a competetft stage",
+        help="write a report on the players of your lobby on a tournament stage",
     )
     scouted.add_argument(
-        "stage", help="the competetft.com stage page that lists the lobbies"
+        "stage", help="the address of the stage's page, which lists the lobbies"
     )
     scouted.add_argument("--me", required=True, help="your display name on the stage")
     scouted.add_argument(
@@ -479,10 +399,10 @@ def main() -> None:
     scouted.add_argument("--out", type=Path, default=Path("scout.html"))
     fetched = commands.add_parser(
         "prefetch",
-        help="read every player of a competetft stage into the scout's cache, so a lobby scout is quick",
+        help="read every player of a tournament stage into the scout's cache, so a lobby scout is quick",
     )
     fetched.add_argument(
-        "stage", help="the competetft.com stage page that lists the lobbies"
+        "stage", help="the address of the stage's page, which lists the lobbies"
     )
     fetched.add_argument(
         "--me",
@@ -523,6 +443,8 @@ def main() -> None:
                 args.source, Edits(Path(scratch) / "edits.db"), args.port, args.host
             ).serve_forever()
     elif args.command == "build":
+        from tft_assistant.build import build_page  # here, so serve loads no numpy
+
         build_page(Store(), args.set_number, args.out)
     elif args.command == "crawl":
         crawl_platforms(
@@ -534,6 +456,8 @@ def main() -> None:
             args.min_players,
         )
     elif args.command == "refresh":
+        from tft_assistant.build import build_page
+
         client, store = RiotClient(load_key()), Store()
         refresh(
             lambda: crawl_and_prune(

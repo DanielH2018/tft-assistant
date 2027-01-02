@@ -1,14 +1,14 @@
 import json
 
-from tft_assistant import prefetch as prefetch_module
-from tft_assistant import tactics_tools
-from tft_assistant.competetft import Lobby
-from tft_assistant.prefetch import Windows, prefetch
+from tft_assistant.scout import prefetch as prefetch_module
+from tft_assistant.scout import name_search
+from tft_assistant.scout.stage import Lobby
+from tft_assistant.scout.prefetch import Windows, prefetch
 from tft_assistant.riot import Rank
-from tft_assistant.scout import IdBook, MatchCache, resolve, scout
+from tft_assistant.scout.report import IdBook, MatchCache, resolve, scout
 
 from narrow import present
-from test_scout import SET, FakeRiot, gold, meta_with, payload
+from test_scout_report import SET, FakeRiot, gold, meta_with, payload
 
 
 def caches(tmp_path):
@@ -96,7 +96,7 @@ def test_a_name_whose_search_fails_is_searched_again_before_it_counts_as_missing
     def search(platform, name):
         asked.append(name)
         if name == "Rival" and asked.count(name) == 1:
-            raise tactics_tools.SearchFailed("down")
+            raise name_search.SearchFailed("down")
         return {"Rival": "LOI Rival#XYZ"}.get(name)
 
     field = prefetch(

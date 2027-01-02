@@ -3,8 +3,15 @@ import os
 
 import httpx
 
-from tft_assistant import academy
-from tft_assistant.academy import Guide, guide_for, guides, offers, parse, with_offers
+from tft_assistant import comp_guides
+from tft_assistant.comp_guides import (
+    Guide,
+    guide_for,
+    guides,
+    offers,
+    parse,
+    with_offers,
+)
 from tft_assistant.static_data import Augment, StaticData
 
 
@@ -61,7 +68,6 @@ def test_a_page_gives_its_published_guides_of_the_set_with_their_advice_and_with
     assert parse(html.decode(), 18) == (
         Guide(
             "Hunters",
-            "hunters",
             "A",
             "A1",
             frozenset({"A1", "A2"}),
@@ -108,9 +114,9 @@ def test_the_page_is_fetched_when_the_copy_is_old_and_a_failed_fetch_keeps_the_c
     )
     fresh = guides(18, cache=tmp_path, fetch=down)
     old = (
-        tmp_path / academy._CACHE_NAME
-    ).stat().st_mtime - 2 * academy._MAX_AGE_SECONDS
-    os.utime(tmp_path / academy._CACHE_NAME, (old, old))
+        tmp_path / comp_guides._CACHE_NAME
+    ).stat().st_mtime - 2 * comp_guides._MAX_AGE_SECONDS
+    os.utime(tmp_path / comp_guides._CACHE_NAME, (old, old))
     kept = guides(18, cache=tmp_path, fetch=down)
     emptied = guides(
         18, cache=tmp_path, fetch=lambda url: b"<html>a changed page</html>"
@@ -128,12 +134,12 @@ def test_the_page_is_fetched_when_the_copy_is_old_and_a_failed_fetch_keeps_the_c
 
 def test_a_comp_takes_the_guide_built_around_its_carry_whose_board_holds_its_core():
     core = ["A1", "A2", "A3", "A4"]
-    around_tank = Guide("Tank", "tank", "S", "A2", frozenset(core), (), ())
-    around_carry = Guide("Carry", "carry", "B", "A1", frozenset(core[:3]), (), ())
+    around_tank = Guide("Tank", "S", "A2", frozenset(core), (), ())
+    around_carry = Guide("Carry", "B", "A1", frozenset(core[:3]), (), ())
     another_board = Guide(
-        "Other", "other", "S", "A1", frozenset(["A1", "A2", "Z1", "Z2"]), (), ()
+        "Other", "S", "A1", frozenset(["A1", "A2", "Z1", "Z2"]), (), ()
     )
-    another_unit = Guide("Stranger", "stranger", "S", "Z1", frozenset(core), (), ())
+    another_unit = Guide("Stranger", "S", "Z1", frozenset(core), (), ())
 
     assert (
         guide_for(
