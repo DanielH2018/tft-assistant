@@ -149,12 +149,14 @@ ends waits out the cycle.
 The run is one process with one directory. `TFT_STATE_DIR` names the directory, which holds the
 match store, the static-data cache and the built page. The run serves nothing: a static file
 server reads the page from the same directory. A crawl that fails does not end the run: the run
-prints the failure, builds from what the crawl stored, and crawls again next cycle. The page
+prints the failure, builds from what the crawl stored, and crawls again next cycle. One
+platform's failure stops neither the other platforms nor the deletion of old matches. The page
 that was built last stays up meanwhile, and its footer states the age of its newest match, which
 is how a reader learns of an expired key.
 
 A failed download of static data does not end the run either. The cache keeps each file's last
-copy, and a build uses that copy, however old, when its download fails. A build with no copy to
+copy, and a build uses that copy, however old, when its download fails or cannot be read
+(`downloads.kept`). A build with no copy to
 fall back on, such as the first one after a new Data Dragon version, prints the failure, leaves
 the last page in place, and builds again next cycle. Any other failed build ends the run.
 
@@ -675,9 +677,9 @@ patch 18.7.
 
 A copy is named by a digest of its picture, so its address changes when the picture does. The
 server tells a browser to keep an icon for a year, and to ask whether the page changed each time
-it loads it: a kept page would name icons a later build removed. A build downloads an icon at
-most once a week, keeps the download in the cache directory, and removes the copies no snapshot
-names. An icon that cannot be downloaded keeps its Community Dragon address, so the page still
+it loads it: a kept page would in time name icons a later build removed. A build downloads an icon at
+most once a week, keeps the download in the cache directory, and removes the copies no build has
+named for a day, so a page opened before the last build still finds its icons. An icon that cannot be downloaded keeps its Community Dragon address, so the page still
 shows it.
 
 The sources serve pictures of up to 256 pixels, 15 MB of them for Set 19. The page draws them at

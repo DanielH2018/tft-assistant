@@ -1,6 +1,6 @@
-import httpx
 import pytest
 
+from tft_assistant.downloads import DownloadFailed
 from tft_assistant.paths import state_path
 from tft_assistant.refresh import refresh
 
@@ -46,7 +46,7 @@ def test_a_refresh_outlives_a_crawl_that_fails_and_crawls_again_next_cycle(capsy
 
 def test_a_refresh_outlives_a_build_that_cannot_download_its_static_data(capsys):
     done = []
-    builds = iter([httpx.ConnectError("cannot reach ddragon.leagueoflegends.com"), httpx.ConnectError("still down"), None])
+    builds = iter([DownloadFailed("cannot reach ddragon.leagueoflegends.com"), DownloadFailed("still down"), None])
 
     def build():
         done.append("build")

@@ -6,18 +6,18 @@ import tempfile
 import time
 from collections import Counter
 from collections.abc import Iterator
-from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from tft_assistant.boards import boards
 from tft_assistant.build import build_site
 from tft_assistant.comp_ids import CompIds
-from tft_assistant.crawl import MIN_PLAYERS, crawl
+from tft_assistant.crawl import MIN_PLAYERS, crawl_and_prune, crawl_platforms
 from tft_assistant import academy, academy_tables, explorer
 from tft_assistant.edits import Edits
 from tft_assistant.icons import mirror
+from tft_assistant.paths import prune_unnamed
 from tft_assistant.refresh import refresh
 from tft_assistant.riot import CRAWLED_PLATFORMS, RiotClient, load_key
 from tft_assistant.serve import dev_server, server
@@ -160,7 +160,7 @@ def build_page(store: Store, set_number: int, out: Path) -> None:
         if selection in built:
             print(f"skipped {label}: the same matches as {built[selection]}")
             continue
-        found = [board for match in store.matches(selection) for board in boards(match)]
+        found = boards(store.matches(selection))
         if len(found) < MIN_BOARDS:
             print(f"skipped {label}: {len(found)} boards, and a snapshot needs {MIN_BOARDS}")
             continue
@@ -183,38 +183,9 @@ def build_page(store: Store, set_number: int, out: Path) -> None:
         )
         snapshots[-1] |= explorer.write(found, snapshots[-1], out) | {"tables": tables}
         print(f"built {label}: {len(found)} boards, {len(snapshots[-1]['comps'])} comps")
-    explorer.prune(out, [snapshot["explorer"] for snapshot in snapshots])
+    prune_unnamed(out / explorer.EXPLORER_DIR, [out / snapshot["explorer"] for snapshot in snapshots])
     print(mirror(snapshots, out))
     print(f"wrote {build_site(snapshots, out)}")
-
-
-def crawl_platforms(
-    client: RiotClient,
-    store: Store,
-    platforms: list[str] | None,
-    days_back: float,
-    minutes: float,
-    min_players: int,
-) -> None:
-    """Crawl each platform's ladder at once, every platform when none is named, and report what the store holds."""
-    since = int(time.time() - days_back * 86400)
-    platforms = platforms or sorted(CRAWLED_PLATFORMS)
-    with ThreadPoolExecutor(len(platforms)) as pool:
-        reports = pool.map(
-            lambda platform: crawl(
-                client, store, platform, since=since, budget_seconds=minutes * 60, min_players=min_players
-            ),
-            platforms,
-        )
-        for report in reports:
-            print(report.line())
-    for held in store.holdings():
-        print(
-            f"set {held.set_number} queue {held.queue_id}: {held.matches} matches,"
-            f" {held.first:%Y-%m-%d %H:%M} to {held.last:%Y-%m-%d %H:%M} UTC"
-        )
-    for bucket, limits in sorted(client.limits_seen.items()):
-        print(f"rate limit, {bucket}: {limits}")
 
 
 def _given_id(text: str) -> tuple[str, str]:
@@ -385,15 +356,11 @@ def main() -> None:
         crawl_platforms(RiotClient(load_key()), Store(), args.platforms, args.days_back, args.minutes, args.min_players)
     elif args.command == "refresh":
         client, store = RiotClient(load_key()), Store()
-        # A match the crawl still looks back for is never pruned, or each cycle would fetch it again.
-        keep_days = max(args.keep_days, args.days_back)
-
-        def crawl_and_prune() -> None:
-            crawl_platforms(client, store, args.platforms, args.days_back, args.minutes, args.min_players)
-            gone = store.prune(datetime.now(UTC) - timedelta(days=keep_days))
-            print(f"pruned {gone} matches that started more than {keep_days:g} days ago")
-
-        refresh(crawl_and_prune, lambda: build_page(store, args.set_number, args.out), cycle_seconds=args.minutes * 60)
+        refresh(
+            lambda: crawl_and_prune(client, store, args.platforms, args.days_back, args.minutes, args.min_players, args.keep_days),
+            lambda: build_page(store, args.set_number, args.out),
+            cycle_seconds=args.minutes * 60,
+        )
     elif args.command in ("comps", "item-groups"):
         from tft_assistant.comps import find_comps  # here, so serve and crawl load no numpy
         from tft_assistant.item_groups import find_item_groups
@@ -404,7 +371,7 @@ def main() -> None:
         )
         store = Store()
         static = game_set.roster(store)
-        found = [board for match in store.matches(selection) for board in boards(match)]
+        found = boards(store.matches(selection))
         if not found:
             raise SystemExit(f"the store holds no ranked match of set {args.set_number} from {selection.since or 'any time'} until {selection.until or 'now'}")
         if args.command == "comps":

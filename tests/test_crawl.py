@@ -1,6 +1,8 @@
+from datetime import UTC, datetime, timedelta
+
 import pytest
 
-from tft_assistant.crawl import crawl
+from tft_assistant.crawl import crawl, crawl_and_prune
 from tft_assistant.riot import AlwaysFails, NotFound, Player
 from tft_assistant.store import Selection, Store
 
@@ -10,6 +12,7 @@ class FakeClient:
         self.ids_by_player = ids_by_player
         self.diamond_pages = diamond_pages
         self.fetched = []
+        self.limits_seen = {}
 
     def ladder(self, platform, *, below_master):
         yield [Player(puuid, platform, "challenger", 1000) for puuid in self.ids_by_player]
@@ -95,3 +98,42 @@ def test_a_crawl_goes_below_master_only_until_it_has_listed_enough_players():
     assert (full.players_listed, full.lowest_tier) == (2, "challenger")
     assert "down to" not in full.line()
     assert (floor_when_thin, store.floors()) == ({"na1": "diamond I"}, {"na1": "challenger"})
+
+
+def test_a_platform_that_fails_hides_no_other_platforms_report_and_the_old_matches_still_go(capsys):
+    class KoreaDown(FakeClient):
+        def ladder(self, platform, *, below_master):
+            if platform == "kr":
+                raise AlwaysFails("league-challenger on kr answered 500")
+            yield from super().ladder(platform, below_master=below_master)
+
+        def match(self, platform, match_id):
+            found = super().match(platform, match_id)
+            days_old = 40 if match_id.endswith("old") else 0
+            found["info"]["game_datetime"] = (datetime.now(UTC) - timedelta(days=days_old)).timestamp() * 1000
+            return found
+
+    store = Store(":memory:")
+
+    with pytest.raises(ExceptionGroup, match="kr") as failed:
+        crawl_and_prune(KoreaDown({"a": ["NA1_new", "NA1_old"]}), store, ["kr", "na1"], days_back=2, minutes=1, min_players=0, keep_days=30)
+
+    assert [type(failure) for failure in failed.value.exceptions] == [AlwaysFails]
+    printed = capsys.readouterr().out
+    assert "kr: the crawl failed: league-challenger on kr answered 500" in printed
+    assert "na1: " in printed
+    assert store.count(Selection(19, 1100)) == 1
+
+
+def test_a_match_the_crawl_still_looks_back_for_is_not_deleted():
+    class TenDaysAgo(FakeClient):
+        def match(self, platform, match_id):
+            found = super().match(platform, match_id)
+            found["info"]["game_datetime"] = (datetime.now(UTC) - timedelta(days=10)).timestamp() * 1000
+            return found
+
+    store = Store(":memory:")
+
+    crawl_and_prune(TenDaysAgo({"a": ["NA1_1"]}), store, ["na1"], days_back=14, minutes=1, min_players=0, keep_days=3)
+
+    assert store.count(Selection(19, 1100)) == 1

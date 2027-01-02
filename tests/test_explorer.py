@@ -5,7 +5,8 @@ import time
 from itertools import islice
 
 from tft_assistant.boards import Board, BoardUnit, RiotTrait
-from tft_assistant.explorer import prune, write
+from tft_assistant.explorer import EXPLORER_DIR, write
+from tft_assistant.paths import prune_unnamed
 
 SNAPSHOT = {
     "units": {name: {} for name in ("Ahri", "Zyra")},
@@ -119,7 +120,7 @@ def test_the_same_boards_are_one_file_and_a_file_no_snapshot_names_is_removed_af
     for path in (first, old):
         os.utime(tmp_path / path, (two_days_ago, two_days_ago))
 
-    prune(tmp_path, [first])
+    prune_unnamed(tmp_path / EXPLORER_DIR, [tmp_path / first])
 
     assert first == again != recent
     assert {f"explorer/{path.name}" for path in (tmp_path / "explorer").iterdir()} == {first, recent}

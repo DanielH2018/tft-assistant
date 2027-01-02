@@ -13,15 +13,12 @@ from __future__ import annotations
 
 import json
 import re
-import time
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-import httpx
-
-from tft_assistant.static_data import CACHE_DIR
+from tft_assistant.downloads import DownloadFailed, download, kept
 
 URL = "https://teamfighttactics.leagueoflegends.com/en-us/news/game-updates/"
 
@@ -67,33 +64,20 @@ def _records(node: Any) -> Iterator[dict[str, Any]]:
             yield from _records(value)
 
 
-def _get(url: str) -> str:
-    response = httpx.get(url, timeout=30.0, follow_redirects=True, headers={"User-Agent": "tft-assistant (a personal comp reference)"})
-    response.raise_for_status()
-    return response.text
+def _dated(content: bytes) -> tuple[tuple[str, datetime], ...]:
+    # A copy kept by a release before 0.2.64 has a third column.
+    return tuple((name, datetime.fromisoformat(out)) for name, out, *_ in json.loads(content))
 
 
-def published(set_number: int, *, cache: Path | None = None, fetch: Callable[[str], str] = _get) -> tuple[tuple[str, datetime], ...]:
-    """The set's patches with published notes, from a copy no older than `_MAX_AGE_SECONDS` where one can be had."""
-    kept = (cache or CACHE_DIR) / _CACHE_NAME
-    if not kept.exists() or time.time() - kept.stat().st_mtime > _MAX_AGE_SECONDS:
-        try:
-            found = parse(fetch(URL))
-        except httpx.HTTPError as failure:
-            print(f"kept the cached {_CACHE_NAME}: the download failed: {failure}", flush=True)
-            found = ()
-        else:
-            if not found:
-                print(f"the patch notes page lists no patch, so it may have changed: {URL}", flush=True)
-        # A page with no patches is a changed page or a failed fetch, and does not replace a copy that has them.
-        if found:
-            kept.parent.mkdir(parents=True, exist_ok=True)
-            kept.write_text(json.dumps([(name, out.isoformat()) for name, out in found]))
-    if not kept.exists():
+def published(set_number: int, *, cache: Path | None = None, fetch: Callable[[str], bytes] = download) -> tuple[tuple[str, datetime], ...]:
+    """The set's patches with published notes. The copy the cache keeps is the patches, not the page."""
+
+    def patches(url: str) -> bytes:
+        return json.dumps([(name, out.isoformat()) for name, out in parse(fetch(url).decode())]).encode()
+
+    try:
+        found = kept(URL, _CACHE_NAME, _dated, max_age=_MAX_AGE_SECONDS, cache=cache, fetch=patches)
+    except DownloadFailed as failure:
+        print(f"the calendar has the set file's patches alone: {failure}", flush=True)
         return ()
-    return tuple(
-        (name, datetime.fromisoformat(out))
-        # A copy kept by a release before 0.2.64 has a third column.
-        for name, out, *_ in json.loads(kept.read_text())
-        if name.split(".")[0] == str(set_number)
-    )
+    return tuple((name, out) for name, out in found if name.split(".")[0] == str(set_number))

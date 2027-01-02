@@ -18,7 +18,8 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
 
-from tft_assistant.academy import get, kept_page
+from tft_assistant.academy import kept_page
+from tft_assistant.downloads import download
 
 URL = "https://tftacademy.com/tools/tables"
 
@@ -169,7 +170,7 @@ def parse(html: str, set_number: int) -> tuple[list[tuple[str, str, str]], dict[
     return page.index, tables
 
 
-def tables(set_number: int, *, cache: Path | None = None, fetch: Callable[[str], str] = get) -> list[dict[str, Any]]:
+def tables(set_number: int, *, cache: Path | None = None, fetch: Callable[[str], bytes] = download) -> list[dict[str, Any]]:
     """The set's tables as the page reads them, the ones of the tables page first, in its order."""
 
     def read(url: str, name: str) -> tuple[list[tuple[str, str, str]], dict[str, dict[str, Any]]]:

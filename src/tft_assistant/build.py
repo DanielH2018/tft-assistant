@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
 import brotli
+
+from tft_assistant.paths import write_whole
 
 WEB_DIR = Path(__file__).parent / "web"
 
@@ -89,13 +90,6 @@ def snapshots_of(page: str) -> str:
     return page[start : page.index("</script>", start)]
 
 
-def _put(target: Path, content: bytes) -> None:
-    """Write a file in one step, so the server never reads half of it."""
-    partial = target.with_name(f"{target.name}.partial")
-    partial.write_bytes(content)
-    os.replace(partial, target)
-
-
 def build_site(snapshots: Sequence[dict[str, Any]], out_dir: Path) -> Path:
     """Write `index.html` under `out_dir`, and its Brotli copy, and return the page's path.
 
@@ -103,9 +97,8 @@ def build_site(snapshots: Sequence[dict[str, Any]], out_dir: Path) -> Path:
     The copy is the later of the two files, which is how `serve` knows that it is of this page.
     """
     data = json.dumps(list(snapshots), separators=(",", ":")).replace("</", "<\\/")
-    out_dir.mkdir(parents=True, exist_ok=True)
     page = render_page(data).encode()
     compressed = brotli.compress(page, quality=11, lgwin=24)
-    _put(out_dir / PAGE, page)
-    _put(out_dir / PAGE_BROTLI, compressed)
+    write_whole(out_dir / PAGE, page)
+    write_whole(out_dir / PAGE_BROTLI, compressed)
     return out_dir / PAGE

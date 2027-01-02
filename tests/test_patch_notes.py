@@ -18,7 +18,7 @@ def article(slug, published_at):
 def page(*articles):
     """A list of game updates as the site serves it: its articles as JSON in the page's data script."""
     data = {"props": {"pageProps": {"page": {"blades": [{"items": list(articles)}]}}}}
-    return f'<html><script id="__NEXT_DATA__" type="application/json">{json.dumps(data)}</script></html>'
+    return f'<html><script id="__NEXT_DATA__" type="application/json">{json.dumps(data)}</script></html>'.encode()
 
 
 def test_a_page_gives_each_patch_with_the_time_its_notes_came_out():
@@ -28,7 +28,7 @@ def test_a_page_gives_each_patch_with_the_time_its_notes_came_out():
         article("teamfight-tactics-patch-19-1", "2026-12-01T19:00:00.000Z"),
     )
 
-    assert parse(html) == (
+    assert parse(html.decode()) == (
         ("19.1", datetime(2026, 12, 1, 19, tzinfo=UTC)),
         ("19.2", datetime(2026, 12, 15, 19, tzinfo=UTC)),
     )
@@ -40,8 +40,8 @@ def test_a_page_this_cannot_read_has_no_patches():
 
 
 def test_a_page_that_loads_and_lists_no_patch_says_so_and_a_page_with_one_does_not(tmp_path, capsys):
-    published(19, cache=tmp_path / "changed", fetch=lambda url: "<html>a changed page</html>")
-    assert "lists no patch" in capsys.readouterr().out
+    published(19, cache=tmp_path / "changed", fetch=lambda url: b"<html>a changed page</html>")
+    assert "the calendar has the set file's patches alone" in capsys.readouterr().out
 
     published(19, cache=tmp_path / "read", fetch=lambda url: page(article("teamfight-tactics-patch-19-1", "2026-12-01T19:00:00Z")))
     assert capsys.readouterr().out == ""
@@ -55,7 +55,7 @@ def test_the_page_is_fetched_when_the_copy_is_old_and_a_failed_fetch_keeps_the_c
     old = (tmp_path / patch_notes._CACHE_NAME).stat().st_mtime - 2 * patch_notes._MAX_AGE_SECONDS
     os.utime(tmp_path / patch_notes._CACHE_NAME, (old, old))
     kept = published(19, cache=tmp_path, fetch=down)
-    emptied = published(19, cache=tmp_path, fetch=lambda url: "<html>a changed page</html>")
+    emptied = published(19, cache=tmp_path, fetch=lambda url: b"<html>a changed page</html>")
     renewed = published(
         19,
         cache=tmp_path,

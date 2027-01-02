@@ -158,7 +158,25 @@ class _Handler(SimpleHTTPRequestHandler):
         else:
             self._reply(HTTPStatus.NOT_FOUND, {"error": f"no such resource: {self.path}"})
 
+    def log_request(self, code: int | str = "-", size: int | str = "-") -> None:
+        # A probe asks every few seconds, and the lines of the ones that pass would bury the others.
+        if self.path != "/api/health" or code != HTTPStatus.OK:
+            super().log_request(code, size)
+
+    def _refuse_unread(self, status: HTTPStatus, error: str) -> None:
+        # The next request on this connection would start inside the body nobody read.
+        self.close_connection = True
+        self._reply(status, {"error": error})
+
     def do_PUT(self) -> None:
+        declared = self.headers.get("Content-Length") or ""
+        if not declared.isdecimal():
+            self._refuse_unread(HTTPStatus.LENGTH_REQUIRED, "send the body's length")
+            return
+        if int(declared) > _LARGEST_BODY:
+            self._refuse_unread(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, f"a body is {_LARGEST_BODY} bytes at most")
+            return
+        body = self.rfile.read(int(declared))
         asked = _COMP_EDITS.fullmatch(self.path)
         if not asked:
             self._reply(HTTPStatus.NOT_FOUND, {"error": f"no such resource: {self.path}"})
@@ -168,12 +186,8 @@ class _Handler(SimpleHTTPRequestHandler):
         if self.headers.get("Content-Type", "").split(";")[0].strip() != "application/json":
             self._reply(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, {"error": "send application/json"})
             return
-        length = int(self.headers.get("Content-Length") or 0)
-        if length > _LARGEST_BODY:
-            self._reply(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"error": f"a body is {_LARGEST_BODY} bytes at most"})
-            return
         try:
-            self._edits.put(int(asked[1]), asked[2], *_sent_edit(self.rfile.read(length)))
+            self._edits.put(int(asked[1]), asked[2], *_sent_edit(body))
         except Conflict as conflict:
             self._reply(HTTPStatus.CONFLICT, conflict.held)
             return

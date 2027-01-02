@@ -33,7 +33,6 @@ from __future__ import annotations
 import gzip
 import hashlib
 import json
-import time
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from functools import cache
@@ -41,13 +40,11 @@ from pathlib import Path
 from typing import Any
 
 from tft_assistant.boards import Board
+from tft_assistant.paths import write_whole
 
 EXPLORER_DIR = "explorer"
 
 _MOST_ITEMS = 3
-
-_KEPT_SECONDS = 24 * 3600
-"""How long a board file outlives the last build that named it, for the pages opened before that build."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -172,19 +169,5 @@ def write(boards: Sequence[Board], snapshot: dict[str, Any], site: Path) -> dict
     # The time of writing stays out of the file, so the same boards make the same file.
     content = gzip.compress(_encode(rows), 9, mtime=0)
     path = f"{EXPLORER_DIR}/{hashlib.sha256(content).hexdigest()[:20]}.gz"
-    (site / EXPLORER_DIR).mkdir(parents=True, exist_ok=True)
-    (site / path).write_bytes(content)
+    write_whole(site / path, content)
     return {"explorer": path, "explorer_opening": _opening(rows)}
-
-
-def prune(site: Path, kept: Iterable[str]) -> None:
-    """Remove the board files under `site` that no build has named for a day.
-
-    `kept` is the files this build names. A build writes each file it names again, so a file's
-    modification time is the last build that named it.
-    """
-    folder = site / EXPLORER_DIR
-    if folder.is_dir():
-        for unnamed in set(folder.iterdir()) - {site / path for path in kept}:
-            if time.time() - unnamed.stat().st_mtime > _KEPT_SECONDS:
-                unnamed.unlink()

@@ -16,15 +16,13 @@ copy in use, and a build with no copy has no guides: the comps are built all the
 from __future__ import annotations
 
 import json
-import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-import httpx
-
-from tft_assistant.static_data import CACHE_DIR, StaticData
+from tft_assistant.downloads import DownloadFailed, download, kept
+from tft_assistant.static_data import StaticData
 
 URL = "https://tftacademy.com/tierlist/comps"
 AUGMENTS_URL = "https://tftacademy.com/api/assets/augments?set={number}"
@@ -105,32 +103,18 @@ def _guide(record: dict[str, Any]) -> Guide:
     )
 
 
-def get(url: str) -> str:
-    response = httpx.get(url, timeout=30.0, follow_redirects=True, headers={"User-Agent": "tft-assistant (a personal comp reference)"})
-    response.raise_for_status()
-    return response.text
+def kept_page[Found](
+    url: str, name: str, read: Callable[[str], Found | None], *, cache: Path | None = None, fetch: Callable[[str], bytes] = download
+) -> Found | None:
+    """What `read` finds in a page of the site, or None where neither the site nor the cache has one it can read."""
+    try:
+        return kept(url, name, lambda content: read(content.decode()), max_age=_MAX_AGE_SECONDS, cache=cache, fetch=fetch)
+    except DownloadFailed as failure:
+        print(f"the page goes without it: {failure}", flush=True)
+        return None
 
 
-def kept_page[Found](url: str, name: str, read: Callable[[str], Found | None], *, cache: Path | None = None, fetch: Callable[[str], str] = get) -> Found | None:
-    """What `read` finds in a page, from a copy no older than `_MAX_AGE_SECONDS` where one can be had.
-
-    The copy is the file `name` of the cache. A page `read` finds nothing in is a changed page or a
-    failed fetch, and does not replace a copy.
-    """
-    kept = (cache or CACHE_DIR) / name
-    if not kept.exists() or time.time() - kept.stat().st_mtime > _MAX_AGE_SECONDS:
-        try:
-            html = fetch(url)
-        except httpx.HTTPError:
-            html = ""
-        if found := read(html):
-            kept.parent.mkdir(parents=True, exist_ok=True)
-            kept.write_text(html)
-            return found
-    return read(kept.read_text()) if kept.exists() else None
-
-
-def guides(set_number: int, *, cache: Path | None = None, fetch: Callable[[str], str] = get) -> tuple[Guide, ...]:
+def guides(set_number: int, *, cache: Path | None = None, fetch: Callable[[str], bytes] = download) -> tuple[Guide, ...]:
     """The set's published guides."""
     return kept_page(URL, _CACHE_NAME, lambda html: parse(html, set_number), cache=cache, fetch=fetch) or ()
 
@@ -159,7 +143,7 @@ def parse_offers(text: str, set_number: int) -> dict[str, Offer]:
         return {}
 
 
-def offers(set_number: int, *, cache: Path | None = None, fetch: Callable[[str], str] = get) -> dict[str, Offer]:
+def offers(set_number: int, *, cache: Path | None = None, fetch: Callable[[str], bytes] = download) -> dict[str, Offer]:
     """The set's augments as TFT Academy lists them."""
     url = AUGMENTS_URL.format(number=set_number)
     return kept_page(url, "academy-augments.json", lambda text: parse_offers(text, set_number), cache=cache, fetch=fetch) or {}

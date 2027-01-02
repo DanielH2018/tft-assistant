@@ -26,7 +26,7 @@ def record(title, carry, units, *, tier="A", public=True, game_set=18, augments=
 
 def page(*records):
     """A tier list page as the site serves it: its data as JSON inside a JavaScript string."""
-    return f"<script>start({{data: {json.dumps(json.dumps({'guides': list(records)}))}}})</script>"
+    return f"<script>start({{data: {json.dumps(json.dumps({'guides': list(records)}))}}})</script>".encode()
 
 
 def test_a_page_gives_its_published_guides_of_the_set_with_their_advice_and_without_their_disabled_augments():
@@ -37,7 +37,7 @@ def test_a_page_gives_its_published_guides_of_the_set_with_their_advice_and_with
         record("Last set", "A1", ["A1"], game_set=17),
     )
 
-    assert parse(html, 18) == (Guide("Hunters", "hunters", "A", "A1", frozenset({"A1", "A2"}), ("Hunt",), ("ECON", "ITEMS"), "Cap the board late.", (("Stage 2", "Win streak."),)),)
+    assert parse(html.decode(), 18) == (Guide("Hunters", "hunters", "A", "A1", frozenset({"A1", "A2"}), ("Hunt",), ("ECON", "ITEMS"), "Cap the board late.", (("Stage 2", "Win streak."),)),)
 
 
 def test_a_page_this_cannot_read_has_no_guides():
@@ -52,7 +52,7 @@ def test_a_guide_that_cannot_be_read_is_left_out_and_named_and_the_others_are_ke
     no_tier = record("Tierless", "A1", ["A1"]) | {"tier": None}
     html = page(untitled, empty_unit, no_tier, None, record("Hunters", "A1", ["A1"]))
 
-    assert [guide.title for guide in parse(html, 18)] == ["Hunters"]
+    assert [guide.title for guide in parse(html.decode(), 18)] == ["Hunters"]
     said = capsys.readouterr().out.splitlines()
     assert [line.split(", ", 1)[1].split(":")[0] for line in said] == ["'untitled'", "'gap'", "'tierless'", "'number 4'"]
 
@@ -66,7 +66,7 @@ def test_the_page_is_fetched_when_the_copy_is_old_and_a_failed_fetch_keeps_the_c
     old = (tmp_path / academy._CACHE_NAME).stat().st_mtime - 2 * academy._MAX_AGE_SECONDS
     os.utime(tmp_path / academy._CACHE_NAME, (old, old))
     kept = guides(18, cache=tmp_path, fetch=down)
-    emptied = guides(18, cache=tmp_path, fetch=lambda url: "<html>a changed page</html>")
+    emptied = guides(18, cache=tmp_path, fetch=lambda url: b"<html>a changed page</html>")
     renewed = guides(18, cache=tmp_path, fetch=lambda url: page(record("Vaults", "A1", ["A1"])))
 
     assert [guide.title for guide in (*first, *fresh, *kept, *emptied)] == ["Hunters"] * 4
@@ -98,7 +98,7 @@ def test_an_augment_takes_its_tier_and_picks_from_the_sites_list_where_the_data_
         listed("Twin_B", "Twin", 2, None),
         listed("Old", "Old", 1, [], game_set=18),
     ]
-    found = offers(19, cache=tmp_path, fetch=lambda url: json.dumps({"augments": records}))
+    found = offers(19, cache=tmp_path, fetch=lambda url: json.dumps({"augments": records}).encode())
     names = {"Hunt": "Hunt", "Known": "Known", "Box": "Box", "Twin": "Twin", "Old": "Old"}
     static = StaticData({}, {}, {}, augments={name: Augment(name, title, "", None, 3 if name == "Known" else None) for name, title in names.items()})
 

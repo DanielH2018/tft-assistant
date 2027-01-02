@@ -19,8 +19,9 @@ import json
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
+from tft_assistant.paths import write_whole
 from tft_assistant.riot import RiotClient, RiotError
 from tft_assistant.scout import CACHE_DIR, Identity, IdBook, MatchCache, rank_strength, boards_in, match_window, your_account
 
@@ -49,10 +50,7 @@ class Windows:
             window = match_window(client, identity, game_set, games)
             self._kept = {puuid: kept for puuid, kept in self._kept.items() if kept.get("set") == game_set.number}
             self._kept[identity.puuid] = {"puuid": identity.puuid, "set": game_set.number, "ids": window}
-            self._path.parent.mkdir(parents=True, exist_ok=True)
-            partial = self._path.with_name(f"{self._path.name}.partial")
-            partial.write_text("".join(json.dumps(kept) + "\n" for kept in self._kept.values()))
-            partial.replace(self._path)
+            write_whole(self._path, "".join(json.dumps(kept) + "\n" for kept in self._kept.values()))
         return self._kept[identity.puuid]["ids"]
 
 
