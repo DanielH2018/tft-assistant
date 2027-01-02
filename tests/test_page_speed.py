@@ -51,6 +51,7 @@ def test_no_action_costs_a_reader_more_than_its_limit(
             ("steps", "requests", "KB", "elements"),
             (cost.steps, cost.requests, cost.kb, cost.elements),
             LIMITS[name],
+            strict=True,
         )
         if found > limit
     ]

@@ -193,7 +193,7 @@ def _vectors(
     A board that holds no unit of `columns` is a row of zeros, which is like no comp.
     """
     rows = np.zeros((len(boards), len(columns)), dtype=np.float32)
-    for row, board in zip(rows, boards):
+    for row, board in zip(rows, boards, strict=True):
         for unit in board.units:
             column = columns.get(unit.character_id)
             if column is not None:
@@ -239,7 +239,7 @@ def _dense(
         min_cluster_size=min_cluster,
         min_samples=5,
         cluster_selection_method="leaf",
-        copy=True,
+        copy=True,  # pyright: ignore[reportArgumentType] - scikit-learn ships no types, and the guess from its docstring is str
     ).fit_predict(sample)
     centroids, floors = [], []
     for label in sorted(set(_merge_variants(sample, labels, merge_likeness)) - {-1}):
@@ -269,7 +269,9 @@ def _members(
 ) -> list[list[Board]]:
     """The boards that belong to each centre, in the centres' order."""
     members: list[list[Board]] = [[] for _ in centroids]
-    for board, near, fits in zip(boards, *_placed(vectors, centroids, floors)):
+    for board, near, fits in zip(
+        boards, *_placed(vectors, centroids, floors), strict=True
+    ):
         if fits:
             members[near].append(board)
     return members
@@ -517,7 +519,8 @@ def find_comps(
                 min_cluster or max(10, len(rest) // 200),
                 merge_likeness,
                 fit_likeness,
-            )
+            ),
+            strict=True,
         ):
             if (known @ centroid).max() < merge_likeness:
                 centroids.append(centroid)
@@ -528,6 +531,7 @@ def find_comps(
     for members, joining in zip(
         _members(full, vectors, centroids, floors),
         _members(short, _vectors(short, columns, static), centroids, floors),
+        strict=True,
     ):
         if members:
             comp = _comp(members, joining, context, len(boards), core_share, static)

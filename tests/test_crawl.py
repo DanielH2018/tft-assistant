@@ -3,18 +3,18 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from tft_assistant.crawl import crawl, crawl_and_prune
-from tft_assistant.riot import AlwaysFails, NotFound, Player
+from tft_assistant.riot import AlwaysFails, NotFound, Player, RiotClient
 from tft_assistant.store import Selection, Store
 
 
-class FakeClient:
+class FakeClient(RiotClient):
     def __init__(self, ids_by_player, diamond_pages=()):
         self.ids_by_player = ids_by_player
         self.diamond_pages = diamond_pages
         self.fetched = []
         self.limits_seen = {}
 
-    def ladder(self, platform, *, below_master):
+    def ladder(self, platform, *, below_master=lambda: False):
         yield [
             Player(puuid, platform, "challenger", 1000) for puuid in self.ids_by_player
         ]
@@ -23,7 +23,7 @@ class FakeClient:
                 return
             yield [Player(puuid, platform, "diamond I", 50) for puuid in page]
 
-    def match_ids(self, platform, puuid, *, since):
+    def match_ids(self, platform, puuid, *, since, count=100):
         return self.ids_by_player.get(puuid, [])
 
     def match(self, platform, match_id):
@@ -132,7 +132,7 @@ def test_a_platform_that_fails_hides_no_other_platforms_report_and_the_old_match
     capsys,
 ):
     class KoreaDown(FakeClient):
-        def ladder(self, platform, *, below_master):
+        def ladder(self, platform, *, below_master=lambda: False):
             if platform == "kr":
                 raise AlwaysFails("league-challenger on kr answered 500")
             yield from super().ladder(platform, below_master=below_master)

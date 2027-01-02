@@ -1,5 +1,6 @@
 """The Planner tab: the roster, the board, what it suggests, and the boards the server saves."""
 
+import itertools
 import json
 import re
 import threading
@@ -105,11 +106,11 @@ def test_a_roster_group_shares_a_row_when_it_fits_there_whole_and_starts_the_nex
         for group in planner.page.locator("#roster .roster-cost").all()
     ]
     roster = planner.page.locator("#roster").bounding_box()
-    pairs = list(zip(groups, groups[1:]))
+    pairs = list(itertools.pairwise(groups))
     shared = [after["y"] == before["y"] for before, after in pairs]
 
     assert any(shared) and not all(shared)
-    for (before, after), beside in zip(pairs, shared):
+    for (before, after), beside in zip(pairs, shared, strict=True):
         fits = (
             before["x"] + before["width"] + after["width"]
             < roster["x"] + roster["width"] - 40

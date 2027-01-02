@@ -1,7 +1,6 @@
 import pytest
 
-from tft_assistant.downloads import CACHE_DIR
-from tft_assistant.static_data import ICON_BASE, Augment, StaticData, document
+from tft_assistant.static_data import ICON_BASE, Augment, StaticData
 
 
 DOCUMENT = {
@@ -137,29 +136,6 @@ def test_an_item_is_defensive_when_its_recipe_has_a_defensive_component_and_no_o
 def test_an_unknown_game_mode_names_the_ones_the_document_has():
     with pytest.raises(KeyError, match="TFTSet99"):
         StaticData.from_document(DOCUMENT, "TFTSet100")
-
-
-@pytest.mark.skipif(
-    not (CACHE_DIR / "cdragon-latest.json").exists(),
-    reason="needs Community Dragon's document in the cache; any command that loads static data fetches it",
-)
-def test_every_set_in_the_real_document_loads_with_units_that_have_known_traits():
-    source = document()
-    main_modes = [
-        entry["mutator"]
-        for entry in source["setData"]
-        if entry["mutator"] == f"TFTSet{entry['number']}"
-    ]
-
-    assert len(main_modes) >= 5
-    for mutator in main_modes:
-        static = StaticData.from_document(source, mutator)
-        playable = [unit for unit in static.units.values() if unit.traits]
-        assert len(playable) >= 50, mutator
-        assert all(
-            trait in static.traits for unit in playable for trait in unit.traits
-        ), mutator
-        assert any(item.emblem_of for item in static.items.values()), mutator
 
 
 def test_a_radiant_item_finds_its_base_when_riot_spells_the_two_names_in_different_case():

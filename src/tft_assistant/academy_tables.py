@@ -76,10 +76,8 @@ class _Page(HTMLParser):
         self._group = ""
         self.feed(html)
 
-    def handle_starttag(
-        self, tag: str, attributes: list[tuple[str, str | None]]
-    ) -> None:
-        asked = {name: value or "" for name, value in attributes}
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        asked = {name: value or "" for name, value in attrs}
         section = self.sections[-1]
         if tag not in _VOID:
             self._open.append((tag, asked))
@@ -206,7 +204,7 @@ def _table(section: _Section) -> dict[str, Any] | None:
             *([worth] if any(worths) else []),
             _rewards(card),
         ]
-        for card, worth in zip(cards, worths)
+        for card, worth in zip(cards, worths, strict=True)
     ]
     return {
         "columns": ["", *(["Worth in gold"] if any(worths) else []), "Reward"],

@@ -7,6 +7,7 @@ from tft_assistant.prefetch import Windows, prefetch
 from tft_assistant.riot import Rank
 from tft_assistant.scout import IdBook, MatchCache, resolve, scout
 
+from narrow import present
 from test_scout import SET, FakeRiot, gold, meta_with, payload
 
 
@@ -146,7 +147,7 @@ def test_a_rerun_and_a_lobby_scout_after_the_prefetch_fetch_no_match_and_guess_n
 
 def test_a_window_read_for_another_set_is_read_again_and_not_kept(tmp_path):
     riot = field_riot()
-    identity = resolve(riot, "Self", "Self#HOME")
+    identity = present(resolve(riot, "Self", "Self#HOME"))
     path = tmp_path / "w.jsonl"
     path.write_text(
         json.dumps({"puuid": "gone", "set": SET.number - 1, "ids": ["OLD1"]})

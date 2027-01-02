@@ -5,7 +5,6 @@ import re
 import pytest
 from playwright.sync_api import expect
 
-BY_NAME = ["Ember Cinder", "Grove Brindle", "Storm Monsoon", "Tide Riptide"]
 BY_PLACEMENT = ["Ember Cinder", "Tide Riptide", "Grove Brindle", "Storm Monsoon"]
 
 

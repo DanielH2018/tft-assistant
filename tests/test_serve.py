@@ -15,15 +15,11 @@ COMP = "0123456789"
 
 
 @pytest.fixture
-def site(tmp_path):
+def site(tmp_path, running):
     """The address of a server over a one-file site and an edit store on disk."""
     (tmp_path / "site").mkdir()
     (tmp_path / "site" / "index.html").write_text("<p>the page</p>")
-    running = server(tmp_path / "site", Edits(tmp_path / "edits.db"), 0)
-    threading.Thread(target=running.serve_forever, daemon=True).start()
-    yield f"http://127.0.0.1:{running.server_address[1]}"
-    running.shutdown()
-    running.server_close()
+    return running(server(tmp_path / "site", Edits(tmp_path / "edits.db"), 0))
 
 
 def test_the_page_is_served_beside_the_api(site):
@@ -263,11 +259,6 @@ def test_the_log_has_a_line_for_a_page_and_none_for_a_health_check_that_passes(
     ]
 
 
-def _running(made):
-    threading.Thread(target=made.serve_forever, daemon=True).start()
-    return made
-
-
 @pytest.fixture
 def web(tmp_path, monkeypatch):
     """A `web/` directory of three small files, which the build reads in place of the real one."""
@@ -283,7 +274,7 @@ def web(tmp_path, monkeypatch):
 
 
 @pytest.fixture
-def dev(tmp_path, web):
+def dev(tmp_path, web, running):
     """The address of a dev server over a source server, whose site was built from one snapshot."""
     build.build_site(
         [{"label": "Patch 19.1", "note": "</script> stays in the data"}],
@@ -291,13 +282,8 @@ def dev(tmp_path, web):
     )
     (tmp_path / "site" / "icons").mkdir()
     (tmp_path / "site" / "icons" / "0123.webp").write_bytes(b"a picture")
-    source = _running(server(tmp_path / "site", Edits(tmp_path / "edits.db"), 0))
-    source_address = f"http://127.0.0.1:{source.server_address[1]}"
-    running = _running(dev_server(source_address, Edits(tmp_path / "scratch.db"), 0))
-    yield f"http://127.0.0.1:{running.server_address[1]}", source_address
-    for made in (running, source):
-        made.shutdown()
-        made.server_close()
+    source = running(server(tmp_path / "site", Edits(tmp_path / "edits.db"), 0))
+    return running(dev_server(source, Edits(tmp_path / "scratch.db"), 0)), source
 
 
 def test_the_dev_page_shows_an_edit_to_the_page_files_on_the_next_load(dev, web):
@@ -377,15 +363,14 @@ def test_the_dev_server_listens_on_the_loopback_address_unless_told_another(
         made.server_close()
 
 
-def test_a_source_that_does_not_answer_is_a_bad_gateway_that_names_it(tmp_path, web):
-    running = _running(
+def test_a_source_that_does_not_answer_is_a_bad_gateway_that_names_it(
+    tmp_path, web, running
+):
+    address = running(
         dev_server("http://127.0.0.1:9", Edits(tmp_path / "scratch.db"), 0)
     )
-    try:
-        reply = httpx.get(f"http://127.0.0.1:{running.server_address[1]}/")
-    finally:
-        running.shutdown()
-        running.server_close()
+
+    reply = httpx.get(f"{address}/")
 
     assert reply.status_code == 502
     assert "http://127.0.0.1:9" in reply.text

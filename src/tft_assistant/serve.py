@@ -35,8 +35,10 @@ import sys
 from functools import partial
 from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from os import PathLike
 from pathlib import Path
-from typing import Any
+from socket import socket
+from socketserver import BaseServer
 
 import httpx
 
@@ -83,16 +85,20 @@ def _sent_edit(body: bytes) -> tuple[dict[str, str], dict[str, list[str]]]:
     sent = json.loads(body)
     if not isinstance(sent, dict):
         raise ValueError("send one object of field names and texts")
-    told = {field: value for field, value in sent.items() if isinstance(value, dict)}
-    texts = {**sent, **{field: value.get("text") for field, value in told.items()}}
-    seen = {field: value.get("seen") for field, value in told.items()}
-    if not all(isinstance(text, str) for text in texts.values()):
-        raise ValueError("send one object of field names and texts")
-    if not all(
-        isinstance(known, list) and all(isinstance(text, str) for text in known)
-        for known in seen.values()
-    ):
-        raise ValueError("send the texts a page has seen as a list")
+    texts: dict[str, str] = {}
+    seen: dict[str, list[str]] = {}
+    for field, value in sent.items():
+        told = value if isinstance(value, dict) else {"text": value, "seen": []}
+        text, known = told.get("text"), told.get("seen")
+        if not isinstance(text, str):
+            raise ValueError("send one object of field names and texts")
+        if not isinstance(known, list) or not all(
+            isinstance(one, str) for one in known
+        ):
+            raise ValueError("send the texts a page has seen as a list")
+        texts[field] = text
+        if told is value:
+            seen[field] = known
     return texts, seen
 
 
@@ -103,11 +109,19 @@ class _Handler(SimpleHTTPRequestHandler):
     # the reader has acknowledged the headers, which a reader may put off for 40 ms.
     disable_nagle_algorithm = True
 
-    def __init__(self, *args: Any, edits: Edits, **kwargs: Any) -> None:
+    def __init__(
+        self,
+        request: socket,
+        client_address: tuple[str, int],
+        server: BaseServer,
+        *,
+        directory: str,
+        edits: Edits,
+    ) -> None:
         self._edits = edits
-        super().__init__(*args, **kwargs)
+        super().__init__(request, client_address, server, directory=directory)
 
-    def _reply(self, status: HTTPStatus, document: Any = None) -> None:
+    def _reply(self, status: HTTPStatus, document: object = None) -> None:
         body = (
             b""
             if document is None
@@ -164,7 +178,7 @@ class _Handler(SimpleHTTPRequestHandler):
             else super().translate_path(path)
         )
 
-    def guess_type(self, path: Any) -> str:
+    def guess_type(self, path: str | PathLike[str]) -> str:
         return "text/html" if self._sends_brotli() else super().guess_type(path)
 
     def do_GET(self) -> None:
@@ -241,9 +255,20 @@ class _DevHandler(_Handler):
     The edits stay with this server, so a click while testing never writes the source's notes.
     """
 
-    def __init__(self, *args: Any, source: str, **kwargs: Any) -> None:
+    def __init__(
+        self,
+        request: socket,
+        client_address: tuple[str, int],
+        server: BaseServer,
+        *,
+        directory: str,
+        edits: Edits,
+        source: str,
+    ) -> None:
         self._source = source.rstrip("/")
-        super().__init__(*args, **kwargs)
+        super().__init__(
+            request, client_address, server, directory=directory, edits=edits
+        )
 
     def do_GET(self) -> None:
         if not self.path.startswith("/"):
@@ -290,7 +315,9 @@ class _DevHandler(_Handler):
 
 
 class _Server(ThreadingHTTPServer):
-    def handle_error(self, request: Any, client_address: Any) -> None:
+    def handle_error(
+        self, request: socket | tuple[bytes, socket], client_address: tuple[str, int]
+    ) -> None:
         """Say in one line that a client hung up; anything else keeps its traceback."""
         if isinstance(sys.exception(), ConnectionError):
             print(

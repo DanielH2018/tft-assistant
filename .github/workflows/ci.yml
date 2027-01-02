@@ -17,24 +17,42 @@ env:
   IMAGE: ghcr.io/danielh2018/tft-assistant
 
 jobs:
-  test:
+  # The checks of prek.toml, over every file.
+  hooks:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-      - run: uv run playwright install --with-deps --only-shell chromium
-      - run: uv run pytest -q
+      - run: uv sync --frozen
+      - run: uvx prek==0.6.2 run --all-files --show-diff-on-failure
+
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - run: uv run --no-group lint playwright install --with-deps --only-shell chromium
+      - run: uv run --no-group lint pytest -q
 
   # Every commit builds and proves the image. Only a version tag publishes it, so a deployment
   # moves when a release is cut and not on every merge.
   image:
-    needs: test
+    needs: [hooks, test]
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
       packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Check that the tag is the project's version
         if: startsWith(github.ref, 'refs/tags/v')
         run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" pyproject.toml

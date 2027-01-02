@@ -891,7 +891,7 @@ def assert_tables_line_up(app, tables):
         };
       });
     }""")
-    for part, after in zip(shown, [*shown[1:], None]):
+    for part, after in zip(shown, [*shown[1:], None], strict=True):
         assert part["tops"] == pytest.approx(shown[0]["tops"], abs=0.5)
         assert part["right"] <= (after["left"] if after else part["next"]) + 1
         assert part["scale"] == "1"

@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 from itertools import cycle
 
 import pytest
+from narrow import present
 
 from tft_assistant import cli
 from tft_assistant.build import snapshots_of
@@ -185,7 +186,10 @@ def test_a_comp_has_one_name_in_the_lists_of_a_patch_and_from_build_to_build_unt
         ]
         for boards, moment in (
             (comp_a, OLD.starts),
-            ([*stripped, *comp_b[bare:], *noise], NEW.announced - timedelta(hours=2)),
+            (
+                [*stripped, *comp_b[bare:], *noise],
+                present(NEW.announced) - timedelta(hours=2),
+            ),
         ):
             for at in range(0, len(boards), 8):
                 store.add_match(

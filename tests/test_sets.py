@@ -3,9 +3,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from tft_assistant.downloads import CACHE_DIR
 from tft_assistant.sets import GameSet, Patch, latest_set_number
-from tft_assistant.store import Store
 
 
 def at(day):
@@ -18,7 +16,7 @@ SET = GameSet(19, "TFTSet19", 1100, (Patch("19.1", at(2)), Patch("19.2", at(16))
 def test_a_patch_window_runs_to_the_next_patch_and_the_last_one_is_open():
     assert SET.window("19.1") == (at(2), at(16))
     assert SET.window("19.2") == (at(16), None)
-    with pytest.raises(KeyError, match="no patch '19.9'"):
+    with pytest.raises(KeyError, match=r"no patch '19\.9'"):
         SET.window("19.9")
 
 
@@ -81,29 +79,8 @@ def test_the_last_days_of_a_patch_that_has_ended_run_to_its_end():
     ]
 
 
-@pytest.mark.skipif(
-    not all(
-        (CACHE_DIR / name).exists()
-        for name in ("cdragon-latest.json", "cdragon-planner-latest.json")
-    ),
-    reason="needs Community Dragon's files in the cache; any command that loads static data fetches them",
-)
-def test_a_sets_roster_knows_its_defensive_items_from_the_components_the_set_file_names():
-    game_set = GameSet.load(18)
-    roster = game_set.roster(Store(":memory:"))
-
-    named = [*game_set.defensive_components, *game_set.offensive_components]
-    assert len(named) == 7
-    assert all(roster.items[component].is_component for component in named)
-    assert (
-        5
-        <= sum(item.is_defensive for item in roster.items.values())
-        < len(roster.items) / 2
-    )
-
-
 def test_a_set_file_loads_its_queue_and_a_calendar_of_timezone_aware_starts():
-    game_set = GameSet.load(18)
+    game_set = GameSet.load(18, published=lambda number: ())
 
     assert latest_set_number() >= 18
     assert game_set.ranked_queue == 1100

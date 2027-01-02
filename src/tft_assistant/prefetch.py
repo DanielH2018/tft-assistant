@@ -160,7 +160,7 @@ def prefetch(
     for display in others:
         attempt(
             display,
-            lambda: book.resolve(
+            lambda display=display: book.resolve(
                 client,
                 display,
                 given.get(display.casefold()),
@@ -175,7 +175,10 @@ def prefetch(
     )
     read(min(FIRST_GAMES, games))
     for display in unfound:
-        attempt(display, lambda: book.resolve(client, display, None, home, on_home))
+        attempt(
+            display,
+            lambda display=display: book.resolve(client, display, None, home, on_home),
+        )
     read(games)
     missing = tuple(name for name in others if name not in found and name not in failed)
     read_whole = tuple(

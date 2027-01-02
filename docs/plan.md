@@ -98,7 +98,7 @@ team planner file stop at `TFTSet18`. Data Dragon 16.23.1 has Set 19, and the se
 
 ## Pipeline
 
-```
+```text
 Riot API ──► crawl ──► SQLite (raw matches, indexed by set, patch, start time, region, queue)
                            │
 Community Dragon ──► static data (units, traits, items, roles, icons)
@@ -208,7 +208,7 @@ got it.
 
 ## The model
 
-```
+```text
 unit                        cost, traits, role, stats (static data, keyed by set)
   └─ unlock                 absent for a shop unit (hand-kept file, per set)
       ├─ condition text     as the game states it
@@ -740,7 +740,6 @@ A trait's card and an item's card say what the thing does, in the game's own wor
   without the number. The card opens whole, with no wait. It gives no health, damage or other
   base stat: the operator ruled them out on 2026-11-28. The ability is added when the card
   opens, so it is not written into every tile of the page.
-
 - **Items are filled in from their own values.** 605 of the set's 776 items have a text. An
   emblem has none in the data and gets "The holder gains the X trait." A line that names a value
   the data lacks is left out: those are counters a game fills in, such as damage dealt. A
@@ -1109,7 +1108,6 @@ The pane shows:
 - a team code for the board, the first ten units;
 - the comps whose core the board holds most of, each with the core units still missing, and a
   click opens the comp.
-
 - the units worth adding next: a comp the board is close to has the unit in its core or plays
   it often, or the unit takes a trait on the board to its next breakpoint. A click adds one,
   and its hover card gives the reasons. The reasons come from the snapshot's comps and traits,
@@ -1300,7 +1298,7 @@ early board is coherent. It does not show that the board wins stage 2.
 
 ## Built to take a new set
 
-```
+```text
 core: the same every set        per set: data, no code          per mechanic: one module
 ────────────────────────        ───────────────────────         ────────────────────────
 match, board, unit on board     static data (the roster)        unlocks
@@ -1336,7 +1334,7 @@ A mechanic that changes what a board is, such as two boards per player, needs a 
 
 ## The main view
 
-```
+```text
 +---------------------------+--------------------------------------------------+
 | [unit/trait] [item]       | Comp name     avg 4.02   play 14%   n=3,812      |
 | [augment]    [encounter]  | fast 9  ·  contested by: Comp B, Comp C          |

@@ -139,7 +139,7 @@ def render_trait(
     opening = render(_ROW.sub("", template), first)
     rows = _ROW.findall(template)
     lines: list[tuple[int, str]] = []
-    for row, effect in zip(rows, effects):
+    for row, effect in zip(rows, effects, strict=False):
         count = effect["minUnits"]
         text = render(row, {**(effect.get("variables") or {}), "MinUnits": count})
         if text and not (lines and lines[-1][0] == count):

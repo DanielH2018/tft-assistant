@@ -64,12 +64,14 @@ def kept[Found](
         return found
     try:
         content = fetch(url)
-        found, problem = read(content), "it holds nothing this can read"
+        found = read(content)
     except (httpx.HTTPError, OSError, ValueError) as failure:
-        found, problem = None, str(failure)
-    if found:
-        write_whole(copy, content)
-        return found
+        problem = str(failure)
+    else:
+        if found:
+            write_whole(copy, content)
+            return found
+        problem = "it holds nothing this can read"
     if found := held():
         print(f"kept the cached {name}: the download failed: {problem}", flush=True)
         return found

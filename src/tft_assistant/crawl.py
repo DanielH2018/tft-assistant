@@ -161,7 +161,8 @@ def crawl_platforms(
     for platform, walk in walks.items():
         try:
             print(walk.result().line())
-        except Exception as failure:  # noqa: BLE001 - one platform's failure, whatever it is, hides no other's report
+        # One platform's failure, whatever it is, hides no other's report.
+        except Exception as failure:
             failures[platform] = failure
             print(f"{platform}: the crawl failed: {failure}")
     for held in store.holdings():

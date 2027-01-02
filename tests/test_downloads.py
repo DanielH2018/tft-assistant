@@ -77,5 +77,5 @@ def test_a_download_that_cannot_be_used_with_no_copy_that_can_raises_and_names_t
 ):
     copy.write_text('["19.')
 
-    with pytest.raises(DownloadFailed, match="versions.json"):
+    with pytest.raises(DownloadFailed, match=r"versions\.json"):
         versions(answer)

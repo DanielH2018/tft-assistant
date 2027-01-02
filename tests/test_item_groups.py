@@ -244,7 +244,7 @@ def test_marksmen_that_share_their_crit_items_part_on_attack_speed_against_mana(
         board(
             ("Rager3", rage), ("Rager4", rage), ("Caster3", spear), ("Caster4", spear)
         )
-        for rage, spear in zip(builds("Rage"), builds("Spear"))
+        for rage, spear in zip(builds("Rage"), builds("Spear"), strict=True)
     ]
 
     assert [

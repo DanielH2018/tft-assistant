@@ -23,21 +23,28 @@ from __future__ import annotations
 import argparse
 import statistics
 import tempfile
-import threading
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from http.server import SimpleHTTPRequestHandler
 from pathlib import Path
+from unittest import mock
 
 from made_up_set import write_site
-from playwright.sync_api import Browser, CDPSession, Page, sync_playwright
+from playwright.sync_api import (
+    Browser,
+    CDPSession,
+    Page,
+    ViewportSize,
+    sync_playwright,
+)
+from serving import serving
 
 from tft_assistant.edits import Edits
 from tft_assistant.serve import server
 
-WINDOW = {"width": 1440, "height": 900}
-PHONE = {"width": 390, "height": 844}
+WINDOW: ViewportSize = {"width": 1440, "height": 900}
+PHONE: ViewportSize = {"width": 390, "height": 844}
 
 _TYPE = """(text) => {
     const box = document.querySelector("#filter");
@@ -192,11 +199,11 @@ def _invented_page() -> Iterator[str]:
     with tempfile.TemporaryDirectory() as scratch:
         folder = Path(scratch)
         write_site(folder / "site", folder)
-        SimpleHTTPRequestHandler.log_message = lambda *_: None
-        served = server(folder / "site", Edits(folder / "edits.db"), 0)
-        threading.Thread(target=served.serve_forever, daemon=True).start()
-        yield f"http://127.0.0.1:{served.server_address[1]}"
-        served.shutdown()
+        with (
+            mock.patch.object(SimpleHTTPRequestHandler, "log_message"),
+            serving(server(folder / "site", Edits(folder / "edits.db"), 0)) as address,
+        ):
+            yield address
 
 
 def main() -> None:

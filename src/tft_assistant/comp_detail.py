@@ -514,7 +514,7 @@ def key_units(members: Sequence[Board], static: StaticData) -> tuple[KeyUnit, ..
     """The units a comp itemises: its carry, its second carry and its tank, in that order."""
     carries, tanks = itemised_units(members, static)
     roles = [
-        *zip(carries, (CARRY, SECOND_CARRY)),
+        *zip(carries, (CARRY, SECOND_CARRY), strict=False),
         *((unit, TANK) for unit in tanks[:1]),
     ]
     return tuple(
@@ -706,8 +706,8 @@ def components_to_take(
     picks: Sequence[ItemPick], static: StaticData
 ) -> tuple[str, ...]:
     """The components the comp's item priority uses most, weighted by how often each pair is built."""
-    wanted: Counter[str] = Counter()
+    wanted: dict[str, float] = {}
     for pick in picks:
         for component in static.items[pick.item].components:
-            wanted[component] += pick.share
-    return tuple(component for component, _ in wanted.most_common(_COMPONENTS))
+            wanted[component] = wanted.get(component, 0.0) + pick.share
+    return tuple(sorted(wanted, key=lambda component: -wanted[component])[:_COMPONENTS])

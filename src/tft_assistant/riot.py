@@ -211,7 +211,7 @@ class RiotClient:
                 f"league-{tier}",
                 f"/tft/league/v1/{tier}",
                 {"queue": "RANKED_TFT"},
-            )
+            ).json()
             yield [
                 Player(entry["puuid"], platform, tier, entry["leaguePoints"])
                 for entry in league["entries"]
@@ -225,7 +225,7 @@ class RiotClient:
                     "league-entries",
                     f"/tft/league/v1/entries/{tier.upper()}/{division}",
                     {"queue": "RANKED_TFT", "page": page},
-                )
+                ).json()
                 if not entries:
                     break
                 yield [
@@ -247,12 +247,12 @@ class RiotClient:
             "match-ids",
             f"/tft/match/v1/matches/by-puuid/{puuid}/ids",
             {"startTime": since, "count": count},
-        )
+        ).json()
 
     def match(self, platform: str, match_id: str) -> dict[str, Any]:
         return self._get(
             REGION_OF_PLATFORM[platform], "match", f"/tft/match/v1/matches/{match_id}"
-        )
+        ).json()
 
     def account(self, game_name: str, tag: str) -> Account | None:
         """The account a Riot ID names, or None when none does.
@@ -262,7 +262,7 @@ class RiotClient:
         """
         path = f"/riot/account/v1/accounts/by-riot-id/{quote(game_name, safe='')}/{quote(tag, safe='')}"
         try:
-            found = self._get(ACCOUNT_REGION, "account", path)
+            found = self._get(ACCOUNT_REGION, "account", path).json()
         except NotFound:
             return None
         return Account(found["puuid"], f"{found['gameName']}#{found['tagLine']}")
@@ -273,14 +273,14 @@ class RiotClient:
             ACCOUNT_REGION,
             "active-region",
             f"/riot/account/v1/region/by-game/tft/by-puuid/{puuid}",
-        )
+        ).json()
         return found["region"].lower()
 
     def rank(self, platform: str, puuid: str) -> Rank | None:
         """A player's ranked standing this set, or None when they have played no ranked game."""
         for entry in self._get(
             platform, "league-by-puuid", f"/tft/league/v1/by-puuid/{puuid}"
-        ):
+        ).json():
             if entry["queueType"] == "RANKED_TFT":
                 return Rank(
                     entry["tier"],
@@ -293,7 +293,7 @@ class RiotClient:
 
     def _get(
         self, route: str, method: str, path: str, params: dict[str, Any] | None = None
-    ) -> Any:
+    ) -> httpx.Response:
         app, per_method = f"{route} app", f"{route} {method}"
         if app not in self.limits_seen:
             self._limiter.learn(app, PERSONAL_KEY_LIMITS)
@@ -330,7 +330,7 @@ class RiotClient:
             elif response.status_code >= 500:
                 self._limiter.block(per_method, 2.0**attempt)
             elif response.is_success:
-                return response.json()
+                return response
             elif response.status_code == 404:
                 raise NotFound(f"{method} on {route} found nothing at {path}")
             else:
