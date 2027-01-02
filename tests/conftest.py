@@ -1,13 +1,23 @@
 """Boards with two planted comps for the tests that run the real clustering, and the page in a browser."""
 
+import atexit
+import os
 import random
-import threading
+import shutil
+import socket
+import tempfile
+from contextlib import ExitStack
 from dataclasses import dataclass
+from functools import partial
 from http.server import SimpleHTTPRequestHandler
 
 import pytest
 from made_up_set import NOW, Site, write_site
 from playwright.sync_api import Locator, Page, expect
+from serving import serving
+
+# Read as the modules below load, so no test reads or writes the store and the cache of this machine.
+os.environ["TFT_STATE_DIR"] = tempfile.mkdtemp(prefix="tft-tests-")
 
 from tft_assistant.boards import Board, BoardUnit, RiotTrait
 from tft_assistant.edits import Edits
@@ -21,6 +31,25 @@ FILLERS = [f"F{n}" for n in range(60)]
 
 # A busy machine can take more than the default 5 seconds to draw the page. A test that passes never waits for it.
 expect.set_options(timeout=10_000)
+
+atexit.register(shutil.rmtree, os.environ["TFT_STATE_DIR"])
+
+
+@pytest.fixture(autouse=True)
+def asked_hosts(monkeypatch):
+    """Fails a test that asks for a host other than this machine, and keeps the request from leaving."""
+    asked = []
+    resolve = socket.getaddrinfo
+
+    def only_this_machine(host, *args, **kwargs):
+        if host in ("127.0.0.1", "127.0.0.2", "localhost", "", None):
+            return resolve(host, *args, **kwargs)
+        asked.append(host)
+        raise socket.gaierror(f"a test asked for {host}")
+
+    monkeypatch.setattr(socket, "getaddrinfo", only_this_machine)
+    yield
+    assert asked == []
 
 
 @pytest.fixture(scope="session")
@@ -108,11 +137,16 @@ def planted_boards():
     """
     rng = random.Random(7)
     filler = lambda: rng.choice(FILLERS)
-    x_variant = dict(
-        carry="A1", items=["Edge", "Whisper", "Sword"], three_star="A2", level=8
+    x_variant = partial(
+        _board,
+        carry="A1",
+        items=["Edge", "Whisper", "Sword"],
+        three_star="A2",
+        level=8,
     )
-    y_variant = dict(carry="A1", items=["Edge", "Plate", "Sword"], level=9)
-    comp_b = dict(
+    y_variant = partial(_board, carry="A1", items=["Edge", "Plate", "Sword"], level=9)
+    comp_b = partial(
+        _board,
         carry="B1",
         items=["Edge", "Whisper", "Plate"],
         others={"B3": ["Edge", "Whisper"], "B2": ["Stone", "Cape", "Plate"]},
@@ -121,23 +155,21 @@ def planted_boards():
     )
     return (
         [
-            _board(
+            x_variant(
                 [*A_CORE, "X1", "X2", filler(), "Dummy"],
                 1 if n < 10 else 3 if n < 20 else 2,
-                **x_variant,
             )
             for n in range(60)
         ]
-        + [_board([*A_CORE, "Y1", "Y2", filler()], 6, **y_variant) for _ in range(40)]
+        + [y_variant([*A_CORE, "Y1", "Y2", filler()], 6) for _ in range(40)]
         + [
-            _board(
+            comp_b(
                 [
                     *B_CORE,
                     *(["Z1"] if n < 40 else []),
                     *(["Z2"] if 20 <= n < 60 else []),
                 ],
                 4,
-                **comp_b,
             )
             for n in range(80)
         ]
@@ -162,17 +194,8 @@ def browser_context_args(browser_context_args):
 @pytest.fixture
 def running():
     """Runs servers in the background until the test ends, and gives each one's address."""
-    made = []
-
-    def run(one):
-        threading.Thread(target=one.serve_forever, daemon=True).start()
-        made.append(one)
-        return f"http://127.0.0.1:{one.server_address[1]}"
-
-    yield run
-    for one in made:
-        one.shutdown()
-        one.server_close()
+    with ExitStack() as made:
+        yield lambda one: made.enter_context(serving(one))
 
 
 _COUNT_SAVES = """

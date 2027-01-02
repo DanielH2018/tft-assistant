@@ -124,7 +124,6 @@ def find_item_groups(
     items = sorted(
         {item for unit in units for build, _, _ in seen[unit] for item in build}
     )
-    column = {item: number for number, item in enumerate(items)}
     holds = {
         unit: np.array(
             [[item in build for item in items] for build, _, _ in seen[unit]],
@@ -134,17 +133,20 @@ def find_item_groups(
     }
     rates = np.array([holds[unit].mean(axis=0) for unit in units])
     labels = AgglomerativeClustering(
-        n_clusters=None, metric="cosine", linkage="average", distance_threshold=distance
+        n_clusters=None,  # pyright: ignore[reportArgumentType] - scikit-learn ships no types, and the guess from its docstring is int
+        metric="cosine",
+        linkage="average",
+        distance_threshold=distance,
     ).fit_predict(rates)
 
     order = sorted(set(labels))
     members = {
-        label: [unit for unit, own in zip(units, labels) if own == label]
+        label: [unit for unit, own in zip(units, labels, strict=True) if own == label]
         for label in order
     }
     typical = {label: rates[labels == label].mean(axis=0) for label in order}
     also: dict[int, dict[str, Held]] = {label: {} for label in order}
-    for row, (unit, own) in enumerate(zip(units, labels)):
+    for row, (unit, own) in enumerate(zip(units, labels, strict=True)):
         # A build fits the group whose units hold its items most. The unit's own group is read
         # without the unit, so the unit's second build does not pass for the group's.
         others = dict(typical)
@@ -157,7 +159,11 @@ def find_item_groups(
         )
         fits = (holds[unit] @ scaled.T).argmax(axis=1)
         for number, label in enumerate(order):
-            fitting = [entry for entry, fit in zip(seen[unit], fits) if fit == number]
+            fitting = [
+                entry
+                for entry, fit in zip(seen[unit], fits, strict=True)
+                if fit == number
+            ]
             if label != own and len(fitting) >= max(
                 min_builds, _SECOND_SHARE * len(seen[unit])
             ):

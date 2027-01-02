@@ -92,7 +92,7 @@ def _wishes(
     having: Counter[tuple[str, str]] = Counter()
     having.update([(names(comp)[0], unit) for comp in comps for unit in comp.core])
     wishes = []
-    for comp, comp_id in zip(comps, comp_ids):
+    for comp, comp_id in zip(comps, comp_ids, strict=True):
         own = names(comp)
         fits = {
             name: given[0] for given in [*map(names, comp.parts), own] for name in given
@@ -430,7 +430,7 @@ def build_snapshot(
     )
     comps = [
         _comp(comp, comp_id, names[comp_id], static, guides)
-        for comp, comp_id in zip(report.comps, comp_ids)
+        for comp, comp_id in zip(report.comps, comp_ids, strict=True)
     ]
 
     units = {unit for comp in comps for unit in [*comp["core"], *comp["three_stars"]]}

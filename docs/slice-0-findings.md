@@ -5,17 +5,16 @@ Each entry says what was measured and what it changes.
 
 ## The API
 
-| Measured | Result |
-|---|---|
-| Application limit, per routing value | 100 requests per 120 s and 20 per 1 s, on `na1` and on `americas` separately |
-| Endpoint limits | match 200 per 10 s; match IDs 400 per 10 s; each league list 30 per 10 s and 500 per 600 s |
-| NA apex ladder | 250 Challenger, 495 Grandmaster, 6,918 Master |
-| Activity late in a set | Of 25 Challenger players, 20 had no match in the last 7 days. Their recent ranked games date from 11 to 21 November. |
-
-| Endpoint limits on `asia` | match 250 per 10 s; match IDs 600 per 10 s. Higher than `americas` and `europe`, and still far above the application limit. |
-| Throughput, three regions crawled at once for 110 minutes | `euw1` 2,993 requests and 2,896 matches an hour; `kr` 2,978 and 2,898; `na1` 2,969 and 2,873 |
-| Players reached in those 110 minutes, looking 24 days back | 175 on `euw1`, 143 on `kr`, 174 on `na1`: 30 to 37 matches fetched per player |
-| What the store holds after it | 16,036 matches. 13,595 are Set 18 ranked (queue 1100), which is 108,760 boards from 2 to 26 November. The other 15% are other queues and 15 Set 17 matches. |
+| Measured                                                   | Result                                                                                                                                                      |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Application limit, per routing value                       | 100 requests per 120 s and 20 per 1 s, on `na1` and on `americas` separately                                                                                |
+| Endpoint limits                                            | match 200 per 10 s; match IDs 400 per 10 s; each league list 30 per 10 s and 500 per 600 s                                                                  |
+| NA apex ladder                                             | 250 Challenger, 495 Grandmaster, 6,918 Master                                                                                                               |
+| Activity late in a set                                     | Of 25 Challenger players, 20 had no match in the last 7 days. Their recent ranked games date from 11 to 21 November.                                        |
+| Endpoint limits on `asia`                                  | match 250 per 10 s; match IDs 600 per 10 s. Higher than `americas` and `europe`, and still far above the application limit.                                 |
+| Throughput, three regions crawled at once for 110 minutes  | `euw1` 2,993 requests and 2,896 matches an hour; `kr` 2,978 and 2,898; `na1` 2,969 and 2,873                                                                |
+| Players reached in those 110 minutes, looking 24 days back | 175 on `euw1`, 143 on `kr`, 174 on `na1`: 30 to 37 matches fetched per player                                                                               |
+| What the store holds after it                              | 16,036 matches. 13,595 are Set 18 ranked (queue 1100), which is 108,760 boards from 2 to 26 November. The other 15% are other queues and 15 Set 17 matches. |
 
 The application limit binds; every endpoint limit is far above it. One pass over NA's ladder
 costs 7,663 match-list requests, about 2.5 hours of the budget.

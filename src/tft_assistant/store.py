@@ -48,11 +48,9 @@ class Selection:
     until: datetime | None = None
     platforms: tuple[str, ...] = ()
 
-    def _where(self) -> tuple[str, list[Any]]:
-        clauses, values = (
-            ["set_number = ?", "queue_id = ?"],
-            [self.set_number, self.queue_id],
-        )
+    def _where(self) -> tuple[str, list[int | float | str]]:
+        clauses = ["set_number = ?", "queue_id = ?"]
+        values: list[int | float | str] = [self.set_number, self.queue_id]
         if self.platforms:
             clauses.append(f"platform IN ({', '.join('?' * len(self.platforms))})")
             values += self.platforms

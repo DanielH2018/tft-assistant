@@ -18,15 +18,19 @@ recipe. Those come from elsewhere:
 
 from __future__ import annotations
 
+import json
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from functools import cached_property
+from itertools import pairwise
 from typing import Any
 from urllib.parse import quote
 
 from tft_assistant.descriptions import render, render_trait
+from tft_assistant.downloads import kept
 from tft_assistant.static_data import (
+    DAY,
     Augment,
     Breakpoint,
     Item,
@@ -64,7 +68,7 @@ def documents() -> tuple[str, dict[str, dict[str, Any]]]:
 
     The files of an older version can be of an older set, so they are deleted once the newest are in.
     """
-    version = daily(VERSIONS_URL, "ddragon-versions.json")[0]
+    version = kept(VERSIONS_URL, "ddragon-versions.json", json.loads, max_age=DAY)[0]
     files = {
         name: daily(
             DATA_URL.format(version=version, name=name),
@@ -182,7 +186,7 @@ class Observed:
                 following - 1,
                 self.styles[trait][lowest[count]].most_common(1)[0][0],
             )
-            for count, following in zip(counts, [*counts[1:], _LAST_MAX_UNITS + 1])
+            for count, following in pairwise([*counts, _LAST_MAX_UNITS + 1])
         )
 
 
@@ -198,7 +202,7 @@ def _breakpoints(
         return seen
     return tuple(
         Breakpoint(count, following - 1, styles[count])
-        for count, following in zip(counts, [*counts[1:], _LAST_MAX_UNITS + 1])
+        for count, following in pairwise([*counts, _LAST_MAX_UNITS + 1])
     )
 
 

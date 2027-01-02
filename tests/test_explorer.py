@@ -65,7 +65,9 @@ def read(content):
             [(next(units), next(stars), next(held)) for _ in range(size)],
             active,
         )
-        for placement, level, size, active in zip(placements, levels, fielded, traits)
+        for placement, level, size, active in zip(
+            placements, levels, fielded, traits, strict=True
+        )
     ]
 
 

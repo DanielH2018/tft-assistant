@@ -213,15 +213,16 @@ def resolve(
     if riot_id:
         return _best(client, display, [riot_id], home, given=True)
     failure = None
-    for name in _game_names(display) if search else ():
-        try:
-            hint = search(name)
-        except SearchFailed as error:
-            failure = error
-            continue
-        found = _best(client, display, [hint], home, given=True) if hint else None
-        if found:
-            return replace(found, guessed=True)
+    if search:
+        for name in _game_names(display):
+            try:
+                hint = search(name)
+            except SearchFailed as error:
+                failure = error
+                continue
+            found = _best(client, display, [hint], home, given=True) if hint else None
+            if found:
+                return replace(found, guessed=True)
     if not guess:
         return None
     guesses = [f"{name}#{tag}" for name in _game_names(display) for tag in GUESSED_TAGS]
@@ -674,8 +675,10 @@ def scout(
     search: Callable[[str, str], str | None] | None = None,
     log: Callable[[str], None] = print,
 ) -> Report:
-    """Profile every player of a lobby. An opponent the scout cannot find, and a player whose games
-    it cannot read, keeps a seat with the reason.
+    """Profile every player of a lobby.
+
+    An opponent the scout cannot find, and a player whose games it cannot read, keeps a seat with
+    the reason.
 
     `search` takes a platform and a name and returns a Riot ID, or None, or raises `SearchFailed`.
     The scout searches your own platform, so it looks for no one until `your_account` finds yours,

@@ -77,6 +77,18 @@ key and no network: `tests/made_up_set.py` invents a set and runs its boards thr
 own analysis. To watch a test, add `--headed --slowmo 500`, which needs the whole browser: `uv run
 playwright install chromium`.
 
+### The checks of a commit
+
+`prek.toml` lists the checks: ruff formats and lints the Python, pyright checks its types, vulture
+finds names nothing uses, and others read the Markdown, the workflows and the staged files for
+secrets. CI runs them over every file. To run them on each commit, install
+[prek](https://prek.j178.dev) and add them to the clone once:
+
+```sh
+uv tool install prek && prek install
+prek run --all-files     # every check, without a commit
+```
+
 ### The page's speed
 
 `tests/test_page_speed.py` holds a limit on what each common action costs a reader: how much of the

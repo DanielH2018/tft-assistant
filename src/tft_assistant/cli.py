@@ -46,7 +46,7 @@ _PLAYER_FIELDS = {"puuid", "riotIdGameName", "riotIdTagline", "participants"}
 
 
 def _keys_matching(
-    node: Any, pattern: re.Pattern[str], path: str = ""
+    node: object, pattern: re.Pattern[str], path: str = ""
 ) -> Iterator[str]:
     if isinstance(node, dict):
         for key, value in node.items():

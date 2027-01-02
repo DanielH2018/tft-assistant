@@ -168,7 +168,7 @@ def _opening(rows: Sequence[_Row]) -> dict[str, Any]:
     items: dict[str, list[float]] = {}
     traits: dict[tuple[str, int], list[float]] = {}
 
-    def tally_of(table: dict[Any, list[float]], key: Any) -> list[float]:
+    def tally_of[Key](table: dict[Key, list[float]], key: Key) -> list[float]:
         tally = table.get(key)
         if tally is None:
             tally = table[key] = [0, 0, 0, 0, 0.0]

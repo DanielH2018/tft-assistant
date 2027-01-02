@@ -3,6 +3,7 @@ import random
 
 import pytest
 from conftest import A_CORE, B_CORE, FILLERS
+from narrow import present
 
 from tft_assistant.boards import Board, BoardUnit
 from tft_assistant.categories import categories_of
@@ -11,9 +12,7 @@ from tft_assistant.comp_detail import (
     TANK,
     BuildItem,
     CompTrait,
-    ItemPick,
     KeyUnit,
-    SpareComponent,
     SpecialItem,
     Swap,
     build_notes,
@@ -168,11 +167,12 @@ def test_a_trend_counts_a_comps_short_boards_and_every_short_board(planted_stati
         *short,
     ]
 
-    trend = next(
+    comp_a = next(
         comp
         for comp in find_comps(boards, planted_static).comps
         if set(comp.core) == set(A_CORE)
-    ).trend
+    )
+    trend = present(comp_a.trend)
 
     assert (trend.earlier_share, trend.recent_share) == (0.5, 0.6)
     assert (trend.earlier_avg, trend.recent_avg) == (
@@ -329,13 +329,11 @@ def test_the_carry_trait_is_an_active_trait_the_carry_and_the_second_carry_both_
 def test_item_priority_orders_item_and_holder_pairs_and_compares_placement_with_and_without(
     report,
 ):
-    assert report.comps[0].item_priority == (
-        ItemPick(
-            "Edge", "A1", share=1.0, avg_with=pytest.approx(3.6), avg_without=None
-        ),
-        ItemPick("Whisper", "A1", share=0.6, avg_with=2.0, avg_without=6.0),
-        ItemPick("Plate", "A1", share=0.4, avg_with=6.0, avg_without=2.0),
-    )
+    assert [dataclasses.astuple(pick) for pick in report.comps[0].item_priority] == [
+        ("Edge", "A1", 1.0, pytest.approx(3.6), None),
+        ("Whisper", "A1", 0.6, 2.0, 6.0),
+        ("Plate", "A1", 0.4, 6.0, 2.0),
+    ]
 
 
 def test_components_to_take_come_from_the_recipes_of_the_item_priority(report):
@@ -347,10 +345,10 @@ def test_the_two_components_a_comp_uses_least_list_the_items_its_boards_build_wi
 ):
     comp_a, comp_b = report.comps
 
-    assert comp_b.spare == (
-        SpareComponent("Belt", share=pytest.approx(1 / 12), uses=("Cape",)),
-        SpareComponent("Bow", share=pytest.approx(2 / 12), uses=("Whisper",)),
-    )
+    assert [dataclasses.astuple(spare) for spare in comp_b.spare] == [
+        ("Belt", pytest.approx(1 / 12), ("Cape",)),
+        ("Bow", pytest.approx(2 / 12), ("Whisper",)),
+    ]
     assert [(spare.component, spare.share) for spare in comp_a.spare] == [
         ("Bow", 0.1875),
         ("Sword", 0.3125),

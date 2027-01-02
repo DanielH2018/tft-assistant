@@ -160,7 +160,7 @@ def test_a_picked_item_leaves_its_holders_the_one_it_helps_most_first(grouped):
         for unit in group["units"]
         if "Night Blade" in held[unit]["items"]
     }
-    holders = sorted(gain, key=gain.get)
+    holders = sorted(gain, key=gain.__getitem__)
 
     recipe(items, "Night Blade").click()
 

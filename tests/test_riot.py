@@ -97,7 +97,7 @@ def test_a_network_that_fails_every_attempt_is_unreachable_and_named_even_when_t
     client, requests = client_answering([httpx.ConnectTimeout("")], FakeTime())
 
     with pytest.raises(
-        riot.Unreachable, match="still failed after 6 attempts.*ConnectTimeout"
+        riot.Unreachable, match=r"still failed after 6 attempts.*ConnectTimeout"
     ):
         client.match("na1", "NA1_1")
     assert len(requests) == 6
@@ -108,7 +108,7 @@ def test_a_server_that_answers_the_last_attempt_with_an_error_is_not_unreachable
         [httpx.ConnectTimeout("")] * 5 + [httpx.Response(503)], FakeTime()
     )
 
-    with pytest.raises(RiotError, match="still failed after 6 attempts$") as raised:
+    with pytest.raises(RiotError, match=r"still failed after 6 attempts$") as raised:
         client.match("na1", "NA1_1")
     assert type(raised.value) is RiotError
 

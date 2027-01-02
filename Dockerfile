@@ -7,7 +7,7 @@ ENV UV_PYTHON_DOWNLOADS=never UV_LINK_MODE=copy
 WORKDIR /app
 COPY pyproject.toml uv.lock README.md ./
 COPY src ./src
-RUN uv sync --frozen --no-dev --no-editable --python /usr/local/bin/python
+RUN uv sync --frozen --no-default-groups --no-editable --python /usr/local/bin/python
 
 FROM python:3.15-slim
 # A numeric user with a home of its own: the run writes only under /data, and a cluster may give

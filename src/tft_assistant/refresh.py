@@ -38,7 +38,8 @@ def refresh(
         started = clock()
         try:
             crawl()
-        except Exception as failure:  # noqa: BLE001 - whatever the API did, the next cycle tries again
+        # Whatever the API did, the next cycle tries again.
+        except Exception as failure:
             print(
                 f"the crawl failed and the next cycle tries again: {failure}",
                 flush=True,

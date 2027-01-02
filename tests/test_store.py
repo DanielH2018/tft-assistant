@@ -11,7 +11,10 @@ def at(day, hour=12):
     return datetime(2026, 12, day, hour, tzinfo=UTC)
 
 
-def match(match_id, *, set_number=19, queue_id=RANKED, started=at(3)):
+DAY_3 = at(3)
+
+
+def match(match_id, *, set_number=19, queue_id=RANKED, started=DAY_3):
     return {
         "metadata": {"match_id": match_id},
         "info": {

@@ -145,9 +145,13 @@ def _icon_url(path: str | None) -> str | None:
     return f"{ICON_BASE}{path.lower().removesuffix('.tex')}.png" if path else None
 
 
-def daily(url: str, name: str) -> Any:
-    """A JSON file, downloaded at most once a day. Raises what `downloads.kept` raises."""
-    return kept(url, name, json.loads, max_age=24 * 3600)
+DAY = 24 * 3600
+"""How many seconds a copy of a data file stays in use."""
+
+
+def daily(url: str, name: str) -> dict[str, Any]:
+    """A JSON file that holds one object, downloaded at most once a day. Raises what `downloads.kept` raises."""
+    return kept(url, name, json.loads, max_age=DAY)
 
 
 def forget(pattern: str, *, keep: str) -> None:

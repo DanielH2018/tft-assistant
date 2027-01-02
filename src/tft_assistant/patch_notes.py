@@ -56,7 +56,7 @@ def parse(html: str) -> tuple[tuple[str, datetime], ...]:
     return tuple(sorted(patches.values(), key=lambda patch: patch[1]))
 
 
-def _records(node: Any) -> Iterator[dict[str, Any]]:
+def _records(node: object) -> Iterator[dict[str, Any]]:
     if isinstance(node, dict):
         action = node.get("action")
         if isinstance(action, dict) and isinstance(

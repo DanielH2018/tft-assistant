@@ -16,12 +16,22 @@ dependencies = [
 tft = "tft_assistant.cli:main"
 
 [dependency-groups]
-dev = ["pytest>=8", "pytest-playwright>=0.10"]
+dev = ["pytest>=8", "pytest-playwright>=0.10", "pytest-xdist>=3.8"]
 # The tools that only the hooks in prek.toml and a person call, never a test.
-lint = ["ruff>=0.16"]
+lint = [
+    "actionlint-py",
+    # Exact, because a release can add a rule or change an inference and fail an unrelated pull request.
+    "pyright[nodejs]==1.1.414",
+    "ruff>=0.16",
+    "rumdl==0.4.4",
+    "vulture>=2.16",
+    "zizmor>=1.0",
+]
 
 [tool.uv]
 default-groups = ["dev", "lint"]
+# No lock takes a file younger than this from PyPI, so a hijacked release has time to be pulled.
+exclude-newer = "7 days"
 
 [build-system]
 requires = ["hatchling"]
@@ -32,8 +42,64 @@ packages = ["src/tft_assistant"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = ["-n", "auto", "--strict-markers", "--strict-config"]
+filterwarnings = [
+    "error",
+    # A store and the edits stay open for as long as the process that opened them runs.
+    "ignore:unclosed database:ResourceWarning",
+    # pytest-base-url, which pytest-playwright installs, defines its `base_url` fixture this way.
+    "ignore:Session-scoped fixtures defined as instance methods:pytest.PytestRemovedIn10Warning",
+]
 
 [tool.ruff]
 # One minor behind the interpreter: ruff supports py315 only in preview and warns on every run.
 target-version = "py314"
 extend-exclude = ["*.md"]
+
+[tool.ruff.lint]
+# Rules that catch bugs, and five on the shape of a docstring. `ruff format` owns every other question
+# of style. The list is the one of DanielH2018/server, whose pyproject.toml gives the reason for each.
+select = [
+    "F", "E9", "E402", "E711", "E712", "E722", "B",
+    "DTZ",
+    "RUF100", "RUF059", "RUF013", "RUF012",
+    "PT017", "S110", "S112", "PLW0129", "PLW1508", "PGH003",
+    "PT011", "PT012", "RUF043",
+    "PLE", "T10", "PIE794", "PIE796", "PIE800", "PIE804",
+    "RUF006", "RUF009", "RUF018", "RUF024", "RUF034",
+    "ANN001", "ANN201", "ANN202", "ANN204", "ANN401",
+    "ARG001", "ARG002",
+    "D205", "D415", "D212", "D209", "D210",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D205", "D209", "ARG001", "ARG002", "ANN001", "ANN201", "ANN202", "ANN204"]
+
+[tool.pyright]
+pythonVersion = "3.15"
+typeCheckingMode = "standard"
+# A suppression that suppresses nothing fails, so a fix at the cause also removes its ignore.
+reportUnnecessaryTypeIgnoreComment = "error"
+venvPath = "."
+venv = ".venv"
+include = ["src", "tests"]
+extraPaths = ["tests"]
+
+[tool.vulture]
+paths = ["src", "tests"]
+ignore_decorators = ["@pytest.fixture"]
+# Names the standard library's HTML parser and HTTP server read.
+ignore_names = [
+    "close_connection",
+    "disable_nagle_algorithm",
+    "do_PUT",
+    "handle_data",
+    "handle_endtag",
+    "handle_starttag",
+    "protocol_version",
+]
+
+[tool.rumdl]
+# A line of prose is as long as its author makes it.
+disable = ["MD013"]
+cache = false

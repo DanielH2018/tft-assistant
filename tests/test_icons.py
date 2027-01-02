@@ -46,13 +46,11 @@ def test_a_mirrored_icon_is_a_file_in_the_site_that_the_snapshot_points_at(tmp_p
         ("WEBP", (32, 32)),
         ("WEBP", (144, 144)),
     ]
-    assert [
-        max(
-            "RGB",
-            key=lambda band: copy.convert("RGB").getpixel((9, 9))["RGB".index(band)],
-        )
+    strongest = [
+        max("RGB", key=lambda band, copy=copy: copy.getchannel(band).getextrema()[1])
         for copy in shown
-    ] == ["R", "B"]
+    ]
+    assert strongest == ["R", "B"]
     assert snapshot["traits"]["T"]["icon"] is None
     assert line == "2 icons in the site"
 

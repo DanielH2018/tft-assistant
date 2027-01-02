@@ -1,0 +1,130 @@
+# The checks a commit passes, run by `prek` (https://prek.j178.dev). `prek install` adds them to a
+# clone, and CI runs them over every file. They follow DanielH2018/server.
+#:schema https://www.schemastore.org/prek.json
+
+# A hook without `stages` runs at every stage. `default_stages` does not reach a hook whose own
+# manifest declares some, so each hook from a remote or built-in repo states its stages.
+default_stages = ["pre-commit"]
+# Without `commit-msg`, the hook that rejects the robot emoji never runs.
+default_install_hook_types = ["pre-commit", "commit-msg"]
+
+# Hooks of one `priority` run side by side: 50 rewrites files, 100 only reads them.
+
+[[repos]]
+repo = "builtin"
+
+[[repos.hooks]]
+id = "trailing-whitespace"
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "end-of-file-fixer"
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "mixed-line-ending"
+args = ["--fix=lf"]
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "check-yaml"
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "check-toml"
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "check-merge-conflict"
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "check-added-large-files"
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "deny-pattern"
+name = "No robot emoji in a commit message: write the footer as `Generated with [Claude Code](https://claude.com/claude-code)`"
+args = ["\U0001F916"]
+stages = ["commit-msg"]
+
+[[repos]]
+repo = "https://github.com/gitleaks/gitleaks"
+rev = "v8.30.1"
+
+[[repos.hooks]]
+id = "gitleaks"
+priority = 100
+stages = ["pre-commit"]
+
+[[repos]]
+repo = "local"
+
+[[repos.hooks]]
+id = "ruff-format"
+priority = 50
+name = "Format the Python (ruff format)"
+entry = "uv run --frozen ruff format"
+language = "system"
+pass_filenames = false
+files = "(\\.py$|^(pyproject\\.toml|uv\\.lock)$)"
+
+[[repos.hooks]]
+id = "ruff"
+priority = 100
+name = "Lint the Python (ruff)"
+entry = "uv run --frozen ruff check"
+language = "system"
+pass_filenames = false
+files = "(\\.py$|^(pyproject\\.toml|uv\\.lock)$)"
+
+[[repos.hooks]]
+id = "pyright"
+priority = 100
+name = "Type-check the Python (pyright)"
+entry = "uv run --frozen pyright"
+language = "system"
+pass_filenames = false
+files = "(\\.py$|^(pyproject\\.toml|uv\\.lock)$)"
+
+[[repos.hooks]]
+id = "vulture"
+priority = 100
+name = "No Python name that nothing uses (vulture)"
+entry = "uv run --frozen vulture"
+language = "system"
+pass_filenames = false
+files = "(\\.py$|^(pyproject\\.toml|uv\\.lock)$)"
+
+[[repos.hooks]]
+id = "rumdl"
+priority = 100
+name = "Lint the Markdown (rumdl)"
+entry = "uv run --frozen rumdl check --config pyproject.toml"
+language = "system"
+files = "\\.md$"
+
+[[repos.hooks]]
+id = "actionlint"
+priority = 100
+name = "Lint the GitHub Actions workflows (actionlint)"
+entry = "uv run --frozen actionlint"
+language = "system"
+files = "^\\.github/workflows/[^/]+\\.ya?ml$"
+
+[[repos.hooks]]
+id = "zizmor"
+priority = 100
+name = "Audit the GitHub Actions workflows (zizmor)"
+entry = "uv run --frozen zizmor --no-progress --no-online-audits"
+language = "system"
+files = "^\\.github/workflows/[^/]+\\.ya?ml$"
+
+[[repos.hooks]]
+id = "uv-lock-check"
+priority = 100
+name = "uv.lock in step with pyproject.toml"
+entry = "uv lock --check"
+language = "system"
+pass_filenames = false
+files = "^(pyproject\\.toml|uv\\.lock)$"
