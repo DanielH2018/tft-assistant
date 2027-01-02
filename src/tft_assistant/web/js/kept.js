@@ -17,5 +17,3 @@ export function keep(name, value) {
   if (value === null) localStorage.removeItem(keyOf(name));
   else localStorage.setItem(keyOf(name), typeof value === "string" ? value : JSON.stringify(value));
 }
-// Calls `then` when another window of the page keeps something under the name.
-export const whenKeptElsewhere = (name, then) => addEventListener("storage", ({ key }) => key === keyOf(name) && then());

@@ -7,14 +7,11 @@ import { nameHtml, nameStateHtml } from "js/comp-name.js";
 import { EARLY_INFO, earlyBoardsHtml } from "js/early-boards.js";
 import { nameOf } from "js/edits.js";
 import { delta, placementGap, trendCell, trendLine, windowText } from "js/figures.js";
-import { floatHtml } from "js/floating.js";
-import { floatGameView, openGameView } from "js/game-view.js";
 import { showTip } from "js/hover.js";
 import { el, esc, pct, redraw, tipOf } from "js/html.js";
 import { fitWidth, MAXIMIZE } from "js/layout.js";
 import { fullBoardRule, fullBoards, groupOf, hasTeamCodes, holdersOf, itemName, openedComp, traitName, unitOf } from "js/lookups.js";
 import { planHtml } from "js/notes.js";
-import { pinHtml } from "js/pins.js";
 import { offeredItems } from "js/planner.js";
 import { openInPlanner } from "js/planner-board.js";
 import { boardHtml } from "js/positions.js";
@@ -93,8 +90,7 @@ export function renderDetail() {
   shownComp = shown;
 }
 
-// A comp's flex units, in the slots they take. Each package carries the key that picks it.
-export function flexHtml(comp) {
+function detailHtml(comp) {
   const threeStar = (id) => comp.three_stars.includes(id);
   const picked = pickedFlex(comp);
   const full = fullBoards(comp);
@@ -112,12 +108,7 @@ export function flexHtml(comp) {
         return joint + packageHtml(p, `${slot}.${option}`);
       })
       .join("");
-  return comp.flex.map((options, slot) => `<div class="slot ${options.length > 1 ? "shared" : ""}">${slotHtml(options, slot)}</div>`).join("");
-}
-
-function detailHtml(comp) {
-  const threeStar = (id) => comp.three_stars.includes(id);
-  const full = fullBoards(comp);
+  const packages = comp.flex.map((options, slot) => `<div class="slot ${options.length > 1 ? "shared" : ""}">${slotHtml(options, slot)}</div>`).join("");
   const team = teamUnits(comp);
   const teamNote = team.length > TEAM_PLACES ? `the first ${TEAM_PLACES} of ${team.length} units` : `${team.length} units`;
   const sharedSlots = comp.flex.some((options) => options.length > 1);
@@ -180,15 +171,14 @@ function detailHtml(comp) {
   const specials = specialRows ? `<div class="specials">${["Item", "On", "With", "In", "Out"].map((label) => `<span class="special-label">${label}</span>`).join("")}${specialRows}</div>` : "";
   const boardsNote = `<span class="info" id="full-boards" tabindex="0" ${tipOf(`The tier and these figures count every board. The style, and everything else read from the comp's boards, comes from its ${full.boards.toLocaleString()} full boards: ${fullBoardRule()}. Those place ${full.avg.toFixed(2)} on average.`, "Most of the other boards lose. They say how the comp does, not what it is.")}>i</span>`;
   return `<div id="sheet">
-    <header><div class="title">${MAXIMIZE}<h1>${tierMark(comp)}${nameHtml(comp)}</h1>${pinHtml(comp)}${nameStateHtml(comp)}
+    <header><div class="title">${MAXIMIZE}<h1>${tierMark(comp)}${nameHtml(comp)}</h1>${nameStateHtml(comp)}
       ${hasTeamCodes() ? `<button id="copy-team" ${tipOf(teamCode(comp), `${teamNote}: the core and the picked flex units`)}>Copy team code</button>` : ""}
-      <button id="open-game" ${tipOf("Open this comp at a glance in a window of its own, for a second screen beside the game.", "It reads the live patch, and nothing from your game.")}>Game view</button>${floatHtml()}
       <button id="open-planner" ${tipOf("Put this board on the planner: the core and the picked flex units, where they stand here.", "It replaces the planner's working board.")}>Open in planner</button></div>
       <p class="facts"><b>${esc(comp.style)}</b> · avg <b>${comp.avg_placement.toFixed(2)}</b>${comp.avg_adjusted == null ? "" : ` <span ${tipOf("Its average placement among boards that ended at the same levels.")}>(level-adjusted <b>${comp.avg_adjusted.toFixed(2)}</b>)</span>`} · top 4 <b>${pct(comp.top4)}</b> · win <b>${pct(comp.win_rate)}</b> · play <b>${(comp.share * 100).toFixed(1)}%</b> · ${comp.boards.toLocaleString()} boards${comp.trend ? ` · <span>last ${windowText(snap().recent_days)} ${trendCell(comp)} ${trendLine(comp.trend)}</span>` : ""}${boardsNote}</p>${categoriesHtml(comp)}</header>
     <div class="flow">
       ${section("Core", `<div class="row">${comp.core.map((id) => unitTile(id, "l", { threeStar: threeStar(id) })).join("")}</div>`)}
       ${section("Traits", `<div class="row">${traits}</div>`, { width: "wraps" })}
-      ${section("Flex", `<div class="row">${flexHtml(comp) || `<span class="note">no regular flex units</span>`}</div>`, {
+      ${section("Flex", `<div class="row">${packages || `<span class="note">no regular flex units</span>`}</div>`, {
         info: `Units the comp's boards add to its core, with the share of full boards that hold each and how those boards place, in green where they place better than all the comp's full boards. Click one to put it in the team code, or to take it out.${
           sharedSlots ? "\nUnits in one outline take one slot: a board rarely holds both. An arrow points to the costlier unit, which the cheaper one is played until." : ""
         }`,
@@ -242,10 +232,6 @@ export function startCompPage() {
       openInPlanner(comp, [plans.dataset.item]);
     } else if (event.target.closest("#open-planner")) {
       openInPlanner(comp);
-    } else if (event.target.closest("#open-game")) {
-      openGameView();
-    } else if (event.target.closest("[data-float]")) {
-      floatGameView();
     } else if (event.target.closest("#copy-team")) {
       copyFrom(el("copy-team"), teamCode(comp));
     }

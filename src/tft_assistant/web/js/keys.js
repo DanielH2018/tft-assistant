@@ -1,8 +1,7 @@
 // The page by keyboard: what a click works on can be reached with Tab and pressed with Enter or Space,
-// "/" goes to the open tab's search box, and 1 to 5 open the tabs, or the pinned comps in the game view.
+// "/" goes to the open tab's search box, and 1 to 5 open the tabs.
 
 import { el, redraw } from "js/html.js";
-import { state } from "js/state.js";
 
 // What a click works on that is no button. A thing drawn later is marked as it appears.
 const PRESSED = `#comps li[data-id], #augments li, #slams :is([data-component], .slam, tbody tr), .explore-table tbody tr:not(.none), .to-filter,
@@ -14,7 +13,7 @@ function mark() {
   for (const thing of document.querySelectorAll(`:is(${PRESSED}):not([tabindex])`)) thing.tabIndex = 0;
 }
 // The boxes a tab may have, the one that filters its list first.
-const SEARCHES = ["filter", "game-find", "roster-find", "explore-find", "item-search"];
+const SEARCHES = ["filter", "roster-find", "explore-find", "item-search"];
 
 export function startKeys() {
   let due = 0;
@@ -34,6 +33,6 @@ export function startKeys() {
       if (!box) return;
       event.preventDefault();
       box.focus();
-    } else (state.view === "game" ? el("game-pins") : el("tabs"))?.children[Number(event.key) - 1]?.click();
+    } else el("tabs").children[Number(event.key) - 1]?.click();
   });
 }
