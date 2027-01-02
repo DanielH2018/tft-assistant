@@ -25,7 +25,7 @@ MAX_MATCHES = 20_000
 """A selection with more matches is analysed from its newest 20,000, about 160,000 boards.
 
 An unattended store grows by tens of thousands of matches a day, and a build holds every board
-of a selection in memory: 13,600 matches took 790 MB on 2026-11-26. The cap keeps a build near
+of a selection in memory: 13,600 matches take about 790 MB. The cap keeps a build near
 1 GB however long the store has run.
 """
 

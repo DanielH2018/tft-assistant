@@ -180,7 +180,7 @@ def _unit_ids(board: Board, static: StaticData) -> set[str]:
 def _columns(static: StaticData) -> dict[str, int]:
     """The column of each unit in a board's row."""
     # Every unit has a column, a traitless one too. Without those columns the boards group another way:
-    # a replay of a live page on 2026-12-23 kept 49 of its 55 comp ids in place of 52.
+    # a replay of a real page kept 49 of its 55 comp ids in place of 52.
     return {unit: index for index, unit in enumerate(sorted(static.units))}
 
 

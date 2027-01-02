@@ -7,10 +7,8 @@ each id last had, and a comp takes the id of the remembered core it shares the m
 
 A comp's name depends on the comps beside it, because two comps of one list never share a name, and
 on figures that move with every match. So the file also remembers the name each id was last given
-on each patch. A comp keeps it while it fits, and gives it up to a comp with twice its boards.
-
-The names are in a table of their own beside the sets' tables. Release 0.2.57 and earlier write
-back a table they do not know, so they can read the file and lose nothing in it.
+on each patch, in a table of its own beside the sets' tables. A comp keeps its name while it fits,
+and gives it up to a comp with twice its boards.
 """
 
 from __future__ import annotations

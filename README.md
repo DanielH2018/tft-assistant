@@ -1,18 +1,17 @@
 # TFT Assistant
 
 A personal second-monitor reference for Teamfight Tactics. It crawls ranked matches from
-Riot's API, derives comps, item groups and early-game plans from the final boards, and builds
-static pages that put one comp's core, flex packages, items and unlock conditions on one
-screen.
+Riot's API, derives comps, item groups and early boards from the final boards, and builds one
+self-contained page:
 
-[docs/plan.md](docs/plan.md) holds the design and the slice order.
+- **Comps** lists the comps of a patch beside one comp's page: its core, flex units, traits, items,
+  positions, early boards and notes.
+- **Items** has the slam grid, how each item does, and which units build alike.
+- **Planner** is a board to fill, with units to add from what real boards play.
+- **Tables** has the augments, the shop odds and the other numbers a game asks for.
+- **Explorer** filters every stored board by units, items, traits and level.
 
-## Status
-
-Slice 1, the comps view. `tft build` writes one self-contained page: a comp list beside a detail
-pane with the comp's core, flex packages, traits, item priority and default board. A new
-patch becomes the live one 17.5 hours after its notes come out, once it has 1,000 boards.
-[docs/slice-0-findings.md](docs/slice-0-findings.md) records what the feasibility spike measured.
+[docs/design.md](docs/design.md) says how each part works and what Riot's data allows.
 
 ## Run it
 
@@ -149,8 +148,8 @@ uv run tft scout <the stage page's address> \
   name nothing found stays not found until you pass its `--riot-id`. When a lookup failed on the
   way, the name is not kept as not found, and the next run looks again. Riot's API answers 500
   for some accounts on every try, so a name whose guesses found only such accounts is guessed
-  again after a day. A first run on a personal
-  key takes several minutes: each player costs about 15 account lookups and up to 60 match reads.
+  again after a day. A first run on a personal key takes several minutes: a player costs up to 26
+  account lookups and `--games` match reads, 30 unless told otherwise.
 - **The report names real players.** It runs on a personal key, which Riot's terms bar from
   public use, so keep the report private, as the page is.
 
