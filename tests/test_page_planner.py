@@ -154,7 +154,7 @@ def test_a_roster_unit_goes_on_the_board_in_its_row_and_comes_off(planner):
         "3,3": "Cinder",
         "0,2": "Coal",
     }
-    expect(planner.detail.locator("header .stats")).to_contain_text(
+    expect(planner.detail.locator("header .facts")).to_contain_text(
         "3 units on the board"
     )
 
@@ -723,7 +723,7 @@ def test_a_closed_tab_sends_a_large_save_that_waits_behind_another(comps, monkey
     closed = threading.Event()
     put = Edits.put
 
-    def hold(edits, set_number, comp_id, fields, seen=None):
+    def hold(edits, set_number, comp_id, fields, seen):
         arrived.append([board["name"] for board in json.loads(fields["boards"])][90:])
         closed.wait(10)
         put(edits, set_number, comp_id, fields, seen)

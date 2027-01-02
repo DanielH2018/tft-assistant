@@ -1,5 +1,6 @@
 // The pictures of units, items and traits, each with what its hover card reads.
 
+import { nameOf } from "js/edits.js";
 import { esc, tipOf } from "js/html.js";
 import { traitName, unitName, unitOf } from "js/lookups.js";
 import { snap } from "js/state.js";
@@ -36,6 +37,11 @@ export function unitTile(id, size = "l", options = {}) {
   const note = [options.threeStar && "The comp takes it to three stars.", options.note].filter(Boolean).join("\n");
   return `<span class="unit ${size} cost${unit.cost}" data-unit="${esc(id)}" ${unitTip(id, note)}>${image}${stars}<span class="unit-name">${esc(options.label || unitName(id))}</span></span>`;
 }
+
+// A comp's tier, and its tier and name as a chip. `data` is the attribute that says what a click on the chip does
+// with the comp, and the texts after it are the lines of its hover card.
+export const tierMark = (comp) => `<span class="tier t${comp.tier}">${comp.tier}</span>`;
+export const compChip = (comp, data, ...tip) => `<span class="plays" ${data}="${comp.id}" ${tipOf(...tip)}>${tierMark(comp)}${esc(nameOf(comp))}</span>`;
 
 // An item's hover card names the item and the components it is built from, says what it gives,
 // then `note`. The card draws the units that hold the item most.

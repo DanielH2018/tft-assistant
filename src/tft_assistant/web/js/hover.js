@@ -1,8 +1,7 @@
 // The one hover card of the page.
 
-import { STAGE_NAMES, TIER_NAMES } from "js/augments.js";
 import { esc } from "js/html.js";
-import { augmentOf, itemHolders, rosterUnits, traitName, unitName, unitOf } from "js/lookups.js";
+import { augmentOf, itemHolders, rosterUnits, STAGE_NAMES, TIER_NAMES, traitName, unitName, unitOf } from "js/lookups.js";
 import { onPhone } from "js/phone.js";
 import { snap } from "js/state.js";
 
@@ -106,7 +105,7 @@ function drawItem(marked, item) {
     parts.push(made("div", "tip-block"));
     parts[parts.length - 1].append(...tinted(item.desc));
   }
-  const recipe = (snap().recipes || {})[marked.dataset.item] || [];
+  const recipe = snap().recipes[marked.dataset.item] || [];
   if (recipe.length) {
     const row = made("div", "tip-recipe");
     recipe.forEach((part, index) => row.append(...(index ? [made("b", "", "+")] : []), picture((snap().items[part] || {}).icon, "item-icon")));

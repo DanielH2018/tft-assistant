@@ -2,6 +2,10 @@
 
 import { snap, state } from "js/state.js";
 
+// The tiers of an augment, and the stages of the three picks that offer one.
+export const TIER_NAMES = { 1: "Silver", 2: "Gold", 3: "Prismatic" };
+export const STAGE_NAMES = { 1: "2-1", 2: "3-2", 3: "4-2" };
+
 export const unitOf = (id) => snap().units[id] || { name: id, cost: 0, traits: [] };
 export const traitName = (id) => (snap().traits[id] || { name: id }).name;
 // The name the page shows for each unit. Two units of a set can share a name, so such a unit's name
@@ -34,22 +38,22 @@ export function unitName(id) {
 const TIP_HOLDERS = 6;
 export function itemHolders(item) {
   const shares = new Map();
-  for (const group of snap().item_groups || []) {
-    for (const [id, held] of Object.entries(group.held || {})) {
+  for (const group of snap().item_groups) {
+    for (const [id, held] of Object.entries(group.held)) {
       if (held.items[item]) shares.set(id, Math.max(shares.get(id) || 0, held.items[item][0]));
     }
   }
   return [...shares].sort((a, b) => b[1] - a[1]).slice(0, TIP_HOLDERS).map(([id]) => id);
 }
 export const itemName = (id) => (snap().items[id] || { name: id }).name;
-export const augmentOf = (id) => (snap().augments || {})[id];
+export const augmentOf = (id) => snap().augments[id];
 export const compOf = (id) => snap().comps.find((comp) => comp.id === id);
 // How many of a comp's boards are full, and their average placement. What a comp is, from its core
 // to its subcomps, is read from its full boards, so the shares and placements there compare with
-// these and not with the comp's own figures. A build before 0.2.56 counted full boards alone.
-export const fullBoards = (comp) => ({ boards: comp.full_boards ?? comp.boards, avg: comp.full_avg ?? comp.avg_placement });
-// What makes a board a full one, in words, or "" for a build before 0.2.56.
-export const fullBoardRule = () => (snap().full_board_units ? `${snap().full_board_units} or more different units with a known trait` : "");
+// these and not with the comp's own figures.
+export const fullBoards = (comp) => ({ boards: comp.full_boards, avg: comp.full_avg });
+// What makes a board a full one, in words.
+export const fullBoardRule = () => `${snap().full_board_units} or more different units with a known trait`;
 // The comp the reader has open, or undefined when the filters leave none.
 export const openedComp = () => compOf(state.comp);
 
@@ -62,20 +66,23 @@ export function builtBy(comp) {
   return holders;
 }
 
+// The units a comp fields: its core, then every option of its flex slots.
+export const fieldedBy = (comp) => [...comp.core, ...comp.flex.flat().flatMap((option) => option.units)];
+
+// The units that build alike with a unit, its own included, or undefined when it holds too few items.
+export const groupOf = (unit) => snap().item_groups.find((group) => group.units.includes(unit));
 // The cheaper units of a unit's item group, cheapest first: what holds its items on the way up.
 export function holdersOf(unit) {
-  const group = snap().item_groups.find((g) => g.units.includes(unit));
-  const cost = unitOf(unit).cost;
-  return (group ? group.units : []).filter((id) => unitOf(id).cost < cost).sort((a, b) => unitOf(a).cost - unitOf(b).cost);
+  const { cost } = unitOf(unit);
+  return (groupOf(unit)?.units ?? []).filter((id) => unitOf(id).cost < cost).sort((a, b) => unitOf(a).cost - unitOf(b).cost);
 }
 
 // Whether Riot's team planner lists this set, so a board has a team code.
 export const hasTeamCodes = () => Object.values(snap().units).some((unit) => unit.planner_code);
-// The units a player can buy, cheapest first: the playable ones Riot's team planner lists, or
-// every playable unit of a set it does not list.
+// The units a player can buy, cheapest first.
 export const rosterUnits = () =>
   Object.keys(snap().units)
-    .filter((id) => (unitOf(id).planner_code || !hasTeamCodes()) && unitOf(id).playable)
+    .filter((id) => unitOf(id).buyable)
     .sort((a, b) => unitOf(a).cost - unitOf(b).cost || unitOf(a).name.localeCompare(unitOf(b).name));
 
 // A unit passes a filter that is part of its name, of one of its traits' names or of its cost:

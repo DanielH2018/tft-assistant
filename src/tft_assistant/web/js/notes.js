@@ -1,9 +1,10 @@
 // The notes on a comp's page.
 
-import { edits, mayHold, problemOf, putEdits } from "js/edits.js";
+import { editOf, edits, mayHold, problemOf, putEdits } from "js/edits.js";
 import { el, esc, pct, redraw, tipOf } from "js/html.js";
-import { holdersOf, openedComp, unitOf } from "js/lookups.js";
-import { snap, state } from "js/state.js";
+import { parsed } from "js/kept.js";
+import { holdersOf, itemName, openedComp, unitOf } from "js/lookups.js";
+import { state } from "js/state.js";
 
 // The notes a comp starts with, as [kind, line]: the advice of its guide, then a line for each
 // thing the comp's own numbers can say:
@@ -17,9 +18,9 @@ function proposedPlan(comp) {
   const guide = comp.guide || { priority: [], stages: [] };
   return [
     ["guide-tips", guide.tip],
-    ...(guide.stages || []).map(([stage, advice]) => [`guide-${stage.toLowerCase().replace(/\W+/g, "-")}`, `${stage}: ${advice}`]),
+    ...guide.stages.map(([stage, advice]) => [`guide-${stage.toLowerCase().replace(/\W+/g, "-")}`, `${stage}: ${advice}`]),
     ["guide-augments", guide.priority.length && `Take ${guide.priority.join(", then ")} augments.`],
-    ["take", comp.take.length && `Take ${comp.take.map((id) => (snap().items[id] || { name: id }).name).join(", ")} first.`],
+    ["take", comp.take.length && `Take ${comp.take.map(itemName).join(", ")} first.`],
     ["holders", holders.length && `Until ${unitOf(carry).name} arrives, ${names(holders)} can hold its items.`],
     [
       "roll",
@@ -36,21 +37,12 @@ function proposedPlan(comp) {
 // Two older forms are read as lines of the reader's own: a `plan` of plain text, and the free
 // text of the `notes` field, which the next save moves into `plan`. Every save empties that field
 // until the server is known to hold none.
-const textLines = (text) => (text || "").split("\n").map((line) => line.trim()).filter(Boolean);
+const textLines = (text) => text.split("\n").map((line) => line.trim()).filter(Boolean);
 function ownPlan(comp) {
-  const edit = (edits && edits[comp.id]) || {};
-  const before = textLines(edit.notes);
-  const none = { own: [], hidden: [], changed: {} };
-  try {
-    const kept = JSON.parse(edit.plan || "{}");
-    if (kept && typeof kept === "object" && !Array.isArray(kept)) {
-      const mine = { ...none, ...kept };
-      return { ...mine, own: [...mine.own, ...before] };
-    }
-  } catch {
-    // Plain text from before the notes had lines.
-  }
-  return { ...none, own: [...textLines(edit.plan), ...before] };
+  const plan = editOf(comp.id, "plan");
+  const kept = parsed(plan, null);
+  const mine = { own: [], hidden: [], changed: {}, ...(kept?.own ? kept : { own: textLines(plan) }) };
+  return { ...mine, own: [...mine.own, ...textLines(editOf(comp.id, "notes"))] };
 }
 
 // The plan's lines in order: the reader's own, then each derived line they left in, in their

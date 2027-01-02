@@ -19,7 +19,7 @@ import { allSaved, boardsProblem, STAGES } from "js/saved-boards.js";
 import { section } from "js/sections.js";
 import { snap, state } from "js/state.js";
 import { copyFrom, TEAM_PLACES, teamCodeOf } from "js/team.js";
-import { itemIcon, traitCard, unitTile, unitTip } from "js/tiles.js";
+import { compChip, itemIcon, traitCard, unitTile, unitTip } from "js/tiles.js";
 
 // One emblem for each trait that has one, by the trait's name.
 function emblemItems() {
@@ -28,7 +28,7 @@ function emblemItems() {
   return [...found].sort((a, b) => traitName(a[0]).localeCompare(traitName(b[0])));
 }
 // The items the planner offers: the craftable ones the item stats list, most held first.
-export const offeredItems = () => (snap().item_stats || []).filter((stat) => stat.kind === "craftable").map((stat) => stat.item);
+export const offeredItems = () => snap().item_stats.filter((stat) => stat.kind === "craftable").map((stat) => stat.item);
 
 // The unit whose star level and items the reader is setting, or null.
 state.plannedUnit = null;
@@ -88,7 +88,7 @@ function plannerHtml(board) {
       const tiles = add.length
         ? `<span class="group-tiles" data-picks="${add.join(",")}" data-picks-comp="${comp ? comp.id : ""}" ${tipOf(why, add.length > 1 ? "Click to add them all." : "Click to add it.")}>${add.map((id) => unitTile(id, "s")).join("")}</span>`
         : `<span class="group-tiles note">core on the board</span>`;
-      const chip = comp ? `<span class="plays" data-plan-comp="${comp.id}" ${tipOf(nameOf(comp), "Click to put its core on the board.")}><span class="tier t${comp.tier}">${comp.tier}</span>${esc(nameOf(comp))}</span>` : "";
+      const chip = comp ? compChip(comp, "data-plan-comp", nameOf(comp), "Click to put its core on the board.") : "";
       return `<div class="suggest-group">${tiles}${chip}${note ? `<span class="note">${esc(note)}</span>` : ""}</div>`;
     })
     .join("");
@@ -98,7 +98,7 @@ function plannerHtml(board) {
       const { items, comps } = unitAdvice(id);
       const held = items.map((usual) => usualItem(id, usual)).join("");
       const plays = comps
-        .map(([comp, role]) => `<span class="plays" data-plan-comp="${comp.id}" ${tipOf(`${role} in ${nameOf(comp)}.`, "Click to put its core on the board.")}><span class="tier t${comp.tier}">${comp.tier}</span>${esc(nameOf(comp))}</span>`)
+        .map(([comp, role]) => compChip(comp, "data-plan-comp", `${role} in ${nameOf(comp)}.`, "Click to put its core on the board."))
         .join("");
       return `<div class="fielded">${unitTile(id, "s")}<span class="suggest-name">${esc(unitName(id))}</span>
         <span class="fielded-items">${held || `<span class="note">no usual items</span>`}</span><span class="fielded-comps">${plays}</span></div>`;
@@ -162,7 +162,7 @@ function plannerHtml(board) {
       <button id="clear-plan" ${tipOf("Take every unit off the board.")}>Clear</button>${
         boardComp ? `<button id="open-comp" data-open="${boardComp.id}" ${tipOf(`The board holds ${boardComp.core.filter((id) => units.includes(id)).length} of the ${boardComp.core.length} core units of ${nameOf(boardComp)}.`, "Click to open its page.")}>Open ${esc(nameOf(boardComp))}</button>` : ""
       }</div>
-      <p class="stats">${units.length} unit${units.length === 1 ? "" : "s"} on the board. ${units.length ? "Drag a unit to place it, and click it to set its items." : "Click a unit in the roster to add it, or type its name and press Enter."}</p></header>
+      <p class="facts">${units.length} unit${units.length === 1 ? "" : "s"} on the board. ${units.length ? "Drag a unit to place it, and click it to set its items." : "Click a unit in the roster to add it, or type its name and press Enter."}</p></header>
     <div class="flow">
       ${section("Board", `<div class="planner-box"><div class="board planner-board" ${tipOf("The front row is at the top.")}>${hexes}</div>${pickedHtml(units)}</div>`)}
       ${section("Traits", `<div><div class="row">${traits || `<span class="note">no unit on the board</span>`}</div>${starNote}</div>`, { width: "wraps" })}

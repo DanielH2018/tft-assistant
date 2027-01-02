@@ -28,7 +28,7 @@ import { startSavedBoards } from "js/saved-boards.js";
 import { startSections } from "js/sections.js";
 import { SNAPSHOTS } from "js/state.js";
 import { startTablesTab } from "js/tables-tab.js";
-import { startViews } from "js/views.js";
+import { render, startViews } from "js/views.js";
 
 startLayout();
 startKeys();
@@ -58,6 +58,6 @@ startAugmentsTab();
 startTablesTab();
 if (SNAPSHOTS.length) {
   renderFilters();
-  loadEdits();
+  loadEdits(render);
 }
 else el("detail").innerHTML = `<p class="empty">No snapshot yet. A snapshot needs 1,000 boards of the live patch, and a new store gets them within its first crawl.</p>`;

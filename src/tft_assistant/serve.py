@@ -81,30 +81,30 @@ _LIVE_RELOAD = """<script>
 
 
 def _sent_edit(body: bytes) -> tuple[dict[str, str], dict[str, list[str]]]:
-    """The texts of a PUT by field, and the texts the page has seen for each field that says.
-
-    A page of a release before 0.2.55 sends a text alone, and says nothing of what it has seen.
+    """The texts of a PUT by field, and the texts the page has seen of each field.
 
     Raises:
         ValueError: the body is not an edit.
     """
     sent = json.loads(body)
-    if not isinstance(sent, dict):
-        raise ValueError("send one object of field names and texts")
+    if not isinstance(sent, dict) or not all(
+        isinstance(told, dict) for told in sent.values()
+    ):
+        raise ValueError(
+            "send one object, with a text and the texts seen for each field"
+        )
     texts: dict[str, str] = {}
     seen: dict[str, list[str]] = {}
-    for field, value in sent.items():
-        told = value if isinstance(value, dict) else {"text": value, "seen": []}
+    for field, told in sent.items():
         text, known = told.get("text"), told.get("seen")
         if not isinstance(text, str):
-            raise ValueError("send one object of field names and texts")
+            raise ValueError("send a field's text as a string")
         if not isinstance(known, list) or not all(
             isinstance(one, str) for one in known
         ):
             raise ValueError("send the texts a page has seen as a list")
         texts[field] = text
-        if told is value:
-            seen[field] = known
+        seen[field] = known
     return texts, seen
 
 

@@ -284,7 +284,7 @@ def test_a_comps_page_gives_its_core_traits_key_units_items_and_level_ups(app):
     comp = app.comp("Ember Cinder")
     app.open_comp("Ember Cinder")
 
-    expect(app.detail.locator("header .stats")).to_contain_text(
+    expect(app.detail.locator("header .facts")).to_contain_text(
         f"avg {comp['avg_placement']:.2f}"
     )
     expect(app.section("Core").locator(".unit-name")).to_have_text(comp["core"])

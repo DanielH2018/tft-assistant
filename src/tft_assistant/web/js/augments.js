@@ -1,9 +1,9 @@
 // A comp's augments, and what every list of augments on the page shares.
 
 import { drawPicker } from "js/augment-picker.js";
-import { edits, problemOf, problemsOf, putEdit } from "js/edits.js";
+import { editOf, edits, problemOf, problemsOf, putEdit } from "js/edits.js";
 import { el, esc, tipOf } from "js/html.js";
-import { augmentOf, compOf, traitName } from "js/lookups.js";
+import { augmentOf, compOf, STAGE_NAMES, TIER_NAMES, traitName } from "js/lookups.js";
 import { snap, state } from "js/state.js";
 import { render } from "js/views.js";
 
@@ -12,12 +12,9 @@ import { render } from "js/views.js";
 // edit holds their ids in its `augments` field, in the order they were added, or `NONE` when they took
 // every augment off.
 const NONE = ",";
-export const TIER_NAMES = { 1: "Silver", 2: "Gold", 3: "Prismatic" };
-// A game offers augments at three picks. The data marks which of them offer an augment.
-export const STAGE_NAMES = { 1: "2-1", 2: "3-2", 3: "4-2" };
 // The reader's own augments of a comp, or null when they left the comp its guide's.
 function ownAugments(comp) {
-  const kept = (edits && edits[comp.id] && edits[comp.id].augments) || "";
+  const kept = editOf(comp.id, "augments");
   const own = kept.split(",").filter(augmentOf);
   return own.length || kept === NONE ? own : null;
 }

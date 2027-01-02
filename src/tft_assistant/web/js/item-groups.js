@@ -1,13 +1,15 @@
 // The item groups of the Items tab, and the items picked to narrow them.
 
-import { SORTS } from "js/comp-list.js";
+import { compByCarry } from "js/comp-list.js";
 import { nameOf } from "js/edits.js";
 import { columnCells, columnHeadings, columnOrder, explored, fromAll, loadedBoards, loadExplorer, Tally } from "js/explorer-boards.js";
 import { signed } from "js/figures.js";
-import { el, esc, pct, tipOf } from "js/html.js";
+import { el, esc, infoMark, pct, tipOf } from "js/html.js";
 import { renderItems } from "js/items.js";
+import { keep, kept } from "js/kept.js";
 import { MAXIMIZE } from "js/layout.js";
-import { unitName, unitOf, unitPasses } from "js/lookups.js";
+import { itemName, unitName, unitOf, unitPasses } from "js/lookups.js";
+import { sortBy } from "js/sorting.js";
 import { snap, state } from "js/state.js";
 import { itemIcon, unitTile } from "js/tiles.js";
 import { setView } from "js/views.js";
@@ -20,8 +22,8 @@ state.items = [];
 // A radiant item is picked as its base: the groups count a radiant item as the item it upgrades.
 export function pickItem(asked) {
   const item = (snap().items[asked] || {}).radiant_of || asked;
-  const kept = state.items.filter((other) => other !== item);
-  state.items = kept.length < state.items.length ? kept : [...kept, item].slice(-PICKED_ITEMS);
+  const others = state.items.filter((other) => other !== item);
+  state.items = others.length < state.items.length ? others : [...others, item].slice(-PICKED_ITEMS);
 }
 // With two items picked: the boards that hold both, as the pairs of units that hold them. One
 // unit can hold both, or two units one each, and then both are shown. A pair is counted once a
@@ -30,7 +32,6 @@ export function pickItem(asked) {
 const PAIR_BOARDS = 10;
 const PAIR_SHARE = 0.01;
 const PAIRS_SHOWN = 40;
-Object.assign(state, { pairSort: "play", pairAscending: false });
 function bothItemsHtml([first, second], phrases) {
   loadExplorer();
   if (explored.get(snap().explorer) === "loading") return `<p class="empty">Loading the boards…</p>`;
@@ -59,10 +60,9 @@ function bothItemsHtml([first, second], phrases) {
   const floor = Math.max(PAIR_BOARDS, PAIR_SHARE * holding);
   const holder = (id, items) => `<span class="pair-unit to-filter" data-filter="${esc(unitOf(id).name)}" ${tipOf("Click to list the comps that field it.")}>${unitTile(id, "s")}<span class="pair-name row-name">${esc(unitOf(id).name)}</span><span class="pair-items">${items.map((item) => itemIcon(item)).join("")}</span></span>`;
   const apart = fromAll(total);
-  const order = columnOrder(state.pairSort, apart);
   const rows = [...pairs.byKey((pair) => [names[Math.floor(pair / names.length)], names[pair % names.length]])]
     .filter(([units, row]) => row[0] >= floor && phrases.every((phrase) => units.some((id) => unitPasses(id, phrase))))
-    .sort((a, b) => (state.pairAscending ? -1 : 1) * order(a, b))
+    .sort(columnOrder("pairs", apart))
     .slice(0, PAIRS_SHOWN)
     .map(([[a, b], row]) => {
       const units = a === b ? holder(a, [first, second]) : `${holder(a, [first])}<span class="joint">+</span>${holder(b, [second])}`;
@@ -70,7 +70,7 @@ function bothItemsHtml([first, second], phrases) {
         <td><span class="pair-holders">${units}</span></td>
         ${columnCells(row, total, apart)}</tr>`;
     });
-  const head = columnHeadings("data-pair-sort", state.pairSort, state.pairAscending, "all the boards with both items");
+  const head = columnHeadings("data-pair-sort", "pairs", "all the boards with both items");
   const summary = `<p class="note">${holding.toLocaleString()} boards hold both · ${(placed / holding).toFixed(2)} avg</p>`;
   const none = `<tr><td colspan="8" class="note">No pair of holders is on ${Math.ceil(floor)} of them${phrases.length ? " and passes the filters" : ""}.</td></tr>`;
   return `${summary}<table class="explore-table pair-table"><thead><tr><th>Holders</th>${head}</tr></thead><tbody>${rows.join("") || none}</tbody></table>`;
@@ -78,12 +78,12 @@ function bothItemsHtml([first, second], phrases) {
 
 // The tab lists the units by the way they build, or one by one with the items each holds most.
 // The browser keeps the choice.
-const BY_GROUP = "tft-assistant.items-by-group";
-state.itemsByGroup = Boolean(localStorage.getItem(BY_GROUP));
+const BY_GROUP = "items-by-group";
+state.itemsByGroup = Boolean(kept(BY_GROUP, false));
 const BEST_ITEMS = 3;
 // Each unit once, as [unit, what it holds over all its builds]. A unit after "also" is in the group
 // of its own builds too.
-const heldByUnit = () => snap().item_groups.flatMap((group) => group.units.filter((id) => (group.held || {})[id]).map((id) => [id, group.held[id]]));
+const heldByUnit = () => snap().item_groups.flatMap((group) => group.units.filter((id) => group.held[id]).map((id) => [id, group.held[id]]));
 function bestItemsHtml(phrases) {
   const byCost = new Map();
   for (const [id, held] of heldByUnit()) {
@@ -114,13 +114,9 @@ function bestItemsHtml(phrases) {
 // item and how far that is from its own average. With two picked, `bothItemsHtml` takes over.
 export function itemGroupsHtml() {
   const s = snap();
-  const carried = new Map();
-  for (const comp of [...s.comps].sort(SORTS.play)) {
-    if (comp.carries[0] && !carried.has(comp.carries[0])) carried.set(comp.carries[0], comp);
-  }
-  const named = (id) => (s.items[id] || { name: id }).name;
+  const carried = compByCarry();
   const picked = state.items;
-  const heldBy = (group, id) => (group.held || {})[id];
+  const heldBy = (group, id) => group.held[id];
   // What a unit holds of the picked items, as [item, share of its boards, placement with it].
   const matches = (group, id) => picked.map((item) => [item, ...((heldBy(group, id) || { items: {} }).items[item] || [])]).filter((match) => match.length > 1);
   // What the picked items do to a unit's placement: its placement with the item less its own average.
@@ -134,7 +130,7 @@ export function itemGroupsHtml() {
     const held = heldBy(group, id);
     const comp = carried.get(id);
     const note = [
-      held && `Average placement ${held.avg.toFixed(2)} over ${held.boards.toLocaleString()} boards where it ${(group.also || []).includes(id) ? "builds this group's way" : "holds items"}.`,
+      held && `Average placement ${held.avg.toFixed(2)} over ${held.boards.toLocaleString()} boards where it ${group.also.includes(id) ? "builds this group's way" : "holds items"}.`,
       comp && `Carries ${nameOf(comp)}.`,
       "Click to list the comps that field it.",
     ]
@@ -148,7 +144,7 @@ export function itemGroupsHtml() {
       .map(([item, share, avg]) => {
         const apart = avg - held.avg;
         const tone = apart < -0.005 ? "better" : apart > 0.005 ? "worse" : "note";
-        return `<span class="held-line" ${tipOf(`Holds ${named(item)} on ${pct(share)} of its itemised boards, and places ${avg.toFixed(2)} there: ${Math.abs(apart).toFixed(2)} ${apart < 0 ? "better" : "worse"} than its ${held.avg.toFixed(2)} over all of them.`)}>${picked.length > 1 ? itemIcon(item) : ""}<b class="${tone}">${signed(apart, 2)}</b><span class="note">${avg.toFixed(2)}</span></span>`;
+        return `<span class="held-line" ${tipOf(`Holds ${itemName(item)} on ${pct(share)} of its itemised boards, and places ${avg.toFixed(2)} there: ${Math.abs(apart).toFixed(2)} ${apart < 0 ? "better" : "worse"} than its ${held.avg.toFixed(2)} over all of them.`)}>${picked.length > 1 ? itemIcon(item) : ""}<b class="${tone}">${signed(apart, 2)}</b><span class="note">${avg.toFixed(2)}</span></span>`;
       })
       .join("");
     return `<div class="unit-card to-filter" data-filter="${esc(unitOf(id).name)}" ${tipOf("Click to list the comps that field it.")}>
@@ -158,17 +154,17 @@ export function itemGroupsHtml() {
   };
   const phrases = groupPhrases();
   // A group's own units, then the units of another group that build its way on some of their boards.
-  const listed = (group, units = [...group.units, ...(group.also || [])]) =>
+  const listed = (group, units = [...group.units, ...group.also]) =>
     units.filter((id) => phrases.every((phrase) => unitPasses(id, phrase)) && (!picked.length || matches(group, id).length));
   const groups = [...s.item_groups]
     .filter((group) => listed(group).length)
     .map(
       (group) => `<div class="group ${picked.length ? "detailed" : ""}">
       <div class="group-head"><div class="group-items">${group.items
-        .map((item) => `<span class="to-filter ${picked.includes(item) ? "picked" : ""}" data-filter="${esc(named(item))}">${itemIcon(item, { note: "Click to list the comps that build it." })}</span>`)
+        .map((item) => `<span class="to-filter ${picked.includes(item) ? "picked" : ""}" data-filter="${esc(itemName(item))}">${itemIcon(item, { note: "Click to list the comps that build it." })}</span>`)
         .join("")}</div></div>
       <div class="group-units">${listed(group, group.units).sort(order(group)).map(picked.length ? card(group) : tile(group)).join("")}${
-        listed(group, group.also || []).length
+        listed(group, group.also).length
           ? `<span class="note also-label" ${tipOf("Units of another group that build this way on a fifth of their itemised boards or more.", "Each is counted here over those boards only.")}>also</span>${listed(group, group.also).sort(order(group)).map(picked.length ? card(group) : tile(group)).join("")}`
           : ""
       }</div>
@@ -179,11 +175,11 @@ export function itemGroupsHtml() {
   const byGroup = state.itemsByGroup || picked.length > 0;
   const choice = picked.length ? "" : `<span class="stat-kinds"><button data-items-by="unit" class="${byGroup ? "" : "on"}">By unit</button><button data-items-by="group" class="${byGroup ? "on" : ""}">By group</button></span>`;
   const title = byGroup
-    ? `Item groups <span class="info" tabindex="0" ${tipOf(info)}>i</span>`
-    : `Best items <span class="info" tabindex="0" ${tipOf(`The ${BEST_ITEMS} items each unit holds most, on the boards where it holds two or more finished items. The hover card of an item says how often. The number above a unit's items is its average placement on those boards, and the best placed come first.\nClick a unit to list the comps that field it, and an item in the grid or the table to list the units that hold it.`)}>i</span>`;
+    ? `Item groups ${infoMark(info)}`
+    : `Best items ${infoMark(`The ${BEST_ITEMS} items each unit holds most, on the boards where it holds two or more finished items. The hover card of an item says how often. The number above a unit's items is its average placement on those boards, and the best placed come first.\nClick a unit to list the comps that field it, and an item in the grid or the table to list the units that hold it.`)}`;
   const heading = `<h1>${MAXIMIZE} ${title}${choice}</h1>`;
-  const names = picked.map((item) => `<b>${esc(named(item))}</b>`).join(" + ");
-  const ordered = picked.length ? `<p class="stats">${names} <button id="clear-item" ${tipOf("List every unit again.")}>Clear</button></p>` : "";
+  const names = picked.map((item) => `<b>${esc(itemName(item))}</b>`).join(" + ");
+  const ordered = picked.length ? `<p class="facts">${names} <button id="clear-item" ${tipOf("List every unit again.")}>Clear</button></p>` : "";
   const both = picked.length === PICKED_ITEMS ? bothItemsHtml(picked, phrases) : null;
   if (both !== null) {
     return `<div id="sheet"><header>${heading}${ordered}</header>${both}</div>`;
@@ -201,15 +197,13 @@ export function startItemGroups() {
     const by = event.target.closest("[data-items-by]");
     if (by) {
       state.itemsByGroup = by.dataset.itemsBy === "group";
-      if (state.itemsByGroup) localStorage.setItem(BY_GROUP, "1");
-      else localStorage.removeItem(BY_GROUP);
+      keep(BY_GROUP, state.itemsByGroup);
       renderItems();
     } else if (event.target.closest("#clear-item")) {
       state.items = [];
       renderItems();
     } else if (pairSort) {
-      state.pairAscending = pairSort.dataset.pairSort === state.pairSort && !state.pairAscending;
-      state.pairSort = pairSort.dataset.pairSort;
+      sortBy("pairs", pairSort.dataset.pairSort);
       renderItems();
     } else if (named) {
       Object.assign(state, { filters: [named.dataset.filter], filter: "" });

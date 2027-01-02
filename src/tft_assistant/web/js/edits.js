@@ -2,7 +2,6 @@
 
 import { compOf } from "js/lookups.js";
 import { snap } from "js/state.js";
-import { render } from "js/views.js";
 
 // What the reader has written about each comp of this set, as comp id → field → text. It stays
 // null on a page no server keeps edits for, such as one opened from a file, and the page then
@@ -11,8 +10,10 @@ import { render } from "js/views.js";
 export let edits = null;
 const write = (compId, field, text) => (edits[compId] = { ...edits[compId], [field]: text });
 
+// The text of one field of a comp's edit, or "" when the reader wrote none.
+export const editOf = (compId, field) => edits?.[compId]?.[field] || "";
 // The name a comp goes by: the one the reader gave it, or else the one the analysis derived.
-export const nameOf = (comp) => (edits && edits[comp.id] && edits[comp.id].name) || comp.name;
+export const nameOf = (comp) => editOf(comp.id, "name") || comp.name;
 
 const editsOf = () => `api/edits/${snap().selection.set}`;
 // Every map below but `lines` is by "comp id field".
@@ -34,23 +35,24 @@ async function askForEdits() {
   if (!reply.ok && reply.status !== 404) throw new Error(`the server answered ${reply.status}`);
   return reply.ok ? reply.json() : null;
 }
-export function loadEdits() {
+// Reads the edits, and calls `draw` when they come and when the page learns that they do not.
+export function loadEdits(draw) {
   if (location.protocol === "file:") return;
   askForEdits().then(
     (found) => {
       const failed = loadProblem;
       loadProblem = "";
-      if (!found) return failed && render();
+      if (!found) return failed && draw();
       for (const [compId, fields] of Object.entries(found)) for (const [field, text] of Object.entries(fields)) seen.set(keyOf(compId, field), [text]);
       edits = found;
       addEventListener("pagehide", sendWaiting);
-      render();
+      draw();
     },
     () => {
-      setTimeout(loadEdits, RETRY);
+      setTimeout(loadEdits, RETRY, draw);
       if (loadProblem) return;
       loadProblem = "Your notes and names did not load. The page keeps trying.";
-      render();
+      draw();
     },
   );
 }

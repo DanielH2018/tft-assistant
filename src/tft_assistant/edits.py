@@ -77,14 +77,14 @@ class Edits:
         set_number: int,
         comp_id: str,
         fields: Mapping[str, str],
-        seen: Mapping[str, Sequence[str]] | None = None,
+        seen: Mapping[str, Sequence[str]],
     ) -> None:
         """Set fields of one comp's edit, all of them or none. An empty text removes its field.
 
-        `seen` is, for a field, the texts the writer knows the store may hold. The field is written
-        only over one of them, compared and written in one transaction. A field `seen` lacks is
-        written over any text. An edit the store already holds in every field is no conflict, but one
-        field that holds its new text is: another writer may have written it with other fields.
+        `seen` is, for each field, the texts the writer knows the store may hold. The field is
+        written only over one of them, compared and written in one transaction. An edit the store
+        already holds in every field is no conflict, but one field that holds its new text is:
+        another writer may have written it with other fields.
 
         Raises:
             ValueError: a field is not one of `FIELDS`, or its text is longer than it takes.
@@ -99,7 +99,6 @@ class Edits:
                 raise ValueError(
                     f"{field} takes {FIELDS[field]} characters, and this text has {len(text)}"
                 )
-        seen = seen or {}
         with self._lock, self._db:
             self._db.execute("BEGIN IMMEDIATE")
             rows = self._db.execute(
@@ -109,7 +108,7 @@ class Edits:
             stored = dict(rows.fetchall())
             held = {field: stored.get(field, "") for field in fields}
             if held != dict(fields) and any(
-                held[field] not in seen[field] for field in fields if field in seen
+                held[field] not in seen[field] for field in fields
             ):
                 raise Conflict(held)
             for field, text in fields.items():

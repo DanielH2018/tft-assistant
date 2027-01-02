@@ -1,6 +1,7 @@
 // The planner's roster of units, in the groups the reader chose.
 
 import { el, esc, redraw, tipOf } from "js/html.js";
+import { keep, keptText } from "js/kept.js";
 import { rosterUnits, traitName, unitOf, unitPasses } from "js/lookups.js";
 import { renderPlanner } from "js/planner.js";
 import { plannerBoard, togglePlanned } from "js/planner-board.js";
@@ -14,7 +15,7 @@ const variantOf = (id) => (unitOf(id).name.match(/^.+ \((.+)\)$/) || [])[1];
 // The roster groups its units by cost, by origin or by trait, where a trait is a class and a unit
 // stands under each of its origins or traits. A unit with none of the kind stands in a last
 // group. A set whose file names no origins has no Origin grouping, and its traits are all classes.
-const ROSTER_BY = "tft-assistant.roster-by";
+const ROSTER_BY = "roster-by";
 const ROSTER_GROUPINGS = [
   ["cost", "Cost"],
   ["origin", "Origin"],
@@ -22,7 +23,7 @@ const ROSTER_GROUPINGS = [
 ];
 const isOrigin = (trait) => Boolean((snap().traits[trait] || {}).origin);
 const rosterGroupings = () => ROSTER_GROUPINGS.filter(([key]) => key !== "origin" || Object.keys(snap().traits).some(isOrigin));
-state.rosterBy = localStorage.getItem(ROSTER_BY) || "cost";
+state.rosterBy = keptText(ROSTER_BY) || "cost";
 function rosterGroups() {
   if (!rosterGroupings().some(([key]) => key === state.rosterBy)) state.rosterBy = "cost";
   const groups = new Map();
@@ -78,7 +79,7 @@ export function startRoster() {
     if (pick) togglePlanned(pick.dataset.pick);
     else if (by) {
       state.rosterBy = by.dataset.rosterBy;
-      localStorage.setItem(ROSTER_BY, state.rosterBy);
+      keep(ROSTER_BY, state.rosterBy);
       renderPlanner();
     }
   });

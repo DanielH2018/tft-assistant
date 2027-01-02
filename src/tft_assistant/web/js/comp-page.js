@@ -2,7 +2,7 @@
 
 import { AUGMENTS_INFO, augmentsHtml } from "js/augments.js";
 import { categoriesHtml } from "js/categories.js";
-import { SORTS } from "js/comp-list.js";
+import { compByCarry } from "js/comp-list.js";
 import { nameHtml, nameStateHtml } from "js/comp-name.js";
 import { EARLY_INFO, earlyBoardsHtml } from "js/early-boards.js";
 import { nameOf } from "js/edits.js";
@@ -10,7 +10,7 @@ import { delta, placementGap, trendCell, trendLine, windowText } from "js/figure
 import { showTip } from "js/hover.js";
 import { el, esc, pct, redraw, tipOf } from "js/html.js";
 import { fitWidth, MAXIMIZE } from "js/layout.js";
-import { fullBoardRule, fullBoards, hasTeamCodes, holdersOf, itemName, openedComp, traitName, unitOf } from "js/lookups.js";
+import { fullBoardRule, fullBoards, groupOf, hasTeamCodes, holdersOf, itemName, openedComp, traitName, unitOf } from "js/lookups.js";
 import { planHtml } from "js/notes.js";
 import { offeredItems } from "js/planner.js";
 import { openInPlanner } from "js/planner-board.js";
@@ -19,7 +19,7 @@ import { compBoardsHtml } from "js/saved-boards.js";
 import { section } from "js/sections.js";
 import { snap, state } from "js/state.js";
 import { copyFrom, pickedFlex, TEAM_PLACES, teamCode, teamUnits, togglePick } from "js/team.js";
-import { itemIcon, traitCard, unitTile } from "js/tiles.js";
+import { itemIcon, tierMark, traitCard, unitTile } from "js/tiles.js";
 
 const SHOWN_IN_A_GROUP = 9;
 const ITEM_ROWS = 6;
@@ -40,9 +40,8 @@ function keyUnitsHtml(comp) {
   };
   return comp.key_units
     .map(({ unit, role, build }) => {
-      const group = snap().item_groups.find((g) => g.units.includes(unit));
       const holders = holdersOf(unit);
-      const pivots = role === "tank" ? [] : pivotsFrom(comp, unit, group);
+      const pivots = role === "tank" ? [] : pivotsFrom(comp, unit);
       return `<div class="key-unit"><div class="role">${esc(role)}</div>${unitTile(unit, "m")}
         <div class="uses">
           <div class="row"><span class="note">builds</span>${build.map(buildItem).join("") || "varies"}</div>
@@ -56,13 +55,9 @@ function keyUnitsHtml(comp) {
 
 // The main carries of other comps that share `unit`'s item group: where its items go if the comp is dropped.
 // Each opens the most played comp it carries.
-function pivotsFrom(comp, unit, group) {
-  const carried = new Map();
-  for (const other of [...snap().comps].sort(SORTS.play)) {
-    const carry = other.carries[0];
-    if (other.id !== comp.id && carry && !carried.has(carry)) carried.set(carry, other);
-  }
-  return (group ? group.units : [])
+function pivotsFrom(comp, unit) {
+  const carried = compByCarry();
+  return (groupOf(unit)?.units ?? [])
     .filter((id) => id !== unit && !comp.core.includes(id) && carried.has(id))
     .sort((a, b) => carried.get(a).avg_placement - carried.get(b).avg_placement)
     .slice(0, SHOWN_IN_A_GROUP)
@@ -174,14 +169,12 @@ function detailHtml(comp) {
     )
     .join("");
   const specials = specialRows ? `<div class="specials">${["Item", "On", "With", "In", "Out"].map((label) => `<span class="special-label">${label}</span>`).join("")}${specialRows}</div>` : "";
-  const boardsNote = fullBoardRule()
-    ? `<span class="info" id="full-boards" tabindex="0" ${tipOf(`The tier and these figures count every board. The style, and everything else read from the comp's boards, comes from its ${full.boards.toLocaleString()} full boards: ${fullBoardRule()}. Those place ${full.avg.toFixed(2)} on average.`, "Most of the other boards lose. They say how the comp does, not what it is.")}>i</span>`
-    : "";
+  const boardsNote = `<span class="info" id="full-boards" tabindex="0" ${tipOf(`The tier and these figures count every board. The style, and everything else read from the comp's boards, comes from its ${full.boards.toLocaleString()} full boards: ${fullBoardRule()}. Those place ${full.avg.toFixed(2)} on average.`, "Most of the other boards lose. They say how the comp does, not what it is.")}>i</span>`;
   return `<div id="sheet">
-    <header><div class="title">${MAXIMIZE}<h1><span class="tier t${comp.tier}">${comp.tier}</span>${nameHtml(comp)}</h1>${nameStateHtml(comp)}
+    <header><div class="title">${MAXIMIZE}<h1>${tierMark(comp)}${nameHtml(comp)}</h1>${nameStateHtml(comp)}
       ${hasTeamCodes() ? `<button id="copy-team" ${tipOf(teamCode(comp), `${teamNote}: the core and the picked flex units`)}>Copy team code</button>` : ""}
       <button id="open-planner" ${tipOf("Put this board on the planner: the core and the picked flex units, where they stand here.", "It replaces the planner's working board.")}>Open in planner</button></div>
-      <p class="stats"><b>${esc(comp.style)}</b> · avg <b>${comp.avg_placement.toFixed(2)}</b>${comp.avg_adjusted == null ? "" : ` <span ${tipOf("Its average placement among boards that ended at the same levels.")}>(level-adjusted <b>${comp.avg_adjusted.toFixed(2)}</b>)</span>`} · top 4 <b>${pct(comp.top4)}</b> · win <b>${pct(comp.win_rate)}</b> · play <b>${(comp.share * 100).toFixed(1)}%</b> · ${comp.boards.toLocaleString()} boards${comp.trend ? ` · <span>last ${windowText(snap().recent_days)} ${trendCell(comp)} ${trendLine(comp.trend)}</span>` : ""}${boardsNote}</p>${categoriesHtml(comp)}</header>
+      <p class="facts"><b>${esc(comp.style)}</b> · avg <b>${comp.avg_placement.toFixed(2)}</b>${comp.avg_adjusted == null ? "" : ` <span ${tipOf("Its average placement among boards that ended at the same levels.")}>(level-adjusted <b>${comp.avg_adjusted.toFixed(2)}</b>)</span>`} · top 4 <b>${pct(comp.top4)}</b> · win <b>${pct(comp.win_rate)}</b> · play <b>${(comp.share * 100).toFixed(1)}%</b> · ${comp.boards.toLocaleString()} boards${comp.trend ? ` · <span>last ${windowText(snap().recent_days)} ${trendCell(comp)} ${trendLine(comp.trend)}</span>` : ""}${boardsNote}</p>${categoriesHtml(comp)}</header>
     <div class="flow">
       ${section("Core", `<div class="row">${comp.core.map((id) => unitTile(id, "l", { threeStar: threeStar(id) })).join("")}</div>`)}
       ${section("Traits", `<div class="row">${traits}</div>`, { width: "wraps" })}

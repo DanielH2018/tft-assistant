@@ -7,6 +7,8 @@ export const pct = (share) => `${Math.round(share * 100)}%`;
 
 // The text of a hover card, as a `data-tip` attribute: one line for each part that has something to say.
 export const tipOf = (...lines) => `data-tip="${esc(lines.filter(Boolean).join("\n"))}"`;
+// The "i" whose hover card explains the thing beside it, one line for each text.
+export const infoMark = (...lines) => `<span class="info" tabindex="0" ${tipOf(...lines)}>i</span>`;
 // A category of the reader's own is stored in lower case and shown with each word capitalised.
 export const capitalised = (words) => words.replace(/(^|\s)\S/g, (first) => first.toUpperCase());
 

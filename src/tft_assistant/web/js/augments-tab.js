@@ -1,17 +1,18 @@
 // The augments of the Tables tab.
 
 import {
-  allAugmentsProblemsHtml, askedOf, augmentButtons, augmentIcon, augmentMatches, augmentsOf, setAugment, STAGE_NAMES, TIER_NAMES,
+  allAugmentsProblemsHtml, askedOf, augmentButtons, augmentIcon, augmentMatches, augmentsOf, setAugment,
 } from "js/augments.js";
 import { SORTS } from "js/comp-list.js";
 import { edits, nameOf } from "js/edits.js";
 import { showTip, tintedHtml } from "js/hover.js";
 import { el, esc, redraw, tipOf } from "js/html.js";
 import { fitWidth, MAXIMIZE } from "js/layout.js";
-import { augmentOf, traitName } from "js/lookups.js";
+import { augmentOf, STAGE_NAMES, TIER_NAMES, traitName } from "js/lookups.js";
 import { openPage } from "js/phone.js";
 import { section } from "js/sections.js";
 import { snap, state } from "js/state.js";
+import { compChip } from "js/tiles.js";
 import { setView } from "js/views.js";
 
 Object.assign(state, { augmentFilters: [], augmentFilter: "", augmentTier: null, augmentStage: null, augment: null });
@@ -26,7 +27,7 @@ const drafts = new Map();
 // comps of the traits the data ties it to.
 export function renderAugments() {
   showTip(null);
-  const all = Object.keys(snap().augments || {});
+  const all = Object.keys(snap().augments);
   const users = new Map();
   for (const comp of snap().comps) for (const id of augmentsOf(comp)) users.set(id, [...(users.get(id) || []), comp]);
   const listed = all.filter(augmentPasses);
@@ -50,7 +51,7 @@ export function renderAugments() {
   const on = users.get(id) || [];
   const chips = on
     .map(
-      (comp) => `<span class="augment-chip"><span class="plays" data-open="${comp.id}" ${tipOf(nameOf(comp), "Click to open the comp.")}><span class="tier t${comp.tier}">${comp.tier}</span>${esc(nameOf(comp))}</span>${
+      (comp) => `<span class="augment-chip">${compChip(comp, "data-open", nameOf(comp), "Click to open the comp.")}${
         edits ? `<button data-unaugment="${esc(id)}" data-comp="${comp.id}" data-tip="Take the augment off this comp">×</button>` : ""
       }</span>`,
     )
@@ -64,14 +65,14 @@ export function renderAugments() {
   const suggested = others.filter((comp) => comp.traits.some((trait) => augment.traits.includes(trait.trait))).sort(SORTS.play);
   const offers = suggested
     .map(
-      (comp) => `<span class="augment-chip"><span class="plays" data-open="${comp.id}" ${tipOf(nameOf(comp), "Click to open the comp.")}><span class="tier t${comp.tier}">${comp.tier}</span>${esc(nameOf(comp))}</span>${
+      (comp) => `<span class="augment-chip">${compChip(comp, "data-open", nameOf(comp), "Click to open the comp.")}${
         edits ? `<button data-augment-add="${esc(id)}" data-comp="${comp.id}" data-tip="Put the augment on this comp">+</button>` : ""
       }</span>`,
     )
     .join("");
   const facts = [TIER_NAMES[augment.tier], augment.stages.length ? `offered at ${augment.stages.map((stage) => STAGE_NAMES[stage]).join(", ")}` : "", ...augment.traits.map(traitName)].filter(Boolean).join(" · ");
   const sheet = `<div id="sheet">
-    <header><div class="title">${MAXIMIZE}<h1>${augmentIcon(id)}${esc(augment.name)}</h1></div>${facts ? `<p class="stats">${esc(facts)}</p>` : ""}</header>
+    <header><div class="title">${MAXIMIZE}<h1>${augmentIcon(id)}${esc(augment.name)}</h1></div>${facts ? `<p class="facts">${esc(facts)}</p>` : ""}</header>
     ${section("What it does", `<div class="augment-text">${tintedHtml(augment.desc || "The data has no text for this augment.")}</div>`)}
     ${section("Comps", `<div class="augment-row">${chips}${add}${allAugmentsProblemsHtml()}</div>`, { info: "The comps you recommend this augment for.\nNo match records augments, so the page derives none: the list is yours." })}
     ${offers ? section("Trait comps", `<div class="augment-row">${offers}</div>`, { info: "Comps that field a trait the data ties this augment to, the most played first." }) : ""}

@@ -1,18 +1,17 @@
 // The Tables tab: the set's augments, and the odds and rewards the build read from the guide site.
 
 import { renderAugments } from "js/augments-tab.js";
-import { TIER_NAMES } from "js/augments.js";
 import { showTip } from "js/hover.js";
 import { el, esc } from "js/html.js";
 import { fitWidth } from "js/layout.js";
-import { itemName, unitName } from "js/lookups.js";
+import { itemName, TIER_NAMES, unitName } from "js/lookups.js";
 import { section } from "js/sections.js";
 import { snap, state } from "js/state.js";
 import { itemIcon, unitTile } from "js/tiles.js";
 import { setView } from "js/views.js";
 
 const KINDS = { game: "Game", traits: "Trait rewards", augments: "Augments" };
-const tablesOf = (kind) => (snap().tables || []).filter((table) => table.group === kind);
+const tablesOf = (kind) => snap().tables.filter((table) => table.group === kind);
 const offered = () => Object.keys(KINDS).filter((kind) => kind === "augments" || tablesOf(kind).length);
 // What the tab shows: what the reader opened last, or the first kind a build has.
 export const openTables = () => (offered().includes(state.tables) ? state.tables : offered()[0]);

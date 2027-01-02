@@ -3,6 +3,7 @@
 
 import { ASSUMED_STARS, freeHexFor, HEXES } from "js/boards.js";
 import { nameOf } from "js/edits.js";
+import { keep, kept, keptText } from "js/kept.js";
 import { compOf, unitOf } from "js/lookups.js";
 import { renderPlanner } from "js/planner.js";
 import { placesOf } from "js/positions.js";
@@ -10,19 +11,13 @@ import { snap, state } from "js/state.js";
 import { setView } from "js/views.js";
 
 // The reader builds a board from the roster. The board is "row,column" → unit.
-const PLANNER = "tft-assistant.planner";
+const PLANNER = "planner";
 const plannerKey = () => `${PLANNER}.${snap().selection.set}`;
 // Whether the open patch has a thing of this name. A name can come from an address, so "constructor" is none.
 const has = (table, name) => Object.hasOwn(snap()[table], name);
 export function plannerBoard() {
-  try {
-    const kept = JSON.parse(localStorage.getItem(plannerKey()) || "{}");
-    const board = {};
-    for (const hex of HEXES) if (kept && has("units", kept[hex])) board[hex] = kept[hex];
-    return board;
-  } catch {
-    return {};
-  }
+  const held = kept(plannerKey(), {});
+  return Object.fromEntries(HEXES.filter((hex) => has("units", held[hex])).map((hex) => [hex, held[hex]]));
 }
 // What each unit on the board has, as unit → { stars, items }. It goes by unit, so a unit that moves keeps
 // it, and a unit that leaves the board loses it. A unit with no items at the usual star level has no entry.
@@ -33,23 +28,17 @@ const BARE = { stars: ASSUMED_STARS, items: [] };
 function kitFor(units, given) {
   const kit = {};
   for (const id of units) {
-    const { stars, items } = (given || {})[id] || BARE;
+    const { stars, items } = given[id] || BARE;
     const level = STAR_LEVELS.includes(stars) ? stars : ASSUMED_STARS;
     const held = (Array.isArray(items) ? items : []).filter((item) => has("items", item)).slice(0, UNIT_ITEMS);
     if (level !== ASSUMED_STARS || held.length) kit[id] = { stars: level, items: held };
   }
   return kit;
 }
-export function plannerKit() {
-  try {
-    return kitFor(Object.values(plannerBoard()), JSON.parse(localStorage.getItem(kitKey()) || "{}"));
-  } catch {
-    return {};
-  }
-}
+export const plannerKit = () => kitFor(Object.values(plannerBoard()), kept(kitKey(), {}));
 export const kitOf = (id) => plannerKit()[id] || BARE;
 function keepKit(id, kit) {
-  change(() => localStorage.setItem(kitKey(), JSON.stringify({ ...plannerKit(), [id]: kit })));
+  change(() => keep(kitKey(), { ...plannerKit(), [id]: kit }));
   renderPlanner();
 }
 export const setStars = (id, stars) => keepKit(id, { ...kitOf(id), stars });
@@ -71,28 +60,24 @@ function compKit(comp) {
 // What the board, its units' items, its emblems, its items and its comp were before each change, newest last, by set. It is
 // for a slip, so it lasts until the page is left.
 const past = new Map();
-const kept = () => [plannerKey(), kitKey(), emblemKey(), selectedKey(), compKey()].map((key) => [key, localStorage.getItem(key)]);
+const keptNow = () => [plannerKey(), kitKey(), emblemKey(), selectedKey(), compKey()].map((key) => [key, keptText(key)]);
 export const undoable = () => Boolean(past.get(plannerKey())?.length);
 // Writes a change of what the browser keeps, as one step to undo however many parts it has.
 function change(write) {
-  const before = kept();
+  const before = keptNow();
   write();
   const kit = plannerKit();
-  if (Object.keys(kit).length) localStorage.setItem(kitKey(), JSON.stringify(kit));
-  else localStorage.removeItem(kitKey());
+  keep(kitKey(), Object.keys(kit).length ? kit : null);
   // A patch that lacks the comp cannot tell whether the board still holds it.
-  if (compOf(localStorage.getItem(compKey())) && !plannedComp(Object.values(plannerBoard()))) localStorage.removeItem(compKey());
-  if (JSON.stringify(before) !== JSON.stringify(kept())) past.set(plannerKey(), [...(past.get(plannerKey()) || []), before]);
+  if (compOf(keptText(compKey())) && !plannedComp(Object.values(plannerBoard()))) keep(compKey(), null);
+  if (JSON.stringify(before) !== JSON.stringify(keptNow())) past.set(plannerKey(), [...(past.get(plannerKey()) || []), before]);
 }
 export function undoPlanner() {
-  for (const [key, value] of past.get(plannerKey())?.pop() || []) {
-    if (value === null) localStorage.removeItem(key);
-    else localStorage.setItem(key, value);
-  }
+  for (const [key, value] of past.get(plannerKey())?.pop() || []) keep(key, value);
   renderPlanner();
 }
 function keepPlanner(board) {
-  change(() => localStorage.setItem(plannerKey(), JSON.stringify(board)));
+  change(() => keep(plannerKey(), board));
   renderPlanner();
 }
 // The emblems the board holds, as trait → 1. An emblem gives its trait to a unit that lacks it,
@@ -104,7 +89,7 @@ const emblemKey = () => `${plannerKey()}.emblems`;
 const compKey = () => `${plannerKey()}.comp`;
 export const COMP_PART = 0.75;
 export function plannedComp(units) {
-  const comp = compOf(localStorage.getItem(compKey()));
+  const comp = compOf(keptText(compKey()));
   const held = comp ? comp.core.filter((id) => units.includes(id)).length / comp.core.length : 0;
   return held >= COMP_PART ? comp : null;
 }
@@ -121,9 +106,9 @@ export function addPlanned(ids, comp) {
     if (usual[id]) kit[id] = usual[id];
   }
   change(() => {
-    if (comp) localStorage.setItem(compKey(), comp.id);
-    localStorage.setItem(kitKey(), JSON.stringify(kit));
-    localStorage.setItem(plannerKey(), JSON.stringify(board));
+    if (comp) keep(compKey(), comp.id);
+    keep(kitKey(), kit);
+    keep(plannerKey(), board);
   });
   renderPlanner();
 }
@@ -131,9 +116,9 @@ export function addPlanned(ids, comp) {
 function replaceBoard({ units, kit = {}, emblems = {} }, write = () => {}) {
   change(() => {
     write();
-    localStorage.setItem(emblemKey(), JSON.stringify(emblems));
-    localStorage.setItem(kitKey(), JSON.stringify(kit));
-    localStorage.setItem(plannerKey(), JSON.stringify(units));
+    keep(emblemKey(), emblems);
+    keep(kitKey(), kit);
+    keep(plannerKey(), units);
   });
   state.plannedUnit = null;
 }
@@ -170,8 +155,8 @@ export function openPlanner(board, { name, stage, compId }, write) {
 }
 export function clearPlanner() {
   change(() => {
-    for (const key of [kitKey(), emblemKey(), selectedKey(), compKey()]) localStorage.removeItem(key);
-    localStorage.setItem(plannerKey(), "{}");
+    for (const key of [kitKey(), emblemKey(), selectedKey(), compKey()]) keep(key, null);
+    keep(plannerKey(), {});
   });
   renderPlanner();
 }
@@ -180,24 +165,16 @@ export function clearPlanner() {
 // selection stays.
 export function openInPlanner(comp, items) {
   openPlanner({ units: placesOf(comp), kit: compKit(comp) }, { name: nameOf(comp), stage: "", compId: comp.id }, () => {
-    localStorage.setItem(compKey(), comp.id);
-    if (items) localStorage.setItem(selectedKey(), JSON.stringify(items));
+    keep(compKey(), comp.id);
+    if (items) keep(selectedKey(), items);
   });
 }
 export function plannerEmblems() {
-  try {
-    const kept = JSON.parse(localStorage.getItem(emblemKey()) || "{}");
-    return Object.fromEntries(
-      Object.entries(kept || {})
-        .filter(([trait, count]) => has("traits", trait) && count > 0)
-        .map(([trait]) => [trait, 1]),
-    );
-  } catch {
-    return {};
-  }
+  const held = Object.entries(kept(emblemKey(), {})).filter(([trait, count]) => has("traits", trait) && count > 0);
+  return Object.fromEntries(held.map(([trait]) => [trait, 1]));
 }
 export function keepEmblems(emblems) {
-  change(() => localStorage.setItem(emblemKey(), JSON.stringify(emblems)));
+  change(() => keep(emblemKey(), emblems));
   renderPlanner();
 }
 
@@ -215,15 +192,10 @@ export function togglePlanned(id) {
 // They bring forward the comps that build them and the units that hold them.
 const selectedKey = () => `${plannerKey()}.items`;
 export function plannerItems() {
-  try {
-    const kept = JSON.parse(localStorage.getItem(selectedKey()) || "[]");
-    return Array.isArray(kept) ? kept.filter((item) => has("items", item)) : [];
-  } catch {
-    return [];
-  }
+  return kept(selectedKey(), []).filter((item) => has("items", item));
 }
 export function keepItems(items) {
-  change(() => localStorage.setItem(selectedKey(), JSON.stringify(items)));
+  change(() => keep(selectedKey(), items));
   renderPlanner();
 }
 export function movePlanned(from, to) {

@@ -1,7 +1,7 @@
 // A comp's name in its heading, which a click turns into a box.
 
 import { renderDetail } from "js/comp-page.js";
-import { dropProblem, edits, nameOf, problemOf, putEdit } from "js/edits.js";
+import { dropProblem, editOf, edits, nameOf, problemOf, putEdit } from "js/edits.js";
 import { el, esc, redrawing, tipOf } from "js/html.js";
 import { compOf, openedComp } from "js/lookups.js";
 import { state } from "js/state.js";
@@ -34,7 +34,7 @@ function keepName(comp) {
   naming = null;
   const name = typed === comp.name ? "" : typed;
   forgetUnsaved(comp.id);
-  if (name === ((edits[comp.id] || {}).name || "")) return render();
+  if (name === editOf(comp.id, "name")) return render();
   putEdit(comp.id, "name", name, render, () => unsaved.set(comp.id, name));
 }
 // Keeps the name in the open box, for a change of page that the reader makes without leaving the box.

@@ -1,13 +1,13 @@
 """The document a page reads: one analysis of one selection, as plain JSON.
 
 Analysis writes a snapshot and the pages read nothing else, so this shape is the contract
-between them. A change that removes or renames a field raises `SCHEMA`.
+between them. A change that removes or renames a field raises `web_page.SCHEMA`.
 """
 
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from datetime import datetime
 from importlib.metadata import version
 from typing import Any
@@ -20,13 +20,12 @@ from tft_assistant.comp_guides import Guide, guide_for
 from tft_assistant.comps import MIN_UNITS, Comp, CompReport, Identity, recognised_by
 from tft_assistant.context import Trend, recent_days
 from tft_assistant.item_groups import ItemGroup, find_item_groups
-from tft_assistant.item_stats import find_item_stats
+from tft_assistant.item_stats import ItemStat, find_item_stats
 from tft_assistant.positioning import built_as_tanks, usual_row
 from tft_assistant.riot import APEX_TIERS
 from tft_assistant.static_data import StaticData
 from tft_assistant.store import Selection
-
-SCHEMA = 3
+from tft_assistant.web_page import SCHEMA
 
 _TIERS = ((4.15, "S"), (4.35, "A"), (4.60, "B"))
 """A comp's tier is the first whose average placement it does not exceed; the rest are C."""
@@ -125,11 +124,8 @@ def _group(group: ItemGroup) -> dict[str, Any]:
         "held": {
             unit: {
                 "boards": held.boards,
-                "avg": round(held.avg_placement, 3),
-                "items": {
-                    item: [round(share, 3), round(avg, 3)]
-                    for item, (share, avg) in held.items.items()
-                },
+                "avg": held.avg_placement,
+                "items": {item: list(found) for item, found in held.items.items()},
             }
             for unit, held in group.held.items()
         },
@@ -164,7 +160,7 @@ def below_master(floors: dict[str, str], selection: Selection) -> list[list[str]
     ]
 
 
-def roster(static: StaticData) -> list[str]:
+def buyable_units(static: StaticData) -> set[str]:
     """The units a player can buy: the playable ones that Riot's team planner lists.
 
     The static data also holds what a board cannot field by choice, such as a training dummy
@@ -172,11 +168,35 @@ def roster(static: StaticData) -> list[str]:
     For a set the team planner does not list, every playable unit counts.
     """
     listed = any(unit.planner_code for unit in static.units.values())
-    return sorted(
+    return {
         name
         for name, unit in static.units.items()
         if (unit.planner_code or not listed) and unit.playable
-    )
+    }
+
+
+def _strings(document: object) -> Iterator[str]:
+    """Every string in a JSON document, its keys too, so each id that the document names is among them."""
+    if isinstance(document, str):
+        yield document
+    elif isinstance(document, dict):
+        for key, value in document.items():
+            yield key
+            yield from _strings(value)
+    elif isinstance(document, list):
+        for value in document:
+            yield from _strings(value)
+
+
+def _rounded(document: object) -> object:
+    """A JSON document with its numbers to four decimals, which is more than the page shows of any."""
+    if isinstance(document, float):
+        return round(document, 4)
+    if isinstance(document, dict):
+        return {key: _rounded(value) for key, value in document.items()}
+    if isinstance(document, list):
+        return [_rounded(value) for value in document]
+    return document
 
 
 COMPONENT_ORDER = (
@@ -233,12 +253,12 @@ def _trend(trend: Trend | None) -> dict[str, Any] | None:
     if trend is None:
         return None
     return {
-        "recent_share": round(trend.recent_share, 4),
-        "earlier_share": round(trend.earlier_share, 4),
-        "recent_avg": trend.recent_avg and round(trend.recent_avg, 3),
-        "earlier_avg": trend.earlier_avg and round(trend.earlier_avg, 3),
+        "recent_share": trend.recent_share,
+        "earlier_share": trend.earlier_share,
+        "recent_avg": trend.recent_avg,
+        "earlier_avg": trend.earlier_avg,
         "direction": trend.direction,
-        "days": [[day, round(share, 4)] for day, share in trend.days],
+        "days": [[day, share] for day, share in trend.days],
     }
 
 
@@ -261,6 +281,20 @@ def _guide(guide: Guide | None, static: StaticData) -> dict[str, Any] | None:
     }
 
 
+def _stat(stat: ItemStat) -> dict[str, Any]:
+    return {
+        "item": stat.item,
+        "kind": stat.kind,
+        "has_recipe": stat.has_recipe,
+        "boards": stat.boards,
+        "share": stat.share,
+        "avg_placement": stat.avg_placement,
+        "avg_adjusted": stat.avg_adjusted,
+        "top4": stat.top4,
+        "win_rate": stat.win_rate,
+    }
+
+
 def _comp(
     comp: Comp,
     comp_id: str,
@@ -276,7 +310,7 @@ def _comp(
         "boards": comp.boards,
         "share": comp.share,
         "avg_placement": comp.avg_placement,
-        "avg_adjusted": round(comp.avg_adjusted, 3),
+        "avg_adjusted": comp.avg_adjusted,
         "trend": _trend(comp.trend),
         "top4": comp.top4,
         "win_rate": comp.win_rate,
@@ -315,8 +349,6 @@ def _comp(
                     "units": list(package.units),
                     "share": package.share,
                     "avg_placement": package.avg_placement,
-                    "top4": package.top4,
-                    "win_rate": package.win_rate,
                 }
                 for package in slot.options
             ]
@@ -350,7 +382,6 @@ def _comp(
         "spare": [
             {
                 "component": spare.component,
-                "share": spare.share,
                 "uses": list(spare.uses),
             }
             for spare in comp.spare
@@ -358,9 +389,6 @@ def _comp(
         "specials": [
             {
                 "item": special.item,
-                "kind": "emblem"
-                if static.items[special.item].emblem_of
-                else "artifact",
                 "share": special.share,
                 "avg_placement": special.avg_placement,
                 "holder": special.holder,
@@ -389,7 +417,6 @@ def _comp(
         ],
         "fielded": _fielded(comp),
         "categories": list(categories_of(comp)),
-        "sections": [],
     }
 
 
@@ -430,82 +457,26 @@ def build_snapshot(
         for comp, comp_id in zip(report.comps, comp_ids, strict=True)
     ]
 
-    units = {unit for comp in comps for unit in [*comp["core"], *comp["three_stars"]]}
-    units |= {
-        unit
-        for comp in comps
-        for slot in comp["flex"]
-        for package in slot
-        for unit in package["units"]
-    }
-    units |= {
-        unit for comp in comps for sub in comp["subcomps"] for unit in sub["units"]
-    }
-    units |= {pick["holder"] for comp in comps for pick in comp["items"]} | {
-        u for g in groups for u in g.units
-    }
-    specials = [special for comp in comps for special in comp["specials"]]
-    units |= {special["holder"] for special in specials}
-    units |= {
-        swap["unit"]
-        for special in specials
-        for swap in [*special["adds"], *special["drops"]]
-    }
-    units |= {
-        s["unit"]
-        for comp in comps
-        for up in comp["level_ups"]
-        for s in [*up["adds"], *up["drops"]]
-    }
-    units |= set(roster(static))
-    units |= {key["unit"] for comp in comps for key in comp["key_units"]}
-    items = {pick["item"] for comp in comps for pick in comp["items"]} | {
-        i for g in groups for i in g.items
-    }
-    items |= {
-        item for group in groups for held in group.held.values() for item in held.items
-    }
-    items |= {item for comp in comps for item in comp["take"]}
-    items |= {
-        item
-        for comp in comps
-        for spare in comp["spare"]
-        for item in [spare["component"], *spare["uses"]]
-    }
-    items |= {special["item"] for special in specials} | {
-        item for special in specials for item in special["beside"]
-    }
-    items |= {
-        note["item"]
-        for comp in comps
-        for key in comp["key_units"]
-        for note in key["build"]
-    }
+    item_groups = [_group(group) for group in groups]
+    stats = [_stat(stat) for stat in find_item_stats(boards, static)]
+    buyable = buyable_units(static)
+    named = set(_strings([comps, item_groups, stats])) | buyable
+    units = named & static.units.keys()
     # The planner offers every emblem of the set, held on a board or not.
-    items |= {
+    emblems = {
         name for name, item in static.items.items() if item.emblem_of in static.traits
     }
-    stats = find_item_stats(boards, static)
-    items |= {stat.item for stat in stats}
+    items = (named & static.items.keys()) | emblems
     recipes = _recipes(static, items)
     items |= set(recipes) | {part for parts in recipes.values() for part in parts}
-    traits = {trait["trait"] for comp in comps for trait in comp["traits"]}
-    traits |= {trait for unit in units for trait in static.units[unit].traits}
-    traits |= {
-        static.items[item].emblem_of
-        for item in items
-        if item in static.items and static.items[item].emblem_of in static.traits
-    }
-    traits |= {
-        name.removeprefix(TRAIT)
-        for comp in comps
-        for name in comp["categories"]
-        if name.startswith(TRAIT)
-    }
+    fielded = {trait for unit in units for trait in static.units[unit].traits}
+    given = {static.items[item].emblem_of for item in items if item in static.items}
+    grouped_by = {name.removeprefix(TRAIT) for name in named}
+    traits = static.traits.keys() & (named | fielded | given | grouped_by)
 
     tanks = built_as_tanks(boards, static)
 
-    return {
+    document = {
         "schema": SCHEMA,
         "version": version("tft-assistant"),
         "label": label,
@@ -522,23 +493,10 @@ def build_snapshot(
         "boards": report.boards,
         "unclassified": report.unclassified,
         "full_board_units": MIN_UNITS,
-        "recent_days": round(recent_days(boards), 3),
+        "recent_days": recent_days(boards),
         "comps": comps,
-        "item_groups": [_group(group) for group in groups],
-        "item_stats": [
-            {
-                "item": stat.item,
-                "kind": stat.kind,
-                "has_recipe": stat.has_recipe,
-                "boards": stat.boards,
-                "share": round(stat.share, 4),
-                "avg_placement": round(stat.avg_placement, 3),
-                "avg_adjusted": round(stat.avg_adjusted, 3),
-                "top4": round(stat.top4, 3),
-                "win_rate": round(stat.win_rate, 3),
-            }
-            for stat in stats
-        ],
+        "item_groups": item_groups,
+        "item_stats": stats,
         "recipes": recipes,
         "components": components_in_order(recipes, static),
         "units": {
@@ -549,6 +507,7 @@ def build_snapshot(
                 "playable": static.units[unit].playable,
                 "icon": static.units[unit].icon,
                 "planner_code": static.units[unit].planner_code,
+                "buyable": unit in buyable,
                 "row": usual_row(static.units[unit], unit in tanks),
                 "ability": static.units[unit].ability,
             }
@@ -598,6 +557,6 @@ def build_snapshot(
                 "counts_stars": static.traits[trait].counts_stars,
             }
             for trait in sorted(traits)
-            if trait in static.traits
         },
     }
+    return {field: _rounded(value) for field, value in document.items()}
