@@ -43,6 +43,23 @@ def test_a_page_opened_from_a_file_shows_the_comps_and_offers_no_edit(site, page
     assert faults == []
 
 
+def test_a_page_on_a_server_that_keeps_no_edits_says_nothing_of_them(app):
+    app.page.route("**/api/edits/99", lambda route: route.fulfill(status=404))
+    app.load()
+
+    expect(app.detail.locator("h1")).to_be_visible()
+    expect(app.page.locator("#comp-name")).to_have_count(0)
+    expect(app.page.locator("#health")).not_to_contain_text("did not load")
+
+
+def test_a_list_of_folded_sections_the_browser_garbled_folds_none(app):
+    app.page.evaluate("() => localStorage.setItem('tft-assistant.folded-sections', '[\"Fle')")
+
+    app.load()
+
+    expect(app.section("Flex").locator(".package").first).to_be_visible()
+
+
 def test_a_page_with_no_snapshot_says_what_it_waits_for(page, running, tmp_path):
     build.build_site([], tmp_path / "site")
 

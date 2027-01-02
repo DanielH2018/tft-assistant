@@ -9,13 +9,20 @@ import { render } from "js/views.js";
 
 // No match says which augments a board took, so the page derives nothing about them. It lists
 // the set's augments from the static data, and the reader says which ones a comp wants: a comp's
-// edit holds their ids in its `augments` field, in the order they were added.
+// edit holds their ids in its `augments` field, in the order they were added, or `NONE` when they took
+// every augment off.
+const NONE = ",";
 export const TIER_NAMES = { 1: "Silver", 2: "Gold", 3: "Prismatic" };
 // A game offers augments at three picks. The data marks which of them offer an augment.
 export const STAGE_NAMES = { 1: "2-1", 2: "3-2", 3: "4-2" };
-const ownAugments = (comp) => ((edits && edits[comp.id] && edits[comp.id].augments) || "").split(",").filter(augmentOf);
+// The reader's own augments of a comp, or null when they left the comp its guide's.
+function ownAugments(comp) {
+  const kept = (edits && edits[comp.id] && edits[comp.id].augments) || "";
+  const own = kept.split(",").filter(augmentOf);
+  return own.length || kept === NONE ? own : null;
+}
 // A comp's augments: the reader's own, or else the ones of the guide the build found for it.
-export const augmentsOf = (comp) => (ownAugments(comp).length ? ownAugments(comp) : ((comp.guide && comp.guide.augments) || []).filter(augmentOf));
+export const augmentsOf = (comp) => ownAugments(comp) ?? ((comp.guide && comp.guide.augments) || []).filter(augmentOf);
 // Why a comp's augments were not saved, as a line; nothing when they were.
 export const augmentsProblemHtml = (comp) => (comp && problemOf(comp.id, "augments") ? `<span class="note edit-state">${esc(problemOf(comp.id, "augments"))}</span>` : "");
 // The same for every comp whose augments were not saved, for an augment's page.
@@ -30,7 +37,7 @@ function saveAugments(comp, augments) {
 const useGuideAugments = (comp) => saveAugments(comp, "");
 export function setAugment(comp, id, member) {
   const others = augmentsOf(comp).filter((other) => other !== id);
-  saveAugments(comp, (member ? [...others, id] : others).join(","));
+  saveAugments(comp, (member ? [...others, id] : others).join(",") || NONE);
 }
 // Whether the set's data states a tier for any augment, and a pick. A set whose data states none has no
 // buttons for it, since each would leave an empty list.
@@ -75,7 +82,7 @@ export function augmentsHtml(comp) {
   );
   const add = edits ? `<button class="pick-augments" data-pick-augments="${comp.id}" ${tipOf("Open the augments, with their pictures, to put some on this comp or take some off.")}>${mine.length ? "Edit" : "Add augments"}</button>` : "";
   const back =
-    edits && comp.guide && ownAugments(comp).length
+    edits && comp.guide && ownAugments(comp)
       ? `<button class="pick-augments" data-guide-augments="${comp.id}" ${tipOf("These are your own augments for this comp.", "Click to drop them and show the guide's.")}>Use the guide's</button>`
       : "";
   return `<div class="augment-row">${chips.join("")}${add}${back}${augmentsProblemHtml(comp)}</div>`;

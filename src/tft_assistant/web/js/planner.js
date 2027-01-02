@@ -18,7 +18,7 @@ import { rosterHtml } from "js/roster.js";
 import { allSaved, boardsProblem, STAGES } from "js/saved-boards.js";
 import { section } from "js/sections.js";
 import { snap, state } from "js/state.js";
-import { copyText, TEAM_PLACES, teamCodeOf } from "js/team.js";
+import { copyFrom, TEAM_PLACES, teamCodeOf } from "js/team.js";
 import { itemIcon, traitCard, unitTile, unitTip } from "js/tiles.js";
 
 // One emblem for each trait that has one, by the trait's name.
@@ -244,15 +244,9 @@ export function startPlanner() {
     } else if (event.target.closest("#clear-plan")) {
       clearPlanner();
     } else if (event.target.closest("#copy-link")) {
-      copyText(location.href).then(() => {
-        const button = el("copy-link");
-        if (button) button.textContent = "Copied";
-      });
+      copyFrom(el("copy-link"), location.href);
     } else if (event.target.closest("#copy-plan")) {
-      copyText(teamCodeOf(Object.values(plannerBoard()))).then(() => {
-        const button = el("copy-plan");
-        if (button) button.textContent = "Copied";
-      });
+      copyFrom(el("copy-plan"), teamCodeOf(Object.values(plannerBoard())));
     }
   });
 }

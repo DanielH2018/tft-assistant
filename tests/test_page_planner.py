@@ -268,6 +268,31 @@ def test_a_comps_board_opens_in_the_planner_as_its_page_draws_it_and_leads_back(
     expect(app.detail.locator("h1")).to_contain_text("Ember Cinder")
 
 
+def test_a_look_at_a_patch_that_lacks_the_boards_comp_does_not_forget_it(comps):
+    comps.open_comp("Storm Monsoon")
+    comps.page.get_by_role("button", name="Open in planner").click()
+    back = comps.page.get_by_role("button", name="Open Storm Monsoon")
+    expect(back).to_be_visible()
+
+    comps.page.locator("#selection").select_option(label="Patch 99.1")
+    expect(back).to_have_count(0)
+    comps.page.locator("#selection").select_option(label="Patch 99.2")
+
+    expect(back).to_be_visible()
+
+
+def test_a_copy_button_says_copied_and_then_its_own_name_again(planner):
+    planner.page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    add(planner, "Moss")
+    button = planner.page.locator("#copy-link")
+
+    button.click()
+
+    expect(button).to_have_text("Copied")
+    assert planner.page.evaluate("navigator.clipboard.readText()") == planner.page.url
+    expect(button).to_have_text("Copy link")
+
+
 def test_an_item_on_a_comps_page_opens_the_planner_with_the_item_selected(comps):
     comps.open_comp("Ember Cinder")
 
@@ -457,10 +482,11 @@ def test_the_address_opens_the_board_elsewhere_and_undo_brings_the_readers_own_b
     expect_board(planner, ["Reef"])
 
 
-def test_an_address_with_no_unit_of_this_set_leaves_the_board_alone(planner):
+@pytest.mark.parametrize("stranger", ["Stranger", "constructor"])
+def test_an_address_with_no_unit_of_this_set_leaves_the_board_alone(planner, stranger):
     add(planner, "Moss")
 
-    planner.page.goto(f"{planner.address}/?view=planner&u=03.Stranger.2&u=99.Cinder.2")
+    planner.page.goto(f"{planner.address}/?view=planner&u=03.{stranger}.2&u=99.Cinder.2")
 
     expect_board(planner, ["Moss"])
     expect(planner.page.locator("#undo-plan")).to_be_disabled()

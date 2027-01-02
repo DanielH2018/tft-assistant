@@ -27,6 +27,17 @@ def test_enter_presses_what_a_click_works_on_and_keeps_the_focus_there(app):
         expect(unit).to_be_focused()
 
 
+def test_enter_opens_the_comp_a_pivot_leads_to(app):
+    app.open_comp("Ember Cinder")
+    pivot = app.section("Key units").locator(".pivot", has_text="Brindle").first
+    expect(pivot).to_have_attribute("tabindex", "0")
+
+    pivot.focus()
+    app.page.keyboard.press("Enter")
+
+    expect(app.detail.locator("h1")).to_contain_text("Grove Brindle")
+
+
 def test_a_tab_opens_where_the_reader_left_it_and_not_where_the_last_tab_was(app):
     app.page.set_viewport_size({"width": 1300, "height": 300})
     app.detail.evaluate("pane => pane.scrollTo(0, 150)")

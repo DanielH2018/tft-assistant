@@ -60,6 +60,10 @@ function decodeBoards(buffer) {
   return { count, units, items, traits, placement, level, usual, unitsAt, unit, stars, itemsAt, item, traitsAt, trait };
 }
 
+// Lets a file that did not load be asked for again.
+export function retryBoards() {
+  if (explored.get(snap().explorer) === "failed") explored.delete(snap().explorer);
+}
 export function loadExplorer() {
   const path = snap().explorer;
   if (!path || explored.has(path)) return;
