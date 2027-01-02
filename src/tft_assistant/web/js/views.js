@@ -8,6 +8,7 @@ import { retryBoards } from "js/explorer-boards.js";
 import { settleHolders } from "js/explorer-holders.js";
 import { hoursAgo } from "js/figures.js";
 import { filterKeys, renderFilters } from "js/filter-box.js";
+import { renderGame } from "js/game-view.js";
 import { capitalised, el, esc, pct } from "js/html.js";
 import { renderItems } from "js/items.js";
 import { keep, keptText } from "js/kept.js";
@@ -51,7 +52,7 @@ export function setView(view) {
 
 export function startViews() {
   state.view = readAddress() || state.view;
-  el("selection").innerHTML = SNAPSHOTS.map((s, index) => `<option value="${index}">${esc(s.label)}</option>`).join("");
+  el("selection").innerHTML = SNAPSHOTS.map((s, index) => `<option value="${index}" ${index === state.snapshot ? "selected" : ""}>${esc(s.label)}</option>`).join("");
   el("selection").addEventListener("change", (event) => {
     state.snapshot = Number(event.target.value);
     // The other patch can lack what a filter names, or give an item another holder.
@@ -87,6 +88,6 @@ export function render() {
   // filter finds no other.
   const comps = visibleComps();
   if (!comps.some((comp) => comp.id === state.comp)) state.comp = (comps.find(isListed) || comps[0])?.id ?? null;
-  const views = { items: renderItems, planner: renderPlanner, explorer: renderExplorer, tables: renderTables };
+  const views = { game: renderGame, items: renderItems, planner: renderPlanner, explorer: renderExplorer, tables: renderTables };
   (views[state.view] || renderComps)();
 }

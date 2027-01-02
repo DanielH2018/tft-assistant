@@ -2,6 +2,7 @@
 // "/" goes to the open tab's search box, and 1 to 5 open the tabs.
 
 import { el, redraw } from "js/html.js";
+import { state } from "js/state.js";
 
 // What a click works on that is no button. A thing drawn later is marked as it appears.
 const PRESSED = `#comps li[data-id], #augments li, #slams :is([data-component], .slam, tbody tr), .explore-table tbody tr:not(.none), .to-filter,
@@ -33,6 +34,6 @@ export function startKeys() {
       if (!box) return;
       event.preventDefault();
       box.focus();
-    } else el("tabs").children[Number(event.key) - 1]?.click();
+    } else if (state.view !== "game") el("tabs").children[Number(event.key) - 1]?.click();
   });
 }
