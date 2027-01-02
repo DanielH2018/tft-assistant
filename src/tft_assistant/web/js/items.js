@@ -28,8 +28,8 @@ function slamGridHtml() {
   for (const comp of strong) {
     for (const [item, holder] of builtBy(comp)) users.set(item, [...(users.get(item) || []), [comp, holder]]);
   }
-  const made = new Map(Object.entries(s.recipes || {}).map(([item, parts]) => [[...parts].sort().join("+"), item]));
-  const components = s.components || [];
+  const made = new Map(Object.entries(s.recipes).map(([item, parts]) => [[...parts].sort().join("+"), item]));
+  const { components } = s;
   const cell = (first, second) => {
     const item = made.get([first, second].sort().join("+"));
     const lit = first === state.component || second === state.component ? "lit" : "";
@@ -76,7 +76,7 @@ const STAT_COLUMNS = [
 ];
 Object.assign(state, { statKind: "craftable", emblemCraft: null, statSort: "avg", statAscending: false, itemSearch: "" });
 function itemStatsHtml() {
-  const stats = snap().item_stats || [];
+  const stats = snap().item_stats;
   if (!stats.length) return "";
   const button = (attribute, value, label, on) => `<button ${attribute}="${value === null ? "" : value}" class="${on ? "on" : ""}">${label}</button>`;
   const search = `<input id="item-search" type="search" placeholder="search items" autocomplete="off" value="${esc(state.itemSearch)}">`;

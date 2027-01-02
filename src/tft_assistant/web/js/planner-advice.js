@@ -133,7 +133,7 @@ export function suggestions(units, emblems, items, context, kit = {}) {
   for (const item of items) {
     for (const group of snap().item_groups) {
       for (const id of group.units) {
-        const held = (group.held || {})[id];
+        const held = group.held[id];
         if (held && held.items[item]) add(id, held.items[item][0], `Holds ${itemName(item)} on ${pct(held.items[item][0])} of its itemised boards, placing ${held.items[item][1].toFixed(2)}.`);
       }
     }
@@ -198,7 +198,7 @@ export function suggestedGroups(units, items, context) {
     ].filter(Boolean);
     push({ add, comp, note: note.join(" · "), why: add.length ? `The rest of the core of ${nameOf(comp)}.` : "" });
     // One whole board a comp, its most played, for the closest comps, where the real boards leave room for it.
-    const sub = index < WHOLE_BOARDS && (comp.subcomps || [])[0];
+    const sub = index < WHOLE_BOARDS && comp.subcomps[0];
     const whole = sub ? adding([...missing, ...sub.units]) : [];
     if (whole.length > add.length && (!context || whole.length <= context.room)) {
       push({ add: whole, comp, note: "a whole board", why: `The core of ${nameOf(comp)} with the units on ${pct(sub.share)} of its full boards, which place ${sub.avg_placement.toFixed(2)}.` });
@@ -212,7 +212,7 @@ export function suggestedGroups(units, items, context) {
 // key units or holds one of the comp's priority items.
 const ROLE_ORDER = ["Main carry", "Carry", "Main tank", "Holds items"];
 export function unitAdvice(id) {
-  const group = snap().item_groups.find((candidate) => candidate.held && candidate.units.includes(id));
+  const group = snap().item_groups.find((candidate) => candidate.units.includes(id));
   const items = group
     ? Object.entries(group.held[id].items)
         .map(([item, [share, avg]]) => [item, share, avg])

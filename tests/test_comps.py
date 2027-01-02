@@ -224,14 +224,14 @@ def test_flex_units_played_together_are_a_package_and_packages_never_played_toge
     assert comp_a.flex == (
         FlexSlot(
             (
-                FlexPackage(("X1", "X2"), 0.6, 2.0, 1.0, 10 / 60),
-                FlexPackage(("Y1", "Y2"), 0.4, 6.0, 0.0, 0.0),
+                FlexPackage(("X1", "X2"), 0.6, 2.0),
+                FlexPackage(("Y1", "Y2"), 0.4, 6.0),
             )
         ),
     )
     assert comp_b.flex == (
-        FlexSlot((FlexPackage(("Z1",), 0.5, 4.0, 1.0, 0.0),)),
-        FlexSlot((FlexPackage(("Z2",), 0.5, 4.0, 1.0, 0.0),)),
+        FlexSlot((FlexPackage(("Z1",), 0.5, 4.0),)),
+        FlexSlot((FlexPackage(("Z2",), 0.5, 4.0),)),
     )
 
 
@@ -346,13 +346,10 @@ def test_the_two_components_a_comp_uses_least_list_the_items_its_boards_build_wi
     comp_a, comp_b = report.comps
 
     assert [dataclasses.astuple(spare) for spare in comp_b.spare] == [
-        ("Belt", pytest.approx(1 / 12), ("Cape",)),
-        ("Bow", pytest.approx(2 / 12), ("Whisper",)),
+        ("Belt", ("Cape",)),
+        ("Bow", ("Whisper",)),
     ]
-    assert [(spare.component, spare.share) for spare in comp_a.spare] == [
-        ("Bow", 0.1875),
-        ("Sword", 0.3125),
-    ]
+    assert [spare.component for spare in comp_a.spare] == ["Bow", "Sword"]
 
 
 def test_a_component_that_mostly_builds_emblems_is_never_one_of_the_least_used(

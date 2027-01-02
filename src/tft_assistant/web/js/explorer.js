@@ -203,7 +203,7 @@ export function renderExplorer() {
   // The kind buttons of the Items tab's stats. An item too rare for a row there is under "Other".
   const itemOf = (key) => key.slice(key.indexOf("|") + 1);
   const holderOf = (key) => key.slice(0, key.indexOf("|"));
-  const kindOf = new Map((s.item_stats || []).map((stat) => [stat.item, stat.kind]));
+  const kindOf = new Map(s.item_stats.map((stat) => [stat.item, stat.kind]));
   const ofKind = new Map([...items].filter(([key]) => state.exploreKind === null || (kindOf.get(itemOf(key)) || "other") === state.exploreKind));
   const kindButtons = `<span class="stat-kinds">${KINDS.map(([kind, label]) => `<button data-explore-kind="${kind || ""}" class="${kind === state.exploreKind ? "on" : ""}">${label}</button>`).join("")}</span>`;
   const unitTable = state.exploreSplit

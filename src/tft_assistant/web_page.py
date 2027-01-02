@@ -19,6 +19,9 @@ PAGE = "index.html"
 PAGE_BROTLI = "index.html.br"
 """The page compressed as far as Brotli goes, which takes seconds: too long to do for each reader."""
 
+SCHEMA = 4
+"""The number of the shape that the snapshots of a page have, which the page's scripts and the scout read."""
+
 _SNAPSHOTS_OPEN = '<script id="snapshots" type="application/json">'
 
 
@@ -88,13 +91,20 @@ def snapshots_of(page: str) -> str:
     tag ends it.
 
     Raises:
-        ValueError: the page holds no snapshots, so `tft build` did not write it.
+        ValueError: the page holds no snapshots, so `tft build` did not write it, or a release whose
+            snapshots have another shape did.
     """
     start = page.find(_SNAPSHOTS_OPEN)
     if start < 0:
         raise ValueError("the page holds no snapshots, so `tft build` did not write it")
     start += len(_SNAPSHOTS_OPEN)
-    return page[start : page.index("</script>", start)]
+    data = page[start : page.index("</script>", start)]
+    for snapshot in json.loads(data):
+        if snapshot.get("schema") != SCHEMA:
+            raise ValueError(
+                f"release {snapshot.get('version')} built the page, and its snapshots have another shape than this release reads"
+            )
+    return data
 
 
 def build_site(snapshots: Sequence[dict[str, Any]], out_dir: Path) -> Path:

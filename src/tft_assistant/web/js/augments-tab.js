@@ -26,7 +26,7 @@ const drafts = new Map();
 // comps of the traits the data ties it to.
 export function renderAugments() {
   showTip(null);
-  const all = Object.keys(snap().augments || {});
+  const all = Object.keys(snap().augments);
   const users = new Map();
   for (const comp of snap().comps) for (const id of augmentsOf(comp)) users.set(id, [...(users.get(id) || []), comp]);
   const listed = all.filter(augmentPasses);

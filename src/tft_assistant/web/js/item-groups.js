@@ -83,7 +83,7 @@ state.itemsByGroup = Boolean(localStorage.getItem(BY_GROUP));
 const BEST_ITEMS = 3;
 // Each unit once, as [unit, what it holds over all its builds]. A unit after "also" is in the group
 // of its own builds too.
-const heldByUnit = () => snap().item_groups.flatMap((group) => group.units.filter((id) => (group.held || {})[id]).map((id) => [id, group.held[id]]));
+const heldByUnit = () => snap().item_groups.flatMap((group) => group.units.filter((id) => group.held[id]).map((id) => [id, group.held[id]]));
 function bestItemsHtml(phrases) {
   const byCost = new Map();
   for (const [id, held] of heldByUnit()) {
@@ -120,7 +120,7 @@ export function itemGroupsHtml() {
   }
   const named = (id) => (s.items[id] || { name: id }).name;
   const picked = state.items;
-  const heldBy = (group, id) => (group.held || {})[id];
+  const heldBy = (group, id) => group.held[id];
   // What a unit holds of the picked items, as [item, share of its boards, placement with it].
   const matches = (group, id) => picked.map((item) => [item, ...((heldBy(group, id) || { items: {} }).items[item] || [])]).filter((match) => match.length > 1);
   // What the picked items do to a unit's placement: its placement with the item less its own average.
@@ -134,7 +134,7 @@ export function itemGroupsHtml() {
     const held = heldBy(group, id);
     const comp = carried.get(id);
     const note = [
-      held && `Average placement ${held.avg.toFixed(2)} over ${held.boards.toLocaleString()} boards where it ${(group.also || []).includes(id) ? "builds this group's way" : "holds items"}.`,
+      held && `Average placement ${held.avg.toFixed(2)} over ${held.boards.toLocaleString()} boards where it ${group.also.includes(id) ? "builds this group's way" : "holds items"}.`,
       comp && `Carries ${nameOf(comp)}.`,
       "Click to list the comps that field it.",
     ]
@@ -158,7 +158,7 @@ export function itemGroupsHtml() {
   };
   const phrases = groupPhrases();
   // A group's own units, then the units of another group that build its way on some of their boards.
-  const listed = (group, units = [...group.units, ...(group.also || [])]) =>
+  const listed = (group, units = [...group.units, ...group.also]) =>
     units.filter((id) => phrases.every((phrase) => unitPasses(id, phrase)) && (!picked.length || matches(group, id).length));
   const groups = [...s.item_groups]
     .filter((group) => listed(group).length)
@@ -168,7 +168,7 @@ export function itemGroupsHtml() {
         .map((item) => `<span class="to-filter ${picked.includes(item) ? "picked" : ""}" data-filter="${esc(named(item))}">${itemIcon(item, { note: "Click to list the comps that build it." })}</span>`)
         .join("")}</div></div>
       <div class="group-units">${listed(group, group.units).sort(order(group)).map(picked.length ? card(group) : tile(group)).join("")}${
-        listed(group, group.also || []).length
+        listed(group, group.also).length
           ? `<span class="note also-label" ${tipOf("Units of another group that build this way on a fifth of their itemised boards or more.", "Each is counted here over those boards only.")}>also</span>${listed(group, group.also).sort(order(group)).map(picked.length ? card(group) : tile(group)).join("")}`
           : ""
       }</div>

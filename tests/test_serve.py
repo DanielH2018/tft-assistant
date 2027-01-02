@@ -10,6 +10,7 @@ import pytest
 from tft_assistant import web_page
 from tft_assistant.edits import Edits
 from tft_assistant.serve import dev_server, server
+from tft_assistant.web_page import SCHEMA
 
 COMP = "0123456789"
 
@@ -114,9 +115,15 @@ def test_a_client_that_hangs_up_mid_answer_costs_one_log_line_and_no_traceback(
     assert httpx.get(f"{site}/api/health").status_code == 200
 
 
+def told(text, *seen):
+    """A field of a PUT: its new text, and the texts the page has seen of it."""
+    return {"text": text, "seen": list(seen)}
+
+
 def test_edits_put_on_a_comp_are_read_back_with_its_set_and_no_other(site):
     put = httpx.put(
-        f"{site}/api/edits/19/{COMP}", json={"name": "Reroll A", "notes": "roll at 8"}
+        f"{site}/api/edits/19/{COMP}",
+        json={"name": told("Reroll A", ""), "notes": told("roll at 8", "")},
     )
 
     assert put.status_code == 204
@@ -127,20 +134,17 @@ def test_edits_put_on_a_comp_are_read_back_with_its_set_and_no_other(site):
 
 
 def test_an_empty_note_removes_the_edit(site):
-    httpx.put(f"{site}/api/edits/19/{COMP}", json={"notes": "roll at 8"})
+    edit = f"{site}/api/edits/19/{COMP}"
+    httpx.put(edit, json={"notes": told("roll at 8", "")})
 
-    httpx.put(f"{site}/api/edits/19/{COMP}", json={"notes": ""})
+    httpx.put(edit, json={"notes": told("", "roll at 8")})
 
     assert httpx.get(f"{site}/api/edits/19").json() == {}
 
 
-def told(text, *seen):
-    return {"text": text, "seen": list(seen)}
-
-
 def test_a_put_writes_over_a_text_the_page_has_seen_or_its_own_and_over_no_other(site):
     edit = f"{site}/api/edits/19/{COMP}"
-    httpx.put(edit, json={"name": "Theirs", "notes": "roll at 8"})
+    httpx.put(edit, json={"name": told("Theirs", ""), "notes": told("roll at 8", "")})
 
     refused = httpx.put(
         edit, json={"name": told("Mine", ""), "notes": told("", "roll at 8")}
@@ -184,21 +188,23 @@ def test_of_the_pages_that_save_over_one_text_at_the_same_instant_one_wins(site)
 @pytest.mark.parametrize(
     ("path", "sent", "status"),
     [
-        (f"/api/edits/19/{COMP}", {"json": {"rank": "S"}}, 400),
-        (f"/api/edits/19/{COMP}", {"json": {"notes": "x" * 4001}}, 400),
+        (f"/api/edits/19/{COMP}", {"json": {"rank": told("S", "")}}, 400),
+        (f"/api/edits/19/{COMP}", {"json": {"notes": told("x" * 4001, "")}}, 400),
         (f"/api/edits/19/{COMP}", {"json": ["notes"]}, 400),
+        (f"/api/edits/19/{COMP}", {"json": {"notes": "x"}}, 400),
         (f"/api/edits/19/{COMP}", {"json": {"notes": {"text": "x", "seen": "x"}}}, 400),
         (
             f"/api/edits/19/{COMP}",
             {"content": "notes=x", "headers": {"Content-Type": "text/plain"}},
             415,
         ),
-        ("/api/edits/19/not-a-comp-id", {"json": {"notes": "x"}}, 404),
+        ("/api/edits/19/not-a-comp-id", {"json": {"notes": told("x", "")}}, 404),
     ],
     ids=[
         "unknown field",
         "too long",
         "not an object",
+        "no texts seen",
         "seen is no list",
         "not json",
         "not a comp id",
@@ -277,7 +283,7 @@ def web(tmp_path, monkeypatch):
 def dev(tmp_path, web, running):
     """The address of a dev server over a source server, whose site was built from one snapshot."""
     web_page.build_site(
-        [{"label": "Patch 19.1", "note": "</script> stays in the data"}],
+        [{"schema": SCHEMA, "version": "0.1", "note": "</script> stays in the data"}],
         tmp_path / "site",
     )
     (tmp_path / "site" / "icons").mkdir()
@@ -295,6 +301,16 @@ def test_the_dev_page_shows_an_edit_to_the_page_files_on_the_next_load(dev, web)
 
     assert "draw(1);" in before and "draw(2);" in after
     assert '"note":"<\\/script> stays in the data"' in after
+
+
+def test_the_dev_server_shows_no_page_whose_snapshots_have_another_shape(dev, tmp_path):
+    address, _ = dev
+    web_page.build_site([{"schema": SCHEMA - 1, "version": "0.1"}], tmp_path / "site")
+
+    refused = httpx.get(f"{address}/")
+
+    assert refused.status_code == 502
+    assert "release 0.1 built the page" in refused.text
 
 
 def test_the_dev_server_passes_the_source_files_through(dev):
@@ -323,7 +339,7 @@ def test_the_dev_server_refuses_a_target_that_is_not_a_path(dev):
 def test_notes_written_on_the_dev_page_never_reach_the_source(dev):
     address, source = dev
 
-    httpx.put(f"{address}/api/edits/19/{COMP}", json={"notes": "only a test"})
+    httpx.put(f"{address}/api/edits/19/{COMP}", json={"notes": told("only a test", "")})
 
     assert httpx.get(f"{address}/api/edits/19").json() == {
         COMP: {"notes": "only a test"}

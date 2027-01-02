@@ -28,7 +28,7 @@ function emblemItems() {
   return [...found].sort((a, b) => traitName(a[0]).localeCompare(traitName(b[0])));
 }
 // The items the planner offers: the craftable ones the item stats list, most held first.
-export const offeredItems = () => (snap().item_stats || []).filter((stat) => stat.kind === "craftable").map((stat) => stat.item);
+export const offeredItems = () => snap().item_stats.filter((stat) => stat.kind === "craftable").map((stat) => stat.item);
 
 // The unit whose star level and items the reader is setting, or null.
 state.plannedUnit = null;

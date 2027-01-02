@@ -259,8 +259,6 @@ class SpareComponent:
     """One of the components a comp uses least, and the items its boards most often put it into."""
 
     component: str
-    share: float
-    """The component's share of all the components in the comp's finished items."""
     uses: tuple[str, ...]
 
 
@@ -301,9 +299,7 @@ def spare_components(
         for component in static.items[item].components:
             used[component] += count
     spare: list[SpareComponent] = []
-    for component, count in sorted(
-        used.items(), key=lambda entry: (entry[1], entry[0])
-    ):
+    for component in sorted(used, key=lambda part: (used[part], part)):
         uses = [
             item
             for item, held in built.most_common()
@@ -311,11 +307,7 @@ def spare_components(
             and held / len(members) >= _SPARE_USE_FLOOR
         ]
         if uses and component not in emblem_makers and len(spare) < _SPARE_COMPONENTS:
-            spare.append(
-                SpareComponent(
-                    component, count / used.total(), tuple(uses[:_SPARE_USES])
-                )
-            )
+            spare.append(SpareComponent(component, tuple(uses[:_SPARE_USES])))
     return tuple(spare)
 
 

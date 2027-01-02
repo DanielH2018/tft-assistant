@@ -281,8 +281,13 @@ class App:
 
     def edit_elsewhere(self, comp: str, /, **fields: str) -> None:
         """Saves fields of a comp's edit as a page open on another device does."""
+        held = self.stored(comp)
+        sent = {
+            field: {"text": text, "seen": [held.get(field, "")]}
+            for field, text in fields.items()
+        }
         assert self.page.request.put(
-            f"{self.address}/api/edits/99/{self.comp(comp)['id']}", data=fields
+            f"{self.address}/api/edits/99/{self.comp(comp)['id']}", data=sent
         ).ok
 
     def stored(self, name: str) -> dict:

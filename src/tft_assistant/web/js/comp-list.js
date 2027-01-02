@@ -59,7 +59,6 @@ export const isListed = (comp) => state.lowPlay || comp.share >= LOW_PLAY;
 // leaves at the comp's level. The snapshot lists the commonest, most played first. Two subcomps
 // of a comp can share boards, since a board can field more units than the level. A subcomp is part
 // of what the comp is, so it counts full boards alone.
-const subcompsOf = (comp) => comp.subcomps || [];
 const isExpanded = (comp) => state.expandAll !== state.flipped.has(comp.id);
 function subcompRow(comp, sub) {
   const names = sub.units.map((id) => unitOf(id).name).join(", ");
@@ -100,9 +99,8 @@ export function renderComps() {
   el("expand-all").checked = state.expandAll;
   const low = comps.filter((comp) => comp.share < LOW_PLAY).length;
   el("low-play-label").textContent = `Show low play rate comps${low ? ` (${low})` : ""}`;
-  const rule = fullBoardRule();
-  el("subcomp-note").textContent = rule && `A comp's averages and rates count every board. Those of its subcomps count only full boards: ${rule}.`;
-  el("subcomp-note").hidden = !comps.some((comp) => isListed(comp) && isExpanded(comp) && subcompsOf(comp).length);
+  el("subcomp-note").textContent = `A comp's averages and rates count every board. Those of its subcomps count only full boards: ${fullBoardRule()}.`;
+  el("subcomp-note").hidden = !comps.some((comp) => isListed(comp) && isExpanded(comp) && comp.subcomps.length);
   const listed = comps.filter(isListed);
   // The list's own words where it has no row: what the filters found, and how to get a row back.
   const none = low
@@ -112,7 +110,7 @@ export function renderComps() {
     .map(
       (comp) => `<li data-id="${comp.id}" class="comp-row ${comp.id === state.comp ? "selected" : ""}">
         <span class="c-tier"><span class="tier t${comp.tier}">${comp.tier}</span></span>
-        <span class="c-name">${subcompsOf(comp).length ? `<button class="expand" data-expand="${comp.id}" title="${isExpanded(comp) ? "Hide" : "List"} its subcomps">${isExpanded(comp) ? "▾" : "▸"}</button>` : `<span class="no-subs"></span>`}${esc(nameOf(comp))}</span>
+        <span class="c-name">${comp.subcomps.length ? `<button class="expand" data-expand="${comp.id}" title="${isExpanded(comp) ? "Hide" : "List"} its subcomps">${isExpanded(comp) ? "▾" : "▸"}</button>` : `<span class="no-subs"></span>`}${esc(nameOf(comp))}</span>
         <span class="c-level">${comp.roll_level}</span>
         <span class="c-core">${comp.core.map((id) => unitTile(id, "s", { threeStar: comp.three_stars.includes(id) })).join("")}</span>
         <span class="c-carry">${carryHtml(comp)}</span>
@@ -122,7 +120,7 @@ export function renderComps() {
         <span class="c-win num">${pct(comp.win_rate)}</span>
         <span class="c-play num">${(comp.share * 100).toFixed(1)}%</span>
         ${trendCell(comp)}
-      </li>${isExpanded(comp) ? subcompsOf(comp).map((sub) => subcompRow(comp, sub)).join("") : ""}`,
+      </li>${isExpanded(comp) ? comp.subcomps.map((sub) => subcompRow(comp, sub)).join("") : ""}`,
     )
     .join("") || `<li class="none">${none}</li>`;
   renderDetail();

@@ -8,16 +8,15 @@ from conftest import A_CORE
 
 from tft_assistant.comp_guides import Guide
 from tft_assistant.boards import Board, BoardUnit
-from tft_assistant.web_page import build_site
+from tft_assistant.web_page import SCHEMA, build_site
 from tft_assistant.comp_ids import CompIds
 from tft_assistant.comps import find_comps
 from tft_assistant.snapshot import (
-    SCHEMA,
     below_master,
     build_snapshot,
+    buyable_units,
     components_in_order,
 )
-from tft_assistant.snapshot import roster as buyable
 from tft_assistant.static_data import Augment, Item, StaticData, Unit
 from tft_assistant.store import Selection
 
@@ -59,7 +58,7 @@ def test_a_snapshot_states_its_selection_and_its_sample(snapshot):
         "until": None,
         "platforms": [],
     }
-    assert snapshot["unclassified"] == pytest.approx(20 / 210)
+    assert snapshot["unclassified"] == 0.0952
     assert snapshot == json.loads(json.dumps(snapshot))
 
 
@@ -117,7 +116,7 @@ def test_a_comps_tier_reads_the_average_of_every_board_and_not_of_the_full_ones(
 
     assert (comp_b["full_avg"], comp_b["avg_placement"], comp_b["tier"]) == (
         4.0,
-        pytest.approx(400 / 90),
+        4.4444,
         "B",
     )
 
@@ -230,6 +229,7 @@ def test_every_unit_item_and_trait_a_comp_names_is_in_the_lookup_tables(snapshot
         "playable": True,
         "icon": "https://icons.test/A1.png",
         "planner_code": None,
+        "buyable": True,
         "row": 0,
         "ability": "",
     }
@@ -502,8 +502,8 @@ def test_the_planner_offers_the_listed_playable_units_or_every_playable_unit_of_
         units["Solo"] = Unit("Solo", "Solo", 1, (), 1.0, None, in_shop=True)
         return StaticData(units, {}, {})
 
-    assert buyable(static({"Ahri": 7, "Dummy": 9})) == ["Ahri"]
-    assert buyable(static({})) == ["Ahri", "Solo", "Vi"]
+    assert buyable_units(static({"Ahri": 7, "Dummy": 9})) == {"Ahri"}
+    assert buyable_units(static({})) == {"Ahri", "Solo", "Vi"}
 
 
 def test_without_range_or_role_the_units_the_boards_build_as_tanks_stand_in_front(

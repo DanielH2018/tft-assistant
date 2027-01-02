@@ -69,7 +69,7 @@ function completable() {
     }),
     items: () => ({ unit: grouped, trait: grouped.flatMap((id) => unitOf(id).traits) }),
     tables: () => ({ augment: Object.keys(s.augments), trait: Object.values(s.augments).flatMap((augment) => augment.traits) }),
-    explorer: () => ({ unit: Object.keys(explorableUnits()), trait: Object.keys(s.traits), item: (s.item_stats || []).map((stat) => stat.item) }),
+    explorer: () => ({ unit: Object.keys(explorableUnits()), trait: Object.keys(s.traits), item: s.item_stats.map((stat) => stat.item) }),
   }[state.view];
   if (!ids) return [];
   const found = new Map();

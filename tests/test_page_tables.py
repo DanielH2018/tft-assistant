@@ -83,14 +83,6 @@ def test_an_augment_odds_cell_has_the_colour_of_its_tier(app):
     ]
 
 
-def test_a_browser_that_was_left_on_the_augments_tab_opens_the_augments(app):
-    app.page.evaluate("() => localStorage.setItem('tft-assistant.view', 'augments')")
-    app.load()
-
-    expect(app.page.locator("#tabs .on")).to_have_text("Tables")
-    expect(app.page.locator("#augments li").first).to_be_visible()
-
-
 def test_a_page_built_without_tables_opens_the_augments(app):
     app.page.evaluate("() => localStorage.setItem('tft-assistant.view', 'tables')")
     app.page.route(

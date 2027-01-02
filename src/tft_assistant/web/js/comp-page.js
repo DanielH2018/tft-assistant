@@ -174,9 +174,7 @@ function detailHtml(comp) {
     )
     .join("");
   const specials = specialRows ? `<div class="specials">${["Item", "On", "With", "In", "Out"].map((label) => `<span class="special-label">${label}</span>`).join("")}${specialRows}</div>` : "";
-  const boardsNote = fullBoardRule()
-    ? `<span class="info" id="full-boards" tabindex="0" ${tipOf(`The tier and these figures count every board. The style, and everything else read from the comp's boards, comes from its ${full.boards.toLocaleString()} full boards: ${fullBoardRule()}. Those place ${full.avg.toFixed(2)} on average.`, "Most of the other boards lose. They say how the comp does, not what it is.")}>i</span>`
-    : "";
+  const boardsNote = `<span class="info" id="full-boards" tabindex="0" ${tipOf(`The tier and these figures count every board. The style, and everything else read from the comp's boards, comes from its ${full.boards.toLocaleString()} full boards: ${fullBoardRule()}. Those place ${full.avg.toFixed(2)} on average.`, "Most of the other boards lose. They say how the comp does, not what it is.")}>i</span>`;
   return `<div id="sheet">
     <header><div class="title">${MAXIMIZE}<h1><span class="tier t${comp.tier}">${comp.tier}</span>${nameHtml(comp)}</h1>${nameStateHtml(comp)}
       ${hasTeamCodes() ? `<button id="copy-team" ${tipOf(teamCode(comp), `${teamNote}: the core and the picked flex units`)}>Copy team code</button>` : ""}

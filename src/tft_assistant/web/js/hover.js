@@ -106,7 +106,7 @@ function drawItem(marked, item) {
     parts.push(made("div", "tip-block"));
     parts[parts.length - 1].append(...tinted(item.desc));
   }
-  const recipe = (snap().recipes || {})[marked.dataset.item] || [];
+  const recipe = snap().recipes[marked.dataset.item] || [];
   if (recipe.length) {
     const row = made("div", "tip-recipe");
     recipe.forEach((part, index) => row.append(...(index ? [made("b", "", "+")] : []), picture((snap().items[part] || {}).icon, "item-icon")));

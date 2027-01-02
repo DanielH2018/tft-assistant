@@ -15,13 +15,12 @@ import { renderPlanner } from "js/planner.js";
 import { snap, SNAPSHOTS, state } from "js/state.js";
 import { openTables, renderTables } from "js/tables-tab.js";
 
-// The browser keeps the open view across a reload, and what the Tables tab shows. The augments had a
-// tab of their own up to 0.2.64, so a browser may still hold its name.
+// The browser keeps the open view across a reload, and what the Tables tab shows.
 const VIEW = "tft-assistant.view";
 const TABLES = "tft-assistant.tables";
 const lastView = localStorage.getItem(VIEW);
-state.tables = lastView === "augments" ? "augments" : localStorage.getItem(TABLES);
-state.view = lastView === "augments" ? "tables" : ["items", "planner", "explorer", "tables"].includes(lastView) ? lastView : "comps";
+state.tables = localStorage.getItem(TABLES);
+state.view = ["items", "planner", "explorer", "tables"].includes(lastView) ? lastView : "comps";
 // Shows one comp on the comps view. The list's filters go when they would leave the comp out,
 // because the list opens its first comp in place of one it does not hold.
 function openComp(id) {

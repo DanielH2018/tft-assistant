@@ -71,9 +71,8 @@ def _records(node: object) -> Iterator[dict[str, Any]]:
 
 
 def _dated(content: bytes) -> tuple[tuple[str, datetime], ...]:
-    # A copy kept by a release before 0.2.64 has a third column.
     return tuple(
-        (name, datetime.fromisoformat(out)) for name, out, *_ in json.loads(content)
+        (name, datetime.fromisoformat(out)) for name, out in json.loads(content)
     )
 
 

@@ -17,7 +17,7 @@ function proposedPlan(comp) {
   const guide = comp.guide || { priority: [], stages: [] };
   return [
     ["guide-tips", guide.tip],
-    ...(guide.stages || []).map(([stage, advice]) => [`guide-${stage.toLowerCase().replace(/\W+/g, "-")}`, `${stage}: ${advice}`]),
+    ...guide.stages.map(([stage, advice]) => [`guide-${stage.toLowerCase().replace(/\W+/g, "-")}`, `${stage}: ${advice}`]),
     ["guide-augments", guide.priority.length && `Take ${guide.priority.join(", then ")} augments.`],
     ["take", comp.take.length && `Take ${comp.take.map((id) => (snap().items[id] || { name: id }).name).join(", ")} first.`],
     ["holders", holders.length && `Until ${unitOf(carry).name} arrives, ${names(holders)} can hold its items.`],

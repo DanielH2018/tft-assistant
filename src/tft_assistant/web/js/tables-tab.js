@@ -12,7 +12,7 @@ import { itemIcon, unitTile } from "js/tiles.js";
 import { setView } from "js/views.js";
 
 const KINDS = { game: "Game", traits: "Trait rewards", augments: "Augments" };
-const tablesOf = (kind) => (snap().tables || []).filter((table) => table.group === kind);
+const tablesOf = (kind) => snap().tables.filter((table) => table.group === kind);
 const offered = () => Object.keys(KINDS).filter((kind) => kind === "augments" || tablesOf(kind).length);
 // What the tab shows: what the reader opened last, or the first kind a build has.
 export const openTables = () => (offered().includes(state.tables) ? state.tables : offered()[0]);
