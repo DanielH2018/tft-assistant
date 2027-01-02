@@ -47,7 +47,7 @@ function ownPlan(comp) {
 
 // The plan's lines in order: the reader's own, then each derived line they left in, in their
 // words where they reworded it. A line's key says which it is: `own:2` or a derived line's kind.
-export function planLines(comp) {
+function planLines(comp) {
   const mine = ownPlan(comp);
   const own = mine.own.map((text, at) => ({ key: `own:${at}`, text }));
   const derived = proposedPlan(comp)

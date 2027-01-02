@@ -85,7 +85,7 @@ function tankOf(comp) {
 // tank holder, built around the final board's units and then around traits. Two lines that start
 // with the same units are one line. A comp with one such line gets more, each built without the
 // units the lines before it start with.
-export function earlyLines(comp) {
+function earlyLines(comp) {
   const damages = earlyHolders(comp, comp.carries[0]).slice(0, HOLDER_CHOICES);
   const tanks = earlyHolders(comp, tankOf(comp)).slice(0, HOLDER_CHOICES);
   const lines = [];
@@ -111,13 +111,13 @@ export function earlyLines(comp) {
 export function ownEarly(comp, stage, level) {
   return savedBoards(comp.id).findIndex((board) => board.stage === stage && (board.name === `Level ${level}` || Object.keys(board.units).length === level));
 }
-// The units of an early board, the front row's and then the back row's. `holds` is holder → the key unit whose items it holds.
-export function earlyTiles(units, holds = {}, size = "s") {
-  const tile = (id) => `<span class="${holds[id] ? "early-holder" : ""}">${unitTile(id, size, { note: holds[id] ? `Holds ${unitOf(holds[id]).name}'s items.` : "" })}</span>`;
-  const known = units.filter((id) => snap().units[id]);
-  return `<span class="early-row">${known.filter(isFront).map(tile).join("")}</span><span class="early-row">${known.filter((id) => !isFront(id)).map(tile).join("")}</span>`;
-}
 export function earlyBoardsHtml(comp) {
+  // The front row's units, then the back row's.
+  const tiles = (units, holds = {}) => {
+    const tile = (id) => `<span class="${holds[id] ? "early-holder" : ""}">${unitTile(id, "s", { note: holds[id] ? `Holds ${unitOf(holds[id]).name}'s items.` : "" })}</span>`;
+    const known = units.filter((id) => snap().units[id]);
+    return `<span class="early-row">${known.filter(isFront).map(tile).join("")}</span><span class="early-row">${known.filter((id) => !isFront(id)).map(tile).join("")}</span>`;
+  };
   const lines = earlyLines(comp);
   // A grid for each stage, so a pane too narrow for four levels puts the second stage under the first.
   return EARLY_STAGES.map(([stage, levels]) => {
@@ -125,12 +125,12 @@ export function earlyBoardsHtml(comp) {
     const options = lines.map(
       (line, option) =>
         `<span class="note">${option + 1}</span>` +
-        levels.map((level) => `<div class="early-cell" data-early="${comp.id}:${level}:${option}" ${tipOf("Click to open it in the planner, where you can change it and save it for this comp.")}>${earlyTiles(line.levels[level], line.holds)}</div>`).join(""),
+        levels.map((level) => `<div class="early-cell" data-early="${comp.id}:${level}:${option}" ${tipOf("Click to open it in the planner, where you can change it and save it for this comp.")}>${tiles(line.levels[level], line.holds)}</div>`).join(""),
     );
     const own = levels.map((level) => ownEarly(comp, stage, level));
     const yours = own.some((place) => place >= 0)
       ? `<span class="note">yours</span>` +
-        own.map((place) => (place < 0 ? `<span></span>` : `<div class="early-cell" data-load="${comp.id}:${place}" ${tipOf("Your board. Click to open it in the planner.")}>${earlyTiles(Object.values(savedBoards(comp.id)[place].units))}</div>`)).join("")
+        own.map((place) => (place < 0 ? `<span></span>` : `<div class="early-cell" data-load="${comp.id}:${place}" ${tipOf("Your board. Click to open it in the planner.")}>${tiles(Object.values(savedBoards(comp.id)[place].units))}</div>`)).join("")
       : "";
     return `<div class="early-stage"><span></span>${head}${yours}${options.join("")}</div>`;
   }).join("");
