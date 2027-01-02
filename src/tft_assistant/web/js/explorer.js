@@ -5,23 +5,24 @@ import { boardTest, exploreCondition } from "js/explorer-filters.js";
 import { signed } from "js/figures.js";
 import { keepFilter } from "js/filter-box.js";
 import { showTip } from "js/hover.js";
-import { el, esc, pct, redraw, tipOf } from "js/html.js";
+import { el, esc, infoMark, pct, redraw, tipOf } from "js/html.js";
 import { KINDS } from "js/items.js";
+import { keep, kept } from "js/kept.js";
 import { fitWidth } from "js/layout.js";
 import { itemName, traitName, unitName } from "js/lookups.js";
+import { sortBy } from "js/sorting.js";
 import { snap, state } from "js/state.js";
 import { itemIcon, traitCard, unitTile } from "js/tiles.js";
 
-Object.assign(state, { exploreFilters: [], exploreFilter: "", exploreSort: "play", exploreAscending: false, exploreHolder: true, exploreKind: "craftable" });
+Object.assign(state, { exploreFilters: [], exploreFilter: "", exploreHolder: true, exploreKind: "craftable" });
 // `exploreTable` is the table whose button was clicked, `exploreFloor` the fewest boards a row needs, which the
 // browser keeps, and `exploreWhole` the tables that show every row.
 Object.assign(state, { exploreTable: "units", exploreSplit: false, exploreFind: "", exploreWhole: new Set() });
 const EXPLORE_ROWS = 40;
 const FLOORS = [20, 50, 100, 300, 500, 1000, 3000];
 const FLOOR = 300;
-const KEPT_FLOOR = "tft-assistant.explore-floor";
-const keptFloor = Number(localStorage.getItem(KEPT_FLOOR));
-state.exploreFloor = FLOORS.includes(keptFloor) ? keptFloor : FLOOR;
+const KEPT_FLOOR = "explore-floor";
+state.exploreFloor = FLOORS.find((floor) => floor === kept(KEPT_FLOOR)) ?? FLOOR;
 // No row can reach the minimum when fewer boards than that pass, so every row shows then.
 const isWeak = (total) => total[0] < state.exploreFloor;
 const rowFloor = (total) => (isWeak(total) ? 1 : state.exploreFloor);
@@ -116,12 +117,11 @@ function figuresHtml(all, every, finishes, unread, whose) {
 function exploreTable({ key: table, title, buttons = "", counts, total, name, show, ask }) {
   const floor = rowFloor(total);
   const apart = fromTheRest(total);
-  const order = columnOrder(state.exploreSort, apart);
   const find = table === "stars" ? "" : state.exploreFind.trim().toLowerCase();
   const named = [...counts].filter(([key]) => name(key).toLowerCase().includes(find));
   const kept = named
     .filter(([, row]) => row[0] >= floor)
-    .sort((a, b) => (state.exploreAscending ? -1 : 1) * order(a, b));
+    .sort(columnOrder("explore", apart));
   const cut = !find && !state.exploreWhole.has(table) && kept.length > EXPLORE_ROWS;
   const rows = (cut ? kept.slice(0, EXPLORE_ROWS) : kept).map(
     ([key, row]) => `<tr data-explore="${esc(ask(key))}">
@@ -129,7 +129,7 @@ function exploreTable({ key: table, title, buttons = "", counts, total, name, sh
         ${columnCells(row, total, apart)}</tr>`,
   );
   if (cut) rows.push(`<tr data-explore-whole="${table}"><td colspan="8">Show all ${kept.length} rows</td></tr>`);
-  const head = columnHeadings("data-explore-sort", state.exploreSort, state.exploreAscending, "these boards without it");
+  const head = columnHeadings("data-explore-sort", "explore", "these boards without it");
   const hidden = named.length - kept.length;
   if (hidden) rows.push(`<tr class="none"><td colspan="8">${hidden} ${hidden === 1 ? "row" : "rows"} on fewer than ${floor.toLocaleString()} boards hidden</td></tr>`);
   const none = find ? "No row has that name." : "Nothing here is on these boards.";
@@ -157,7 +157,7 @@ export function renderExplorer() {
   const boards = loadedBoards();
   const conditions = [...state.exploreFilters, state.exploreFilter].map(exploreCondition).filter(Boolean);
   const help = "Click the box and pick a unit, a trait or an item, or type a filter and press Enter. A filter's menus narrow it: a star level, the unit that holds an item, or a trait's count. An item starts on the unit in the filters whose delta with it is best. A typed filter is one of:\na unit: sivir\nan item: infinity edge\na trait, with a count if you want one: elderwood, 4 elderwood\na level: level 8\na unit at a star level: 3 star sivir\na unit that holds an item: sivir: infinity edge\nEvery filter has to pass. A click on a row adds it as a filter, and a click on a column sorts by it.";
-  const shell = (body, above = "") => `<div id="sheet"><header><h1><span class="explore-title">Explorer</span> <span class="info" tabindex="0" ${tipOf(help)}>i</span></h1></header>${above}${body}</div>`;
+  const shell = (body, above = "") => `<div id="sheet"><header><h1><span class="explore-title">Explorer</span> ${infoMark(help)}</h1></header>${above}${body}</div>`;
   const failed = explored.get(s.explorer) === "failed";
   const counts = conditions.length > 0 || state.exploreSplit;
   const lost =
@@ -247,8 +247,7 @@ function exploreClick(event) {
     state.exploreWhole.add(whole.dataset.exploreWhole);
     renderExplorer();
   } else if (sort) {
-    state.exploreAscending = sort.dataset.exploreSort === state.exploreSort && !state.exploreAscending;
-    state.exploreSort = sort.dataset.exploreSort;
+    sortBy("explore", sort.dataset.exploreSort);
     redraw(event.currentTarget, renderExplorer);
   } else if (row && !state.exploreFilters.includes(row.dataset.explore)) {
     state.exploreFind = "";
@@ -266,7 +265,7 @@ export function startExplorer() {
     if (target.id === "explore-split") state.exploreSplit = target.checked;
     else if (target.id === "explore-floor") {
       state.exploreFloor = Number(target.value);
-      localStorage.setItem(KEPT_FLOOR, target.value);
+      keep(KEPT_FLOOR, state.exploreFloor);
     } else return;
     redraw(el("detail"), renderExplorer);
   });

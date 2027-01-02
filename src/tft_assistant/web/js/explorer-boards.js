@@ -6,6 +6,7 @@ import { ADJ_TIP, deltaCell } from "js/figures.js";
 import { renderFilters } from "js/filter-box.js";
 import { pct, tipOf } from "js/html.js";
 import { renderPlanner } from "js/planner.js";
+import { arrowHtml, isSortedBy, turned } from "js/sorting.js";
 import { snap, state } from "js/state.js";
 import { render } from "js/views.js";
 
@@ -137,18 +138,17 @@ const EXPLORE_COLUMNS = [
 // table reads: all of them, or the ones without the row's thing.
 export const fromAll = (total) => (row) => row[1] / row[0] - total[1] / total[0];
 export const fromTheRest = (total) => (row) => (total[0] > row[0] ? row[1] / row[0] - (total[1] - row[1]) / (total[0] - row[0]) : 0);
-// How two rows of a table sort by a column. `apart` gives a row's delta.
-export function columnOrder(column, apart) {
-  const [, , order] = EXPLORE_COLUMNS.find(([key]) => key === column);
-  return (a, b) => order(a, b, apart);
+// How two rows of a table of `sorting.js` sort. `apart` gives a row's delta.
+export function columnOrder(table, apart) {
+  const [, , order] = EXPLORE_COLUMNS.find(([key]) => isSortedBy(table, key));
+  return turned(table, (a, b) => order(a, b, apart));
 }
 // The headings of those columns, each a button that sorts by it. `attribute` is the one the
 // table's click listener reads, and `against` says what the delta compares with.
-export const columnHeadings = (attribute, sorted, ascending, against) =>
+export const columnHeadings = (attribute, table, against) =>
   EXPLORE_COLUMNS.map(([key, label]) => {
-    const arrow = key === sorted ? `<span class="arrow">${ascending ? "▲" : "▼"}</span>` : "";
     const tip = key === "delta" ? tipOf(`The average placement less that of ${against}.`) : key === "adj" ? tipOf(ADJ_TIP) : "";
-    return `<th class="${key === "adj" ? "adj" : ""} ${key === sorted ? "sorted" : ""}" ${tip}><button ${attribute}="${key}">${label}${arrow}</button></th>`;
+    return `<th class="${key === "adj" ? "adj" : ""} ${isSortedBy(table, key) ? "sorted" : ""}" ${tip}><button ${attribute}="${key}">${label}${arrowHtml(table, key)}</button></th>`;
   }).join("");
 // A row's cells under those headings. `total` is the tally of the boards the table reads, and
 // `apart` gives a row's delta.

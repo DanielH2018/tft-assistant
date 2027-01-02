@@ -64,7 +64,7 @@ import map, so the page stays one file and needs no bundler.
   "js/html.js"`. A relative path such as `./html.js` does not resolve inside the built page.
 - **To add a part,** add a file under `js/`. If it listens to the page, export a `start…` function
   that adds the listeners, and call it from `app.js`.
-- **Outside a function, use only `html.js` and `state.js`.** The modules import each other in
+- **Outside a function, use only `html.js`, `kept.js` and `state.js`.** The modules import each other in
   circles: a tab draws a comp, and a comp opens a tab. Code that runs as a module loads can run
   before the module it imports from.
 - **`edits`, `naming` and other names a module reassigns** are read-only to the modules that

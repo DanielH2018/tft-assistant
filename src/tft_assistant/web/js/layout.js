@@ -2,7 +2,9 @@
 
 import { nameOf } from "js/edits.js";
 import { el } from "js/html.js";
+import { keep, kept } from "js/kept.js";
 import { onPhone } from "js/phone.js";
+import { leaveColumn } from "js/sorting.js";
 import { snap, state } from "js/state.js";
 import { render } from "js/views.js";
 
@@ -48,8 +50,8 @@ export function fitWidth() {
 // comp page is maximized: it has the whole window. The browser keeps the width, and the width to
 // go back to from maximized. The body's `maximized` class follows the width however it was set,
 // so the button in the comp page's corner reads the same after a click and after a drag.
-const LIST_WIDTH = "tft-assistant.list-width";
-const LIST_RESTORE = "tft-assistant.list-restore";
+const LIST_WIDTH = "list-width";
+const LIST_RESTORE = "list-restore";
 const NARROWEST_LIST = 260;
 // The list is never wider than the width that shows all of its columns: the Comp column's width
 // and what the stylesheet states for the rest. A wider list would only add empty space and take
@@ -58,7 +60,7 @@ const NARROWEST_LIST = 260;
 const otherColumns = () => parseFloat(getComputedStyle(document.body).getPropertyValue("--other-columns"));
 // The comp page's least width leaves the list its full width in a window 1,024 pixels wide.
 const NARROWEST_DETAIL = 300;
-const storedWidth = (key) => (localStorage.getItem(key) ? Number(localStorage.getItem(key)) : "");
+const storedWidth = (name) => kept(name, "");
 // The browser keeps the width that was asked for, so a list dragged to its full width has it
 // again after a longer name widens the Comp column.
 // The carry's items take their column only in a list that shows every column with it. A narrower one
@@ -73,11 +75,11 @@ function applyListWidth() {
   fitWidth();
 }
 function setListWidth(asked) {
-  localStorage.setItem(LIST_WIDTH, asked);
+  keep(LIST_WIDTH, asked);
   applyListWidth();
 }
 function maximize(from) {
-  if (from !== 0) localStorage.setItem(LIST_RESTORE, from);
+  if (from !== 0) keep(LIST_RESTORE, from);
   setListWidth(0);
 }
 export const MAXIMIZE = `<button id="maximize">
@@ -88,18 +90,15 @@ export const MAXIMIZE = `<button id="maximize">
 // A drag that passes the middle of the narrowest list maximizes the comp page, and a drag back
 // past it brings the list back. `draggedFrom` is the width to restore after such a drag.
 let draggedFrom = "";
-const ADJUSTED = "tft-assistant.adjusted";
+const ADJUSTED = "adjusted";
 // The switch shows a column of adjusted averages beside the measured ones, in every table.
 // A table sorted by that column goes back to the measured average when the column goes.
 const showAdjusted = (shown) => {
   el("adjusted").checked = state.adjusted = shown;
   document.body.classList.toggle("adjusted", shown);
-  if (!shown && state.sort === "adj") Object.assign(state, { sort: "avg", column: "c-avg num" });
-  if (!shown && state.statSort === "adj") state.statSort = "avg";
-  if (!shown && state.exploreSort === "adj") state.exploreSort = "avg";
-  if (!shown && state.pairSort === "adj") state.pairSort = "avg";
+  if (!shown) leaveColumn("adj", "avg");
 };
-const HIDE_NAMES = "tft-assistant.hide-names";
+const HIDE_NAMES = "hide-names";
 const showNames = (shown) => {
   el("names").checked = shown;
   document.body.classList.toggle("hide-names", !shown);
@@ -127,19 +126,17 @@ export function startLayout() {
     if (document.body.classList.contains("maximized")) setListWidth(storedWidth(LIST_RESTORE));
     else maximize(storedWidth(LIST_WIDTH));
   });
-  showAdjusted(Boolean(localStorage.getItem(ADJUSTED)));
+  showAdjusted(Boolean(kept(ADJUSTED, false)));
   el("adjusted").addEventListener("change", (event) => {
     showAdjusted(event.target.checked);
-    if (state.adjusted) localStorage.setItem(ADJUSTED, "1");
-    else localStorage.removeItem(ADJUSTED);
+    keep(ADJUSTED, state.adjusted);
     applyListWidth();
     render();
   });
-  showNames(!localStorage.getItem(HIDE_NAMES));
+  showNames(!kept(HIDE_NAMES, false));
   el("names").addEventListener("change", (event) => {
     showNames(event.target.checked);
-    if (event.target.checked) localStorage.removeItem(HIDE_NAMES);
-    else localStorage.setItem(HIDE_NAMES, "1");
+    keep(HIDE_NAMES, !event.target.checked);
     fitWidth();
   });
 }

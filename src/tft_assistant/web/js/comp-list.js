@@ -6,21 +6,19 @@ import { renderDetail } from "js/comp-page.js";
 import { nameOf } from "js/edits.js";
 import { ADJ_TIP, adjusted, trendCell, trendOf, windowText } from "js/figures.js";
 import { el, esc, pct, tipOf } from "js/html.js";
+import { keep, kept } from "js/kept.js";
 import { fitNames } from "js/layout.js";
-import { augmentOf, fullBoardRule, fullBoards, traitName, unitOf } from "js/lookups.js";
+import { augmentOf, builtBy, fieldedBy, fullBoardRule, fullBoards, itemName, traitName, unitOf } from "js/lookups.js";
 import { openPage } from "js/phone.js";
+import { arrowHtml, isSortedBy, sortBy, turned } from "js/sorting.js";
 import { snap, state } from "js/state.js";
-import { itemIcon, unitTile } from "js/tiles.js";
+import { itemIcon, tierMark, unitTile } from "js/tiles.js";
 import { render } from "js/views.js";
 
 // Everything the filter box searches in a comp: its name, style, level, units, items, traits and categories.
 function searchedNames(comp) {
-  const units = [...comp.core, ...comp.flex.flat().flatMap((p) => p.units)].map((id) => unitOf(id).name);
-  const built = [
-    ...comp.items.map((pick) => pick.item),
-    ...comp.key_units.flatMap((key) => key.build.map((note) => note.item)),
-    ...comp.specials.map((special) => special.item),
-  ].map((id) => (snap().items[id] || { name: id }).name);
+  const units = fieldedBy(comp).map((id) => unitOf(id).name);
+  const built = [...builtBy(comp).keys()].map(itemName);
   const names = [nameOf(comp), comp.name, comp.style, `level ${comp.roll_level}`, ...units, ...built, ...comp.traits.map((t) => traitName(t.trait)), ...categoriesOf(comp).map(categoryName), ...augmentsOf(comp).map((id) => augmentOf(id).name)];
   return names.map((name) => name.toLowerCase());
 }
@@ -40,16 +38,16 @@ export function visibleComps() {
   return comps
     .filter((entry) => passes.every((passed) => passed.has(entry)))
     .map(([comp]) => comp)
-    .sort((a, b) => (state.ascending ? -1 : 1) * SORTS[state.sort](a, b));
+    .sort(turned("comps", SORTS[state.sorts.comps.by]));
 }
 
 // The list leaves out the comps few boards play, until its first switch asks for them. A comp of
 // 0.3% of boards can read as the best on the list from sixty boards.
 const LOW_PLAY = 0.01;
-const SHOW_LOW_PLAY = "tft-assistant.low-play";
-const EXPAND_ALL = "tft-assistant.expand-all";
-state.lowPlay = localStorage.getItem(SHOW_LOW_PLAY) === "1";
-state.expandAll = localStorage.getItem(EXPAND_ALL) === "1";
+const SHOW_LOW_PLAY = "low-play";
+const EXPAND_ALL = "expand-all";
+state.lowPlay = Boolean(kept(SHOW_LOW_PLAY, false));
+state.expandAll = Boolean(kept(EXPAND_ALL, false));
 // The comps whose rows differ from what the second switch says: opened while it is off, or
 // closed while it is on.
 state.flipped = new Set();
@@ -89,11 +87,9 @@ export function renderComps() {
   const comps = visibleComps();
   fitNames();
   el("head").innerHTML = COLUMNS.map(([label, sort, column]) => {
-    const cell = `class="${column} ${column === state.column ? "sorted" : ""}"`;
-    const arrow = column === state.column ? `<span class="arrow">${state.ascending ? "▲" : "▼"}</span>` : "";
-    const shown = label;
+    const cell = `class="${column} ${isSortedBy("comps", sort) ? "sorted" : ""}"`;
     const tip = column.startsWith("c-adj") ? tipOf(ADJ_TIP) : column.startsWith("c-trend") ? tipOf(`The points of play rate a comp gained in the last ${windowText(snap().recent_days)} of these matches, against the time before. An arrow marks a change beyond noise.`) : "";
-    return sort ? `<button data-sort="${sort}" data-column="${column}" ${cell} ${tip}>${shown}${arrow}</button>` : `<span ${cell}>${shown}</span>`;
+    return sort ? `<button data-sort="${sort}" ${cell} ${tip}>${label}${arrowHtml("comps", sort)}</button>` : `<span ${cell}>${label}</span>`;
   }).join("");
   el("low-play").checked = state.lowPlay;
   el("expand-all").checked = state.expandAll;
@@ -109,7 +105,7 @@ export function renderComps() {
   el("comps").innerHTML = listed
     .map(
       (comp) => `<li data-id="${comp.id}" class="comp-row ${comp.id === state.comp ? "selected" : ""}">
-        <span class="c-tier"><span class="tier t${comp.tier}">${comp.tier}</span></span>
+        <span class="c-tier">${tierMark(comp)}</span>
         <span class="c-name">${comp.subcomps.length ? `<button class="expand" data-expand="${comp.id}" title="${isExpanded(comp) ? "Hide" : "List"} its subcomps">${isExpanded(comp) ? "▾" : "▸"}</button>` : `<span class="no-subs"></span>`}${esc(nameOf(comp))}</span>
         <span class="c-level">${comp.roll_level}</span>
         <span class="c-core">${comp.core.map((id) => unitTile(id, "s", { threeStar: comp.three_stars.includes(id) })).join("")}</span>
@@ -129,6 +125,7 @@ export function renderComps() {
 // Each column's own order is the one the page calls descending: the best or the most first.
 // A second click on the sorted column turns it round.
 export const SORTS = {
+  tier: (a, b) => a.avg_placement - b.avg_placement,
   play: (a, b) => b.share - a.share,
   avg: (a, b) => a.avg_placement - b.avg_placement,
   adj: (a, b) => a.avg_adjusted - b.avg_adjusted,
@@ -138,9 +135,18 @@ export const SORTS = {
   name: (a, b) => nameOf(a).localeCompare(nameOf(b)),
   level: (a, b) => a.roll_level - b.roll_level || a.avg_placement - b.avg_placement,
 };
+// The most played comp of each main carry, by the carry.
+export function compByCarry() {
+  const found = new Map();
+  for (const comp of [...snap().comps].sort(SORTS.play)) {
+    const [carry] = comp.carries;
+    if (carry && !found.has(carry)) found.set(carry, comp);
+  }
+  return found;
+}
 // The stylesheet gives each column a fixed width and hides columns from the right as the list narrows.
 const COLUMNS = [
-  ["Tier", "avg", "c-tier"],
+  ["Tier", "tier", "c-tier"],
   ["Comp", "name", "c-name"],
   ["Level", "level", "c-level"],
   ["Core", null, "c-core"],
@@ -169,9 +175,7 @@ export function startCompList() {
   el("head").addEventListener("click", (event) => {
     const column = event.target.closest("button");
     if (column) {
-      state.ascending = column.dataset.column === state.column && !state.ascending;
-      state.column = column.dataset.column;
-      state.sort = column.dataset.sort;
+      sortBy("comps", column.dataset.sort);
       render();
     }
   });
@@ -179,8 +183,8 @@ export function startCompList() {
     state.lowPlay = el("low-play").checked;
     if (state.expandAll !== el("expand-all").checked) state.flipped.clear();
     state.expandAll = el("expand-all").checked;
-    localStorage.setItem(SHOW_LOW_PLAY, state.lowPlay ? "1" : "0");
-    localStorage.setItem(EXPAND_ALL, state.expandAll ? "1" : "0");
+    keep(SHOW_LOW_PLAY, state.lowPlay);
+    keep(EXPAND_ALL, state.expandAll);
     render();
   });
   el("comps").addEventListener("click", (event) => {

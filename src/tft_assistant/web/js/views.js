@@ -10,16 +10,17 @@ import { hoursAgo } from "js/figures.js";
 import { filterKeys, renderFilters } from "js/filter-box.js";
 import { capitalised, el, esc, pct } from "js/html.js";
 import { renderItems } from "js/items.js";
+import { keep, keptText } from "js/kept.js";
 import { openPage, showList } from "js/phone.js";
 import { renderPlanner } from "js/planner.js";
 import { snap, SNAPSHOTS, state } from "js/state.js";
 import { openTables, renderTables } from "js/tables-tab.js";
 
 // The browser keeps the open view across a reload, and what the Tables tab shows.
-const VIEW = "tft-assistant.view";
-const TABLES = "tft-assistant.tables";
-const lastView = localStorage.getItem(VIEW);
-state.tables = localStorage.getItem(TABLES);
+const VIEW = "view";
+const TABLES = "tables";
+const lastView = keptText(VIEW);
+state.tables = keptText(TABLES);
 state.view = ["items", "planner", "explorer", "tables"].includes(lastView) ? lastView : "comps";
 // Shows one comp on the comps view. The list's filters go when they would leave the comp out,
 // because the list opens its first comp in place of one it does not hold.
@@ -39,8 +40,8 @@ export function setView(view) {
   const left = shownView();
   tops.set(left, el("detail").scrollTop);
   state.view = view;
-  localStorage.setItem(VIEW, view);
-  if (state.tables) localStorage.setItem(TABLES, state.tables);
+  keep(VIEW, view);
+  keep(TABLES, state.tables);
   showList();
   el("filter").value = state[filterKeys()[1]];
   retryBoards();
@@ -76,7 +77,7 @@ export function render() {
   const s = snap();
   const age = s.newest_match ? `newest match ${hoursAgo(s.newest_match)}` : "no matches";
   // A crawl goes below Master when the top of the ladder is thin, as it is when a set starts.
-  const ranks = (s.below_master || []).map(([platform, tier]) => `${capitalised(tier.split(" ")[0])} ${tier.split(" ")[1] || ""} on ${platform.toUpperCase()}`.replace("  ", " "));
+  const ranks = s.below_master.map(([platform, tier]) => `${capitalised(tier.split(" ")[0])} ${tier.split(" ")[1] || ""} on ${platform.toUpperCase()}`.replace("  ", " "));
   const floor = ranks.length ? ` · ranks down to ${ranks.join(", ")}` : "";
   el("version").textContent = s.version ? `v${s.version}` : "";
   el("health").innerHTML = `${loadProblem && `<span class="lost">${esc(loadProblem)}</span> `}${s.boards.toLocaleString()} boards · ${pct(s.unclassified)} unclassified · ${age}${floor}`;

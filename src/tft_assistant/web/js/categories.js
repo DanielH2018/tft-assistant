@@ -1,6 +1,6 @@
 // The categories a comp is in.
 
-import { edits, problemOf, putEdit } from "js/edits.js";
+import { editOf, edits, problemOf, putEdit } from "js/edits.js";
 import { capitalised, el, esc, tipOf } from "js/html.js";
 import { openedComp, traitName } from "js/lookups.js";
 import { snap } from "js/state.js";
@@ -23,7 +23,7 @@ const categoryTip = (category) =>
     ? `The comp fields ${categoryName(category)} as a vertical.`
     : CATEGORY_TIPS[category] || "A category you added.";
 const ownCategories = (comp) =>
-  ((edits && edits[comp.id] && edits[comp.id].categories) || "").split(",").map((entry) => entry.trim()).filter(Boolean);
+  editOf(comp.id, "categories").split(",").map((entry) => entry.trim()).filter(Boolean);
 export function categoriesOf(comp) {
   const own = ownCategories(comp);
   const kept = comp.categories.filter((category) => !own.includes(`-${category}`));

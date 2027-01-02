@@ -154,7 +154,7 @@ def test_a_roster_unit_goes_on_the_board_in_its_row_and_comes_off(planner):
         "3,3": "Cinder",
         "0,2": "Coal",
     }
-    expect(planner.detail.locator("header .stats")).to_contain_text(
+    expect(planner.detail.locator("header .facts")).to_contain_text(
         "3 units on the board"
     )
 

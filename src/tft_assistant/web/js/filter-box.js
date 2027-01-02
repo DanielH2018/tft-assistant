@@ -7,7 +7,7 @@ import { chipOf } from "js/explorer-chips.js";
 import { explorableUnits } from "js/explorer-filters.js";
 import { filterPicked, settleHolders } from "js/explorer-holders.js";
 import { el, esc } from "js/html.js";
-import { unitName, unitOf } from "js/lookups.js";
+import { builtBy, fieldedBy, unitName, unitOf } from "js/lookups.js";
 import { snap, state } from "js/state.js";
 import { render } from "js/views.js";
 
@@ -62,9 +62,9 @@ function completable() {
   };
   const ids = {
     comps: (comps = left()) => ({
-      unit: comps.flatMap((comp) => [...comp.core, ...comp.flex.flat().flatMap((p) => p.units)]),
+      unit: comps.flatMap(fieldedBy),
       trait: comps.flatMap((comp) => comp.traits.map((trait) => trait.trait)),
-      item: comps.flatMap((comp) => [...comp.items.map((pick) => pick.item), ...comp.key_units.flatMap((key) => key.build.map((note) => note.item)), ...comp.specials.map((special) => special.item)]),
+      item: comps.flatMap((comp) => [...builtBy(comp).keys()]),
       augment: comps.flatMap(augmentsOf),
     }),
     items: () => ({ unit: grouped, trait: grouped.flatMap((id) => unitOf(id).traits) }),

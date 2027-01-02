@@ -1,8 +1,9 @@
 // Where a comp's units stand on its page, and the places the reader gave them.
 
 import { CORNER_IN, HEXES, hexRows, standing } from "js/boards.js";
-import { edits, problemOf, putEdit } from "js/edits.js";
+import { editOf, edits, problemOf, putEdit } from "js/edits.js";
 import { el, esc, tipOf } from "js/html.js";
+import { parsed } from "js/kept.js";
 import { openedComp } from "js/lookups.js";
 import { state } from "js/state.js";
 import { teamUnits } from "js/team.js";
@@ -10,14 +11,7 @@ import { unitTip } from "js/tiles.js";
 
 // The places the reader gave a comp's units, as unit → "row,column". It is the `board` field of the
 // comp's edit, and it keeps a place for a flex unit that is not picked just now.
-function ownPlaces(comp) {
-  try {
-    const kept = JSON.parse((edits && edits[comp.id] && edits[comp.id].board) || "{}");
-    return kept && typeof kept === "object" ? kept : {};
-  } catch {
-    return {};
-  }
-}
+const ownPlaces = (comp) => parsed(editOf(comp.id, "board"), {});
 
 // Where the comp's units stand, as "row,column" → unit: each unit the reader placed stands there,
 // and every other unit takes its derived place, or the nearest free hex when that one is taken.

@@ -2,8 +2,9 @@
 
 import { miniBoardHtml } from "js/boards.js";
 import { EARLY_STAGES, ownEarly } from "js/early-boards.js";
-import { edits, NO_COMP, problemsOf, putEdits } from "js/edits.js";
+import { editOf, edits, NO_COMP, problemsOf, putEdits } from "js/edits.js";
 import { el, esc, tipOf } from "js/html.js";
+import { parsed } from "js/kept.js";
 import { compOf } from "js/lookups.js";
 import { openPlanner, plannerBoard, plannerEmblems, plannerKit } from "js/planner-board.js";
 import { snap, state } from "js/state.js";
@@ -14,14 +15,7 @@ import { render } from "js/views.js";
 // under the name and stage of another of its comp replaces it.
 export const STAGES = ["", "Stage 2", "Stage 3", "Stage 4", "Late"];
 Object.assign(state, { saveName: "", saveStage: "", saveComp: null });
-export function savedBoards(compId) {
-  try {
-    const kept = JSON.parse((edits && edits[compId] && edits[compId].boards) || "[]");
-    return Array.isArray(kept) ? kept.filter((board) => board && board.units) : [];
-  } catch {
-    return [];
-  }
-}
+export const savedBoards = (compId) => parsed(editOf(compId, "boards"), []);
 // Every saved board, as [comp id, place in its comp's list, board], attached ones first.
 export function allSaved() {
   const known = new Set(snap().comps.map((comp) => comp.id));

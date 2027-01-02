@@ -2,6 +2,10 @@
 
 import { snap, state } from "js/state.js";
 
+// The tiers of an augment, and the stages of the three picks that offer one.
+export const TIER_NAMES = { 1: "Silver", 2: "Gold", 3: "Prismatic" };
+export const STAGE_NAMES = { 1: "2-1", 2: "3-2", 3: "4-2" };
+
 export const unitOf = (id) => snap().units[id] || { name: id, cost: 0, traits: [] };
 export const traitName = (id) => (snap().traits[id] || { name: id }).name;
 // The name the page shows for each unit. Two units of a set can share a name, so such a unit's name
@@ -62,11 +66,15 @@ export function builtBy(comp) {
   return holders;
 }
 
+// The units a comp fields: its core, then every option of its flex slots.
+export const fieldedBy = (comp) => [...comp.core, ...comp.flex.flat().flatMap((option) => option.units)];
+
+// The units that build alike with a unit, its own included, or undefined when it holds too few items.
+export const groupOf = (unit) => snap().item_groups.find((group) => group.units.includes(unit));
 // The cheaper units of a unit's item group, cheapest first: what holds its items on the way up.
 export function holdersOf(unit) {
-  const group = snap().item_groups.find((g) => g.units.includes(unit));
-  const cost = unitOf(unit).cost;
-  return (group ? group.units : []).filter((id) => unitOf(id).cost < cost).sort((a, b) => unitOf(a).cost - unitOf(b).cost);
+  const { cost } = unitOf(unit);
+  return (groupOf(unit)?.units ?? []).filter((id) => unitOf(id).cost < cost).sort((a, b) => unitOf(a).cost - unitOf(b).cost);
 }
 
 // Whether Riot's team planner lists this set, so a board has a team code.

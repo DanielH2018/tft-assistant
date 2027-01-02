@@ -29,7 +29,7 @@ def recipe(app, item):
 
 
 def stat_names(app):
-    return app.page.locator("#slams table.stats tbody tr:visible .stat-item")
+    return app.page.locator("#slams table.item-stats tbody tr:visible .stat-item")
 
 
 def test_the_grid_puts_an_item_where_its_components_cross_with_the_comps_that_build_it(
@@ -347,7 +347,7 @@ def test_a_stat_row_gives_the_items_figures_and_its_holders(items):
     stat = next(
         stat for stat in items.live["item_stats"] if stat["item"] == "Star Staff"
     )
-    row = items.page.locator('#slams table.stats [data-slam="Star Staff"]')
+    row = items.page.locator('#slams table.item-stats [data-slam="Star Staff"]')
 
     expect(row.locator("td.num:visible")).to_have_text(
         [
