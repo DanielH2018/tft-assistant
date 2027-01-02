@@ -241,3 +241,69 @@ def test_the_list_of_all_comps_finds_one_by_a_unit_and_opens_it(app):
     found.click()
     expect(app.page.locator("#game h1")).to_have_text("Tide Riptide")
     expect(found).to_have_count(0)
+
+
+def float_from(app, place):
+    """Presses Float in a place, and returns the floating window and the game view in it."""
+    with app.page.context.expect_page() as opened:
+        place.get_by_role("button", name="Float").click()
+    window = opened.value
+    return window, window.frame_locator("iframe")
+
+
+@pytest.mark.parametrize("opener", ["comp page", "game view"])
+def test_float_opens_a_small_game_view_whose_clicks_work(app, opener):
+    pin(app, "Tide Riptide")
+    if opener == "game view":
+        open_game(app, "Ember Cinder")
+        place = app.page.locator("#game")
+    else:
+        app.open_comp("Ember Cinder")
+        place = app.detail
+    _, game = float_from(app, place)
+    expect(game.locator("#game h1")).to_have_text("Ember Cinder")
+    expect(game.get_by_role("button", name="Float")).to_have_count(0)
+    expect(game.get_by_role("button", name="Full page")).to_have_count(0)
+
+    game.locator("#game-pins button").filter(has_text="Tide Riptide").click()
+
+    expect(game.locator("#game h1")).to_have_text("Tide Riptide")
+
+
+def test_another_comp_takes_over_the_open_floating_window(app):
+    app.open_comp("Ember Cinder")
+    window, game = float_from(app, app.detail)
+    expect(game.locator("#game h1")).to_have_text("Ember Cinder")
+    windows = len(app.page.context.pages)
+
+    app.open_comp("Tide Riptide")
+    app.detail.get_by_role("button", name="Float").click()
+
+    expect(game.locator("#game h1")).to_have_text("Tide Riptide")
+    assert len(app.page.context.pages) == windows
+    assert not window.is_closed()
+
+
+@NARROW
+def test_the_floating_window_shows_what_a_round_needs_without_scrolling(app):
+    app.page.evaluate("window.name = 'tft-float'")
+    app.page.set_viewport_size({"width": 344, "height": 600})
+    open_game(app, "Ember Cinder")
+
+    for needed in (
+        part(app.page, "team").locator(".game-unit").last,
+        part(app.page, "take"),
+        part(app.page, "levels"),
+        part(app.page, "plan").locator(".game-cells"),
+    ):
+        expect(needed).to_be_in_viewport(ratio=1)
+    assert app.page.evaluate("document.documentElement.scrollWidth") == 344
+
+
+def test_a_browser_without_such_a_window_shows_no_float_button(app):
+    app.page.add_init_script("delete window.documentPictureInPicture")
+    app.load()
+    app.open_comp("Ember Cinder")
+
+    expect(app.detail.get_by_role("button", name="Game view")).to_be_visible()
+    expect(app.detail.get_by_role("button", name="Float")).to_have_count(0)

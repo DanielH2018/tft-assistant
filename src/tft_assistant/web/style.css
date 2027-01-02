@@ -360,9 +360,9 @@ body[data-exploring="traits"] :is([data-table="units"], [data-table="items"]), b
 .emblem .item-icon { width: 26px; height: 26px; border-radius: 4px; }
 .item-icon.plans { cursor: pointer; }
 .emblem.on .item-icon { outline: 2px solid var(--mauve); outline-offset: 1px; }
-#clear-plan, #undo-plan, #copy-link, #take-off, #open-planner, #open-game, #open-comp { font: inherit; color: var(--subtext); background: none; border: 1px solid var(--surface1); border-radius: 4px; padding: 2px 8px; cursor: pointer; }
+#clear-plan, #undo-plan, #copy-link, #take-off, #open-planner, #open-game, #detail [data-float], #open-comp { font: inherit; color: var(--subtext); background: none; border: 1px solid var(--surface1); border-radius: 4px; padding: 2px 8px; cursor: pointer; }
 :is(#undo-plan, #copy-link):disabled { opacity: 0.45; cursor: default; }
-:is(#clear-plan, #undo-plan, #copy-link, #take-off, #open-planner, #open-game, #open-comp):hover:not(:disabled) { color: var(--text); border-color: var(--surface2); }
+:is(#clear-plan, #undo-plan, #copy-link, #take-off, #open-planner, #open-game, #detail [data-float], #open-comp):hover:not(:disabled) { color: var(--text); border-color: var(--surface2); }
 .categories { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 6px 0 0; }
 #add-category, .add-augment-comp {
   width: 130px; background: none; color: var(--text); font: inherit; font-size: 12.5px;
@@ -758,6 +758,40 @@ body:not([data-view="game"]) #game, body[data-view="game"] > :is(aside, #divider
   .game-cell:not(.on), .game-cell h3 { display: none; }
 }
 
+/* The floating window covers a part of the game, so it is small: what a round needs comes first, and the notes of
+   no stage, the positions and the flex units are a scroll below. These rules win over the phone's larger buttons. */
+@media (max-width: 760px) {
+  .floating #game { padding: 8px 10px; gap: 9px; font-size: 13px; }
+  .floating #game :is(nav, .game-all) { gap: 4px; }
+  .floating #game :is(nav, .game-all) button { font-size: 12px; padding: 3px 7px; }
+  .floating #game #game-pins { display: contents; }
+  .floating #game header { gap: 6px; }
+  .floating #game h1 { font-size: 16px; }
+  .floating #game header .note { font-size: 12px; }
+  .floating #game h2 { font-size: 10.5px; margin: 0 0 4px; }
+  .floating #game [data-part="team"] h2 { display: none; }
+  .floating #game .row { gap: 4px 0; }
+  .floating #game .unit { width: 40px; }
+  .floating #game .unit :is(img, .blank) { width: 32px; height: 32px; }
+  .floating #game .unit .stars { height: 9px; }
+  .floating #game .unit-name { font-size: 10px; }
+  .floating .game-unit { gap: 2px; }
+  .floating .game-items { gap: 1px; max-width: 40px; }
+  .floating .game-items .item-icon { width: 18px; height: 18px; border-radius: 3px; }
+  .floating .game-items > :nth-child(n + 4) { display: none; }
+  .floating #game [data-part="take"] .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 6px; }
+  .floating .game-take { gap: 5px; font-size: 11.5px; line-height: 1.15; }
+  .floating .game-take .item-icon { flex: none; width: 24px; height: 24px; }
+  .floating #game .stat-kinds button { min-height: 22px; padding: 1px 7px; font-size: 12px; }
+  .floating #game .game-picks { margin-bottom: 5px; }
+  .floating #game .game-picks button { min-height: 26px; padding: 2px; }
+  .floating .game-board .early-row + .early-row { margin-top: 2px; }
+  .floating #game .plan { font-size: 13.5px; line-height: 1.4; margin: 0 0 4px; }
+  .floating [data-part="plan"] { display: flex; flex-direction: column; }
+  .floating [data-part="plan"] > .plan { order: 1; }
+  .floating #game > [data-part="flex"] { order: 2; }
+}
+
 /* A phone, upright or sideways, has room for one pane: the page scrolls as a whole, and what is
    not needed to look something up goes. `js/phone.js` holds the same query. */
 @media (max-width: 700px), (max-width: 960px) and (max-height: 500px) {
@@ -825,7 +859,7 @@ body:not([data-view="game"]) #game, body[data-view="game"] > :is(aside, #divider
   .saved-row { min-height: 40px; }
   .fielded { flex-wrap: wrap; }
   .fielded-comps { flex: 1 0 100%; padding: 0 0 4px 32px; }
-  :is(#clear-plan, #undo-plan, #copy-link, #take-off, #open-planner, #open-game, #open-comp, #copy-team, #copy-plan, .pick-augments, .save-form button) { min-height: 36px; padding: 4px 12px; }
+  :is(#clear-plan, #undo-plan, #copy-link, #take-off, #open-planner, #open-game, #detail [data-float], #open-comp, #copy-team, #copy-plan, .pick-augments, .save-form button) { min-height: 36px; padding: 4px 12px; }
   .stat-kinds button { min-height: 36px; padding: 4px 12px; font-size: 14px; }
   #sheet { padding-left: 0; overflow: visible; }
   section { grid-template-columns: minmax(0, 1fr); }

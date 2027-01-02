@@ -7,7 +7,8 @@ import { nameHtml, nameStateHtml } from "js/comp-name.js";
 import { EARLY_INFO, earlyBoardsHtml } from "js/early-boards.js";
 import { nameOf } from "js/edits.js";
 import { delta, placementGap, trendCell, trendLine, windowText } from "js/figures.js";
-import { openGameView } from "js/game-view.js";
+import { floatHtml } from "js/floating.js";
+import { floatGameView, openGameView } from "js/game-view.js";
 import { showTip } from "js/hover.js";
 import { el, esc, pct, redraw, tipOf } from "js/html.js";
 import { fitWidth, MAXIMIZE } from "js/layout.js";
@@ -181,7 +182,7 @@ function detailHtml(comp) {
   return `<div id="sheet">
     <header><div class="title">${MAXIMIZE}<h1>${tierMark(comp)}${nameHtml(comp)}</h1>${pinHtml(comp)}${nameStateHtml(comp)}
       ${hasTeamCodes() ? `<button id="copy-team" ${tipOf(teamCode(comp), `${teamNote}: the core and the picked flex units`)}>Copy team code</button>` : ""}
-      <button id="open-game" ${tipOf("Open this comp at a glance in a window of its own, for a second screen beside the game.", "It reads the live patch, and nothing from your game.")}>Game view</button>
+      <button id="open-game" ${tipOf("Open this comp at a glance in a window of its own, for a second screen beside the game.", "It reads the live patch, and nothing from your game.")}>Game view</button>${floatHtml()}
       <button id="open-planner" ${tipOf("Put this board on the planner: the core and the picked flex units, where they stand here.", "It replaces the planner's working board.")}>Open in planner</button></div>
       <p class="facts"><b>${esc(comp.style)}</b> · avg <b>${comp.avg_placement.toFixed(2)}</b>${comp.avg_adjusted == null ? "" : ` <span ${tipOf("Its average placement among boards that ended at the same levels.")}>(level-adjusted <b>${comp.avg_adjusted.toFixed(2)}</b>)</span>`} · top 4 <b>${pct(comp.top4)}</b> · win <b>${pct(comp.win_rate)}</b> · play <b>${(comp.share * 100).toFixed(1)}%</b> · ${comp.boards.toLocaleString()} boards${comp.trend ? ` · <span>last ${windowText(snap().recent_days)} ${trendCell(comp)} ${trendLine(comp.trend)}</span>` : ""}${boardsNote}</p>${categoriesHtml(comp)}</header>
     <div class="flow">
@@ -243,6 +244,8 @@ export function startCompPage() {
       openInPlanner(comp);
     } else if (event.target.closest("#open-game")) {
       openGameView();
+    } else if (event.target.closest("[data-float]")) {
+      floatGameView();
     } else if (event.target.closest("#copy-team")) {
       copyFrom(el("copy-team"), teamCode(comp));
     }
