@@ -14,6 +14,10 @@ self-contained page:
 A comp's **Game view** button opens that comp at a glance in a window of its own, for a second screen
 beside the game. Pin the comps you may play, and the game view switches between them in one click.
 
+Its **Float** button puts the same view in a small window that stays on top of the game. It needs the
+page's https address, a game in windowed or borderless mode, and a browser with Document
+Picture-in-Picture: Chrome or Edge from 116, or Firefox from 151. Any other browser shows no button.
+
 [docs/design.md](docs/design.md) says how each part works and what Riot's data allows.
 
 ## Run it

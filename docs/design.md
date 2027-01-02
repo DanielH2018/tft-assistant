@@ -324,7 +324,7 @@ that pass.
 
 The game view shows one comp in a window of its own, beside a running game: the team with its items,
 the components to take first, the flex units, the positions, the boards by level and the plan. It has no
-tabs, and at its usual size nothing scrolls.
+tabs. A window that fills a screen shows all of it with little or no scrolling.
 
 - **It follows nothing in the game.** Riot accepts a recommendation that was chosen before the game and
   stays on screen. It refuses an app that makes suggestions from the player's current game state, and
@@ -337,6 +337,11 @@ tabs, and at its usual size nothing scrolls.
 - **The address names the comp,** so the window survives a reload. The browser keeps one such window, and
   the button on another comp's page changes what it shows.
 - **A narrow window shows one level and one stage at a time.** A phone opens it in the page's place.
+- **It can float over the game.** The Float button opens a window of the browser's own kind that stays above other
+  programs (Document Picture-in-Picture), so nothing is installed and nothing touches the game. `js/floating.js`
+  puts the game view in a frame there, so its clicks, keys, pins and notes are the page's own. At the size it opens
+  with, 344 by 600, it shows the team, the items, the components, one level and one stage without scrolling. It closes when the
+  tab that opened it closes or reloads, which is the browser's rule.
 - **A note that opens on a stage,** such as `Stage 3: roll to 30 gold`, stands under that stage.
 
 ## How the page behaves

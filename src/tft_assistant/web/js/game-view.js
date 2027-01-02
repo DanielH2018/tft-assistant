@@ -7,6 +7,7 @@ import { compsPassing, isListed } from "js/comp-list.js";
 import { flexHtml } from "js/comp-page.js";
 import { earlyLines, earlyTiles, EARLY_STAGES, ownEarly } from "js/early-boards.js";
 import { nameOf } from "js/edits.js";
+import { floatHtml, isFloating, openFloating } from "js/floating.js";
 import { el, esc, redraw, tipOf } from "js/html.js";
 import { hasTeamCodes, itemName, openedComp } from "js/lookups.js";
 import { planLines } from "js/notes.js";
@@ -25,12 +26,14 @@ import { render, setView } from "js/views.js";
 Object.assign(state, { gameLevel: null, gameStage: null, gameLine: 0, gameFind: null });
 
 const WINDOW = "popup,width=1200,height=900";
+const gameAddress = () => `?${new URLSearchParams({ view: "game", comp: state.comp })}`;
 // Opens the open comp's game view. A browser keeps one window of this name, so another comp's game view
 // takes the place of the last one. A phone has no second window and opens it in the page's place.
 export function openGameView() {
   if (onPhone()) openPage(() => setView("game"));
-  else open(`?${new URLSearchParams({ view: "game", comp: state.comp })}`, "tft-game-view", WINDOW);
+  else open(gameAddress(), "tft-game-view", WINDOW);
 }
+export const floatGameView = () => openFloating(gameAddress());
 
 const HELD = 3;
 const heldBy = (comp) => Object.fromEntries(comp.key_units.map(({ unit, build }) => [unit, { items: build.slice(0, HELD).map(({ item }) => item) }]));
@@ -107,7 +110,7 @@ function gameHtml(comp) {
   return `${switcherHtml()}
     <header>${tierMark(comp)}<h1>${esc(nameOf(comp))}</h1>${pinHtml(comp)}<span class="note">${esc(comp.style)}</span>
       ${hasTeamCodes() ? `<button data-game-copy ${tipOf("Paste it into the game's Team Planner, which can then mark these units in your shop.")}>Copy team code</button>` : ""}
-      <button data-game-leave>Full page</button></header>
+      ${floatHtml()}${isFloating() ? "" : "<button data-game-leave>Full page</button>"}</header>
     ${part("team", "Team", `<div class="row">${teamHtml(comp)}</div>`)}
     ${part("take", "Take first", `<div class="row">${take}</div>`)}
     ${comp.flex.length ? part("flex", "Flex", `<div class="row">${flexHtml(comp)}</div>`) : ""}
@@ -122,11 +125,13 @@ export function renderGame() {
 }
 
 export function startGameView() {
+  document.body.classList.toggle("floating", isFloating());
   el("game").addEventListener("click", (event) => {
     const button = event.target.closest("button, [data-flex]");
     if (!button) return;
     const { flex, gameLevel, gameStage, gameLine, gameComp } = button.dataset;
     if (button.matches("[data-game-leave]")) return openPage(() => setView("comps"));
+    if (button.matches("[data-float]")) return floatGameView();
     if (button.matches("[data-game-copy]")) return copyFrom(button, teamCode(openedComp()));
     if (button.matches("[data-game-all]")) state.gameFind = state.gameFind === null ? "" : null;
     if (gameComp) {
