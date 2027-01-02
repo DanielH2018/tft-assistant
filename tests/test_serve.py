@@ -162,6 +162,41 @@ def test_a_put_the_api_cannot_take_is_refused_and_stores_nothing(site, path, sen
     assert httpx.get(f"{site}/api/edits/19").json() == {}
 
 
+@pytest.mark.parametrize(
+    ("path", "headers", "status"),
+    [
+        ("/api/edits/19/not-a-comp-id", {}, 404),
+        (f"/api/edits/19/{COMP}", {"Content-Type": "text/plain"}, 415),
+    ],
+    ids=["not a comp id", "not json"],
+)
+def test_a_refused_put_leaves_the_reader_able_to_ask_again(site, path, headers, status):
+    with httpx.Client() as reader:
+        refused = reader.put(f"{site}{path}", content=b"{}", headers=headers)
+
+        assert refused.status_code == status
+        assert reader.get(f"{site}/index.html").text == "<p>the page</p>"
+
+
+@pytest.mark.parametrize(("length", "status"), [("many", 411), ("-1", 411), ("300000", 413)])
+def test_a_put_whose_body_is_not_read_is_refused_and_its_connection_closed(site, length, status):
+    with socket.create_connection(("127.0.0.1", httpx.URL(site).port), timeout=10) as client:
+        client.sendall(f"PUT /api/edits/19/{COMP} HTTP/1.1\r\nHost: test\r\nContent-Length: {length}\r\n\r\n{{}}".encode())
+
+        assert client.makefile("rb").read().startswith(f"HTTP/1.1 {status} ".encode())
+
+
+def test_the_log_has_a_line_for_a_page_and_none_for_a_health_check_that_passes(site, tmp_path, capfd):
+    httpx.get(f"{site}/api/health")
+    httpx.get(f"{site}/index.html")
+    (tmp_path / "site" / "index.html").unlink()
+    httpx.get(f"{site}/api/health")
+
+    logged = capfd.readouterr().err
+
+    assert [line.split('"', 1)[1] for line in logged.splitlines()] == ['GET /index.html HTTP/1.1" 200 -', 'GET /api/health HTTP/1.1" 503 -']
+
+
 def _running(made):
     threading.Thread(target=made.serve_forever, daemon=True).start()
     return made

@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from tft_assistant.paths import state_path
+from tft_assistant.paths import state_path, write_whole
 
 DEFAULT_PATH = state_path("keep/comp-ids.json", "~/.local/share/tft-assistant/comp-ids.json")
 
@@ -95,10 +95,7 @@ class CompIds:
         return json.loads(self._path.read_text()) if self._path.exists() else {}
 
     def _write(self, tables: dict[str, Any]) -> None:
-        self._path.parent.mkdir(parents=True, exist_ok=True)
-        scratch = self._path.with_suffix(".tmp")
-        scratch.write_text(json.dumps(tables, indent=1, sort_keys=True))
-        scratch.replace(self._path)
+        write_whole(self._path, json.dumps(tables, indent=1, sort_keys=True))
 
     def assign(self, set_number: int, cores: Sequence[Sequence[str]]) -> list[str]:
         """An id for each core, in order, and the file updated to hold them.

@@ -3,8 +3,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from tft_assistant.downloads import CACHE_DIR
 from tft_assistant.sets import GameSet, Patch, latest_set_number
-from tft_assistant.static_data import CACHE_DIR
 from tft_assistant.store import Store
 
 

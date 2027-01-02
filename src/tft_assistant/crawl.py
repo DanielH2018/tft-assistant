@@ -1,12 +1,14 @@
-"""Walk one platform's ladder from the top and store every match its players finished."""
+"""Walk each platform's ladder from the top and store every match its players finished."""
 
 from __future__ import annotations
 
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 
-from tft_assistant.riot import APEX_TIERS, AlwaysFails, NotFound, RiotClient
+from tft_assistant.riot import APEX_TIERS, CRAWLED_PLATFORMS, AlwaysFails, NotFound, RiotClient
 from tft_assistant.store import Store
 
 
@@ -115,3 +117,62 @@ def _walk(
     report.seconds = clock() - started
     report.finished_ladder = True
     return report
+
+
+def crawl_platforms(
+    client: RiotClient,
+    store: Store,
+    platforms: Sequence[str] | None,
+    days_back: float,
+    minutes: float,
+    min_players: int,
+) -> None:
+    """Crawl each platform's ladder at once, every platform when none is named, and report what the store holds.
+
+    Raises:
+        ExceptionGroup: the crawl of some platforms failed, after every other one ran to its end.
+    """
+    since = int(time.time() - days_back * 86400)
+    platforms = platforms or sorted(CRAWLED_PLATFORMS)
+    with ThreadPoolExecutor(len(platforms)) as pool:
+        walks = {
+            platform: pool.submit(crawl, client, store, platform, since=since, budget_seconds=minutes * 60, min_players=min_players)
+            for platform in platforms
+        }
+    failures: dict[str, Exception] = {}
+    for platform, walk in walks.items():
+        try:
+            print(walk.result().line())
+        except Exception as failure:  # noqa: BLE001 - one platform's failure, whatever it is, hides no other's report
+            failures[platform] = failure
+            print(f"{platform}: the crawl failed: {failure}")
+    for held in store.holdings():
+        print(
+            f"set {held.set_number} queue {held.queue_id}: {held.matches} matches,"
+            f" {held.first:%Y-%m-%d %H:%M} to {held.last:%Y-%m-%d %H:%M} UTC"
+        )
+    for bucket, limits in sorted(client.limits_seen.items()):
+        print(f"rate limit, {bucket}: {limits}")
+    if failures:
+        raise ExceptionGroup(f"no whole crawl of {', '.join(failures)}", list(failures.values()))
+
+
+def crawl_and_prune(
+    client: RiotClient,
+    store: Store,
+    platforms: Sequence[str] | None,
+    days_back: float,
+    minutes: float,
+    min_players: int,
+    keep_days: float,
+) -> None:
+    """Crawl as `crawl_platforms` does, then delete the matches that started more than `keep_days` ago, failed crawl or not.
+
+    A match the crawl still looks back for is never deleted, or each crawl would fetch it again.
+    """
+    keep_days = max(keep_days, days_back)
+    try:
+        crawl_platforms(client, store, platforms, days_back, minutes, min_players)
+    finally:
+        gone = store.prune(datetime.now(UTC) - timedelta(days=keep_days))
+        print(f"pruned {gone} matches that started more than {keep_days:g} days ago")

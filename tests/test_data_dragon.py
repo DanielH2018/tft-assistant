@@ -1,6 +1,6 @@
 import json
 
-from tft_assistant import data_dragon, static_data
+from tft_assistant import data_dragon, downloads
 from tft_assistant.data_dragon import TRAIT_BOARDS, Observed, roster
 
 
@@ -156,11 +156,11 @@ def test_a_record_the_set_does_not_list_lends_an_item_no_numbers():
 
 
 def test_the_files_of_an_older_version_are_deleted_once_the_newest_are_in(monkeypatch, tmp_path):
-    monkeypatch.setattr(static_data, "CACHE_DIR", tmp_path)
+    monkeypatch.setattr(downloads, "CACHE_DIR", tmp_path)
     (tmp_path / "ddragon-versions.json").write_text(json.dumps(["2.1.1"]))
     for name in data_dragon.FILES:
-        (tmp_path / f"ddragon-1.9.1-{name}.json").write_text("{}")
-        (tmp_path / f"ddragon-2.1.1-{name}.json").write_text("{}")
+        (tmp_path / f"ddragon-1.9.1-{name}.json").write_text('{"data": {}}')
+        (tmp_path / f"ddragon-2.1.1-{name}.json").write_text('{"data": {}}')
 
     data_dragon.documents()
 

@@ -170,10 +170,10 @@ the endings: Set 18 has `DA_Component_BFSword`.
 def components_in_order(recipes: dict[str, list[str]], static: StaticData) -> list[str]:
     """The components the recipes use, in `COMPONENT_ORDER`, then any other by name."""
 
-    def place(part: str) -> tuple[int, str]:
+    def place(part: str) -> tuple[int, str, str]:
         known = [at for at, ending in enumerate(COMPONENT_ORDER) if part.endswith(ending)]
         name = static.items[part].name if part in static.items else part
-        return (known[0] if known else len(COMPONENT_ORDER), name)
+        return (known[0] if known else len(COMPONENT_ORDER), name, part)
 
     return sorted({part for parts in recipes.values() for part in parts}, key=place)
 

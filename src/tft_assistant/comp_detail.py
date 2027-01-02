@@ -177,7 +177,8 @@ class _Holdings:
             for holder, build in builds.items():
                 self._present[holder] += 1
                 self._present_places[holder] += board.placement
-                for item in build:
+                # In the order of the ids, so the same boards break a tie the same way in every run.
+                for item in sorted(build):
                     self.held[item, holder] += 1
                     self._held_places[item, holder] += board.placement
 
@@ -332,7 +333,7 @@ def build_notes(members: Sequence[Board], unit: str, static: StaticData) -> tupl
     def compared(first: list[int], second: list[int]) -> bool:
         return len(first) >= _NOTE_BUILDS and len(second) >= _NOTE_BUILDS
 
-    counts = Counter(item for held, _ in builds for item in held)
+    counts = Counter(item for held, _ in builds for item in sorted(held))
     common = [item for item, count in counts.most_common() if count / len(builds) >= _NOTE_SHARE]
     shown = common[:_NOTE_ITEMS]
     critical = set()
@@ -537,7 +538,7 @@ def special_items(members: Sequence[Board], static: StaticData) -> tuple[Special
             if unit == holder:
                 for placed in members[index].units:
                     if placed.character_id == holder:
-                        beside.update(static.finished_items(placed.items) - {name})
+                        beside.update(sorted(static.finished_items(placed.items) - {name}))
         others = [index for index in range(len(members)) if index not in boards]
         swaps: list[Swap] = []
         if len(others) >= _SPECIAL_BOARDS:

@@ -9,15 +9,13 @@ from __future__ import annotations
 
 import json
 import re
-import time
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-import httpx
-
+from tft_assistant import downloads
 from tft_assistant.descriptions import render, render_ability, render_trait
-from tft_assistant.paths import state_path
+from tft_assistant.downloads import kept
 
 DOCUMENT_URL = "https://raw.communitydragon.org/{channel}/cdragon/tft/en_us.json"
 PLANNER_URL = (
@@ -25,8 +23,6 @@ PLANNER_URL = (
     "tftchampions-teamplanner.json"
 )
 ICON_BASE = "https://raw.communitydragon.org/latest/game/"
-CACHE_DIR = state_path("cache", "~/.cache/tft-assistant")
-_MAX_AGE_SECONDS = 24 * 3600
 
 
 @dataclass(frozen=True)
@@ -141,32 +137,14 @@ def _icon_url(path: str | None) -> str | None:
     return f"{ICON_BASE}{path.lower().removesuffix('.tex')}.png" if path else None
 
 
-def daily(url: str, cache_name: str) -> Any:
-    """A JSON file, downloaded at most once a day.
-
-    A download that fails returns the copy already cached, however old, and the next call tries
-    again: a host that is down for an hour must not stop a build that has what it needs. With no
-    copy cached, the failure raises.
-    """
-    cached = CACHE_DIR / cache_name
-    if not cached.exists() or time.time() - cached.stat().st_mtime > _MAX_AGE_SECONDS:
-        try:
-            response = httpx.get(url, timeout=120.0, follow_redirects=True).raise_for_status()
-            parsed = json.loads(response.content)
-        except (httpx.HTTPError, ValueError) as failure:
-            if not cached.exists():
-                raise
-            print(f"kept the cached {cache_name}: the download failed: {failure}", flush=True)
-            return json.loads(cached.read_bytes())
-        CACHE_DIR.mkdir(parents=True, exist_ok=True)
-        cached.write_bytes(response.content)
-        return parsed
-    return json.loads(cached.read_bytes())
+def daily(url: str, name: str) -> Any:
+    """A JSON file, downloaded at most once a day. Raises what `downloads.kept` raises."""
+    return kept(url, name, json.loads, max_age=24 * 3600)
 
 
 def forget(pattern: str, *, keep: str) -> None:
     """Delete the cached files that match `pattern`, but for those whose name starts with `keep`."""
-    for cached in CACHE_DIR.glob(pattern):
+    for cached in downloads.CACHE_DIR.glob(pattern):
         if not cached.name.startswith(keep):
             cached.unlink()
 

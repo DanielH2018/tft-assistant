@@ -1,8 +1,11 @@
-"""The eight final boards of a match payload, as the fields an analysis reads."""
+"""The final boards of match payloads, eight to a match, as the fields an analysis reads."""
 
 from __future__ import annotations
 
+import sys
+from collections.abc import Iterable
 from dataclasses import dataclass
+from functools import cache
 from typing import Any
 
 
@@ -34,7 +37,13 @@ class Board:
     """When its match was played, in milliseconds since 1970."""
 
 
-def boards(match: dict[str, Any]) -> list[Board]:
+def boards(matches: Iterable[dict[str, Any]]) -> list[Board]:
+    """Every final board of some matches.
+
+    Boards repeat each other's units, and a selection holds 160,000 boards, so the boards of one
+    call share one object for each unit, star level and set of items.
+    """
+    unit_of, trait_of = cache(BoardUnit), cache(RiotTrait)
     return [
         Board(
             match["metadata"]["match_id"],
@@ -42,14 +51,15 @@ def boards(match: dict[str, Any]) -> list[Board]:
             participant["level"],
             participant["last_round"],
             tuple(
-                BoardUnit(unit["character_id"], unit["tier"], tuple(unit.get("itemNames") or ()))
+                unit_of(unit["character_id"], unit["tier"], tuple(unit.get("itemNames") or ()))
                 for unit in participant["units"]
             ),
             {
-                trait["name"]: RiotTrait(trait["num_units"], trait["tier_current"], trait["tier_total"])
+                sys.intern(trait["name"]): trait_of(trait["num_units"], trait["tier_current"], trait["tier_total"])
                 for trait in participant["traits"]
             },
             match["info"].get("game_datetime", 0),
         )
+        for match in matches
         for participant in match["info"]["participants"]
     ]

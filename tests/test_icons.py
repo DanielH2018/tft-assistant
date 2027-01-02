@@ -1,4 +1,5 @@
 import io
+import os
 
 import httpx
 from PIL import Image
@@ -47,7 +48,7 @@ def test_an_icon_that_cannot_be_downloaded_keeps_its_address(tmp_path):
     assert line == "1 icons in the site, 2 left at their source"
 
 
-def test_a_second_build_downloads_nothing_and_removes_the_icons_it_no_longer_names(tmp_path):
+def test_a_second_build_downloads_nothing_and_removes_an_icon_no_build_has_named_for_a_day(tmp_path):
     downloads = []
 
     def fetch(url):
@@ -56,11 +57,17 @@ def test_a_second_build_downloads_nothing_and_removes_the_icons_it_no_longer_nam
 
     both = snapshot_of("https://icons.test/a.png", "https://icons.test/b.png")
     mirror([both], tmp_path / "site", fetch=fetch, cache=tmp_path / "cache")
-    dropped = both["units"]["U1"]["icon"]
+    named, dropped = (tmp_path / "site" / unit["icon"] for unit in both["units"].values())
 
     one = snapshot_of("https://icons.test/a.png")
     mirror([one], tmp_path / "site", fetch=fetch, cache=tmp_path / "cache")
 
     assert sorted(downloads) == ["https://icons.test/a.png", "https://icons.test/b.png"]
-    assert [path.name for path in (tmp_path / "site" / "icons").iterdir()] == [one["units"]["U0"]["icon"].split("/")[1]]
-    assert not (tmp_path / "site" / dropped).exists()
+    assert named.exists() and dropped.exists()
+
+    for path in (named, dropped):
+        os.utime(path, (0, 0))
+    mirror([snapshot_of("https://icons.test/a.png")], tmp_path / "site", fetch=fetch, cache=tmp_path / "cache")
+
+    assert named.exists() and not dropped.exists()
+    assert len(downloads) == 2

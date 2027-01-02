@@ -6,7 +6,7 @@ import itertools
 import time
 from collections.abc import Callable
 
-import httpx
+from tft_assistant.downloads import DownloadFailed
 
 
 def refresh(
@@ -47,5 +47,5 @@ def refresh(
 def _build(build: Callable[[], object]) -> None:
     try:
         build()
-    except httpx.HTTPError as failure:
+    except DownloadFailed as failure:
         print(f"the build could not download its static data and the next cycle tries again: {failure}", flush=True)

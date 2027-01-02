@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING, Any
 
 from tft_assistant.boards import Board, boards
 from tft_assistant.competetft import Lobby
-from tft_assistant.paths import state_path
+from tft_assistant.paths import state_path, write_whole
 from tft_assistant.riot import REGION_OF_PLATFORM, AlwaysFails, NotFound, Rank, RiotClient, RiotError, Unreachable
 from tft_assistant.tactics_tools import SearchFailed
 
@@ -258,8 +258,7 @@ class IdBook:
 
     def _keep(self, display: str, entry: dict[str, Any]) -> None:
         self._entries[display.casefold()] = entry
-        self._path.parent.mkdir(parents=True, exist_ok=True)
-        self._path.write_text(json.dumps(self._entries, indent=1, ensure_ascii=False))
+        write_whole(self._path, json.dumps(self._entries, indent=1, ensure_ascii=False))
 
 
 def your_account(
@@ -294,8 +293,7 @@ class MatchCache:
         if path.exists():
             return json.loads(path.read_text())
         match = client.match(platform, match_id)
-        self._directory.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(match, separators=(",", ":")))
+        write_whole(path, json.dumps(match, separators=(",", ":")))
         return match
 
 
@@ -328,7 +326,7 @@ def boards_in(
         if info.get("queue_id") != game_set.ranked_queue or info.get("tft_set_number") != game_set.number:
             continue
         players = [participant["puuid"] for participant in match["info"]["participants"]]
-        found.append(boards(match)[players.index(identity.puuid)])
+        found.append(boards([match])[players.index(identity.puuid)])
         if len(found) == games:
             break
     return found

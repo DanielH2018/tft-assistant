@@ -25,7 +25,7 @@ def site(**pages):
         slug = url.removeprefix(URL).strip("/") or "main"
         if slug not in pages:
             raise httpx.ConnectError("no route")
-        return pages[slug]
+        return pages[slug].encode()
 
     return fetch
 
