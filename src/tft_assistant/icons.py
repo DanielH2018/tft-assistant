@@ -42,11 +42,20 @@ def _small(picture: bytes) -> bytes:
     return small.getvalue()
 
 
-def _cached(url: str, cache: Path | None, fetch: Callable[[str], bytes]) -> bytes | None:
+def _cached(
+    url: str, cache: Path | None, fetch: Callable[[str], bytes]
+) -> bytes | None:
     """The picture at `url`, made small, downloaded at most once a week; None when there is no copy to use."""
     name = f"{ICON_DIR}/{hashlib.sha256(url.encode()).hexdigest()[:24]}.webp"
     try:
-        return kept(url, name, bytes, max_age=_MAX_AGE_SECONDS, cache=cache, fetch=lambda url: _small(fetch(url)))
+        return kept(
+            url,
+            name,
+            bytes,
+            max_age=_MAX_AGE_SECONDS,
+            cache=cache,
+            fetch=lambda url: _small(fetch(url)),
+        )
     except DownloadFailed:
         return None
 
@@ -64,10 +73,23 @@ def mirror(
     that cannot be had keeps its address, so the page shows it from where it came. A copy no
     build has named for a day is removed. Returns one line that says how it went.
     """
-    entries = [entry for snapshot in snapshots for table in _TABLES for entry in snapshot[table].values()]
-    urls = sorted({entry["icon"] for entry in entries if (entry["icon"] or "").startswith("http")})
+    entries = [
+        entry
+        for snapshot in snapshots
+        for table in _TABLES
+        for entry in snapshot[table].values()
+    ]
+    urls = sorted(
+        {entry["icon"] for entry in entries if (entry["icon"] or "").startswith("http")}
+    )
     with ThreadPoolExecutor(max_workers=8) as pool:
-        pictures = dict(zip(urls, pool.map(lambda url: _cached(url, cache, fetch), urls), strict=True))
+        pictures = dict(
+            zip(
+                urls,
+                pool.map(lambda url: _cached(url, cache, fetch), urls),
+                strict=True,
+            )
+        )
 
     local: dict[str, str] = {}
     for url, picture in pictures.items():
@@ -81,4 +103,6 @@ def mirror(
     prune_unnamed(site / ICON_DIR, [site / path for path in local.values()])
 
     missed = len(urls) - len(local)
-    return f"{len(local)} icons in the site" + (f", {missed} left at their source" if missed else "")
+    return f"{len(local)} icons in the site" + (
+        f", {missed} left at their source" if missed else ""
+    )

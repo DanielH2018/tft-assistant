@@ -31,7 +31,10 @@ def _modules() -> dict[str, str]:
 
     A name is the file's path under `web/`, such as `js/app.js`.
     """
-    return {file.relative_to(WEB_DIR).as_posix(): file.read_text() for file in sorted((WEB_DIR / "js").glob("*.js"))}
+    return {
+        file.relative_to(WEB_DIR).as_posix(): file.read_text()
+        for file in sorted((WEB_DIR / "js").glob("*.js"))
+    }
 
 
 def _import_map() -> str:
@@ -42,7 +45,8 @@ def _import_map() -> str:
     the browser's debugger.
     """
     imports = {
-        name: "data:text/javascript;charset=utf-8," + quote(f"{source}\n//# sourceURL=web/{name}", safe=_DATA_URL_KEEPS)
+        name: "data:text/javascript;charset=utf-8,"
+        + quote(f"{source}\n//# sourceURL=web/{name}", safe=_DATA_URL_KEEPS)
         for name, source in _modules().items()
     }
     return json.dumps({"imports": imports})
@@ -59,7 +63,10 @@ def web_stamp() -> dict[str, str]:
         return hashlib.sha256("\0".join(texts).encode()).hexdigest()[:16]
 
     modules = [text for module in _modules().items() for text in module]
-    return {"page": digest((WEB_DIR / "index.html").read_text(), *modules), "style": digest((WEB_DIR / "style.css").read_text())}
+    return {
+        "page": digest((WEB_DIR / "index.html").read_text(), *modules),
+        "style": digest((WEB_DIR / "style.css").read_text()),
+    }
 
 
 def render_page(data: str) -> str:

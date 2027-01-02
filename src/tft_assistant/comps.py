@@ -169,7 +169,9 @@ def recognised_by(units: Iterable[str], static: StaticData) -> set[str]:
     needs nor in the comp's id. The reader's notes are keyed by that id, so it must hold whether or
     not the page shows such a unit.
     """
-    return {unit for unit in units if unit in static.units and static.units[unit].traits}
+    return {
+        unit for unit in units if unit in static.units and static.units[unit].traits
+    }
 
 
 def _unit_ids(board: Board, static: StaticData) -> set[str]:
@@ -183,7 +185,9 @@ def _columns(static: StaticData) -> dict[str, int]:
     return {unit: index for index, unit in enumerate(sorted(static.units))}
 
 
-def _vectors(boards: Sequence[Board], columns: dict[str, int], static: StaticData) -> np.ndarray:
+def _vectors(
+    boards: Sequence[Board], columns: dict[str, int], static: StaticData
+) -> np.ndarray:
     """One unit-length row per board. A costly unit or an itemised unit weighs more than a filler.
 
     A board that holds no unit of `columns` is a row of zeros, which is like no comp.
@@ -193,7 +197,9 @@ def _vectors(boards: Sequence[Board], columns: dict[str, int], static: StaticDat
         for unit in board.units:
             column = columns.get(unit.character_id)
             if column is not None:
-                weight = (1 + 0.25 * min(static.units[unit.character_id].cost, 5)) * (1 + 0.5 * len(unit.items))
+                weight = (1 + 0.25 * min(static.units[unit.character_id].cost, 5)) * (
+                    1 + 0.5 * len(unit.items)
+                )
                 row[column] = max(row[column], weight)
     lengths = np.linalg.norm(rows, axis=1, keepdims=True)
     return rows / np.where(lengths, lengths, 1)
@@ -204,7 +210,9 @@ def _centroid(rows: np.ndarray) -> np.ndarray:
     return centroid / np.linalg.norm(centroid)
 
 
-def _merge_variants(sample: np.ndarray, labels: np.ndarray, likeness: float) -> np.ndarray:
+def _merge_variants(
+    sample: np.ndarray, labels: np.ndarray, likeness: float
+) -> np.ndarray:
     """Relabel, in place, clusters whose centroids are alike: two variants of a comp are one comp.
 
     Density clustering separates a comp's variants when each is dense by itself. Merging them
@@ -221,11 +229,18 @@ def _merge_variants(sample: np.ndarray, labels: np.ndarray, likeness: float) -> 
         labels[labels == found[second]] = found[first]
 
 
-def _dense(sample: np.ndarray, min_cluster: int, merge_likeness: float, fit_likeness: float) -> tuple[list[np.ndarray], list[float]]:
+def _dense(
+    sample: np.ndarray, min_cluster: int, merge_likeness: float, fit_likeness: float
+) -> tuple[list[np.ndarray], list[float]]:
     """The centre of each dense group of a sample, and how alike a board must be to it to belong."""
     if len(sample) < min_cluster:
         return [], []
-    labels = HDBSCAN(min_cluster_size=min_cluster, min_samples=5, cluster_selection_method="leaf", copy=True).fit_predict(sample)
+    labels = HDBSCAN(
+        min_cluster_size=min_cluster,
+        min_samples=5,
+        cluster_selection_method="leaf",
+        copy=True,
+    ).fit_predict(sample)
     centroids, floors = [], []
     for label in sorted(set(_merge_variants(sample, labels, merge_likeness)) - {-1}):
         cluster = sample[labels == label]
@@ -235,14 +250,23 @@ def _dense(sample: np.ndarray, min_cluster: int, merge_likeness: float, fit_like
     return centroids, floors
 
 
-def _placed(vectors: np.ndarray, centroids: list[np.ndarray], floors: list[float]) -> tuple[np.ndarray, np.ndarray]:
+def _placed(
+    vectors: np.ndarray, centroids: list[np.ndarray], floors: list[float]
+) -> tuple[np.ndarray, np.ndarray]:
     """For each board, the nearest centre and whether the board is alike enough to belong to it."""
     likeness = vectors @ np.array(centroids).T
     nearest = likeness.argmax(axis=1)
-    return nearest, likeness[np.arange(len(vectors)), nearest] >= np.array(floors)[nearest]
+    return nearest, likeness[np.arange(len(vectors)), nearest] >= np.array(floors)[
+        nearest
+    ]
 
 
-def _members(boards: Sequence[Board], vectors: np.ndarray, centroids: list[np.ndarray], floors: list[float]) -> list[list[Board]]:
+def _members(
+    boards: Sequence[Board],
+    vectors: np.ndarray,
+    centroids: list[np.ndarray],
+    floors: list[float],
+) -> list[list[Board]]:
     """The boards that belong to each centre, in the centres' order."""
     members: list[list[Board]] = [[] for _ in centroids]
     for board, near, fits in zip(boards, *_placed(vectors, centroids, floors)):
@@ -251,7 +275,9 @@ def _members(boards: Sequence[Board], vectors: np.ndarray, centroids: list[np.nd
     return members
 
 
-def _flex(members: list[Board], core: set[str], static: StaticData) -> tuple[FlexSlot, ...]:
+def _flex(
+    members: list[Board], core: set[str], static: StaticData
+) -> tuple[FlexSlot, ...]:
     """The comp's flex packages, grouped into the slots they compete for.
 
     Units that are usually played together form a package. Two packages take one slot when the
@@ -261,12 +287,19 @@ def _flex(members: list[Board], core: set[str], static: StaticData) -> tuple[Fle
     """
     held = [_unit_ids(board, static) - core for board in members]
     seen = Counter(unit for units in held for unit in units)
-    flex = [unit for unit, count in seen.items() if count / len(members) >= _PACKAGE_FLOOR]
+    flex = [
+        unit for unit, count in seen.items() if count / len(members) >= _PACKAGE_FLOOR
+    ]
     together = Counter((a, b) for units in held for a in units for b in units if a < b)
 
     group = {unit: {unit} for unit in flex}
     for (a, b), count in together.items():
-        if a in group and b in group and count / seen[a] >= _PACKAGE_LINK and count / seen[b] >= _PACKAGE_LINK:
+        if (
+            a in group
+            and b in group
+            and count / seen[a] >= _PACKAGE_LINK
+            and count / seen[b] >= _PACKAGE_LINK
+        ):
             merged = group[a] | group[b]
             for unit in merged:
                 group[unit] = merged
@@ -288,11 +321,21 @@ def _flex(members: list[Board], core: set[str], static: StaticData) -> tuple[Fle
 
     def replace_each_other(first: set[int], second: set[int]) -> bool:
         by_chance = len(first) * len(second) / len(members)
-        return by_chance >= _SLOT_EXPECTED and len(first & second) <= _SLOT_LIFT * by_chance
+        return (
+            by_chance >= _SLOT_EXPECTED
+            and len(first & second) <= _SLOT_LIFT * by_chance
+        )
 
     slots: list[list[tuple[FlexPackage, set[int]]]] = []
     for package, holding in found:
-        fits = next((slot for slot in slots if all(replace_each_other(holding, other) for _, other in slot)), None)
+        fits = next(
+            (
+                slot
+                for slot in slots
+                if all(replace_each_other(holding, other) for _, other in slot)
+            ),
+            None,
+        )
         if fits is None:
             slots.append([(package, holding)])
         else:
@@ -302,7 +345,14 @@ def _flex(members: list[Board], core: set[str], static: StaticData) -> tuple[Fle
         return max(static.units[unit].cost for unit in package.units)
 
     return tuple(
-        FlexSlot(tuple(sorted((package for package, _ in slot), key=lambda package: (cost(package), -package.share))))
+        FlexSlot(
+            tuple(
+                sorted(
+                    (package for package, _ in slot),
+                    key=lambda package: (cost(package), -package.share),
+                )
+            )
+        )
         for slot in slots
     )
 
@@ -313,10 +363,16 @@ def _board_size(pace: Tempo, core: int) -> int:
     A reroll comp rolls at a level below its core's size, so its board is the level its boards
     most often end at.
     """
-    return pace.roll_level if pace.roll_level > core else max(pace.levels, key=lambda level: level[1])[0]
+    return (
+        pace.roll_level
+        if pace.roll_level > core
+        else max(pace.levels, key=lambda level: level[1])[0]
+    )
 
 
-def _subcomps(members: list[Board], core: set[str], level: int, static: StaticData) -> tuple[Subcomp, ...]:
+def _subcomps(
+    members: list[Board], core: set[str], level: int, static: StaticData
+) -> tuple[Subcomp, ...]:
     """The commonest sets of units that fill a board of `level` beside the core.
 
     A subcomp has `level` less the core's size units, so with the core it is a whole board. A
@@ -333,29 +389,47 @@ def _subcomps(members: list[Board], core: set[str], level: int, static: StaticDa
         for units in combinations(others, size):
             holding.setdefault(units, []).append(board.placement)
     floor = max(_SUBCOMP_BOARDS, _SUBCOMP_FLOOR * len(members))
-    common = sorted((units for units, placed in holding.items() if len(placed) >= floor), key=lambda units: (-len(holding[units]), units))
+    common = sorted(
+        (units for units, placed in holding.items() if len(placed) >= floor),
+        key=lambda units: (-len(holding[units]), units),
+    )
     return tuple(
         Subcomp(
             tuple(sorted(units, key=lambda unit: (-static.units[unit].cost, unit))),
             len(holding[units]) / len(members),
             float(np.mean(holding[units])),
-            sum(1 for placement in holding[units] if placement <= 4) / len(holding[units]),
+            sum(1 for placement in holding[units] if placement <= 4)
+            / len(holding[units]),
             holding[units].count(1) / len(holding[units]),
         )
         for units in common[:_SUBCOMPS_SHOWN]
     )
 
 
-def _identity(members: Sequence[Board], core_share: float, static: StaticData) -> Identity:
+def _identity(
+    members: Sequence[Board], core_share: float, static: StaticData
+) -> Identity:
     seen = Counter(unit for board in members for unit in _unit_ids(board, static))
     core = [unit for unit, count in seen.items() if count / len(members) >= core_share]
     core.sort(key=lambda unit: (-static.units[unit].cost, unit))
     carries = itemised_units(members, static)[0][:2]
     traits = typical_traits(members)
-    return Identity(tuple(core), tuple(carries), main_trait(traits, carries, static), carry_trait(traits, carries, static))
+    return Identity(
+        tuple(core),
+        tuple(carries),
+        main_trait(traits, carries, static),
+        carry_trait(traits, carries, static),
+    )
 
 
-def _comp(members: list[Board], short: list[Board], context: Context, total: int, core_share: float, static: StaticData) -> Comp:
+def _comp(
+    members: list[Board],
+    short: list[Board],
+    context: Context,
+    total: int,
+    core_share: float,
+    static: StaticData,
+) -> Comp:
     """The comp whose full boards are `members`, counted over those and its `short` boards."""
     identity = _identity(members, core_share, static)
     core, carries = identity.core, identity.carries
@@ -384,7 +458,11 @@ def _comp(members: list[Board], short: list[Board], context: Context, total: int
         special_items(members, static),
         level_ups(members, static),
         key_units(members, static),
-        tuple(_identity(part, core_share, static) for at in range(_PARTS) if (part := members[at::_PARTS])),
+        tuple(
+            _identity(part, core_share, static)
+            for at in range(_PARTS)
+            if (part := members[at::_PARTS])
+        ),
         _subcomps(members, set(core), _board_size(pace, len(core)), static),
         context.adjusted(every),
         context.trend(every),
@@ -417,10 +495,14 @@ def find_comps(
     def sampled(rows: np.ndarray) -> np.ndarray:
         if len(rows) <= _FIT_SAMPLE:
             return rows
-        return rows[np.random.default_rng(seed).choice(len(rows), _FIT_SAMPLE, replace=False)]
+        return rows[
+            np.random.default_rng(seed).choice(len(rows), _FIT_SAMPLE, replace=False)
+        ]
 
     sample = sampled(vectors)
-    centroids, floors = _dense(sample, min_cluster or max(10, len(sample) // 400), merge_likeness, fit_likeness)
+    centroids, floors = _dense(
+        sample, min_cluster or max(10, len(sample) // 400), merge_likeness, fit_likeness
+    )
     if not centroids:
         return CompReport((), len(boards), 1.0 if boards else 0.0)
     _, fits = _placed(vectors, centroids, floors)
@@ -429,18 +511,34 @@ def find_comps(
     if len(rest) >= _SECOND_PASS:
         # A centre alike a comp of the first clustering is that comp's variant, which the first one's floor left out.
         known = np.array(centroids)
-        for centroid, floor in zip(*_dense(rest, min_cluster or max(10, len(rest) // 200), merge_likeness, fit_likeness)):
+        for centroid, floor in zip(
+            *_dense(
+                rest,
+                min_cluster or max(10, len(rest) // 200),
+                merge_likeness,
+                fit_likeness,
+            )
+        ):
             if (known @ centroid).max() < merge_likeness:
                 centroids.append(centroid)
                 floors.append(floor)
 
     context = Context(boards)
     found: list[Comp] = []
-    for members, joining in zip(_members(full, vectors, centroids, floors), _members(short, _vectors(short, columns, static), centroids, floors)):
+    for members, joining in zip(
+        _members(full, vectors, centroids, floors),
+        _members(short, _vectors(short, columns, static), centroids, floors),
+    ):
         if members:
             comp = _comp(members, joining, context, len(boards), core_share, static)
             shared = len(recognised_by(comp.core, static))
-            if shared >= MIN_CORE or shared == PAIR_CORE and comp.full_boards / len(full) >= PAIR_SHARE:
+            if (
+                shared >= MIN_CORE
+                or shared == PAIR_CORE
+                and comp.full_boards / len(full) >= PAIR_SHARE
+            ):
                 found.append(comp)
     comps = tuple(sorted(found, key=lambda comp: -comp.full_boards))
-    return CompReport(comps, len(boards), 1 - sum(comp.boards for comp in comps) / len(boards))
+    return CompReport(
+        comps, len(boards), 1 - sum(comp.boards for comp in comps) / len(boards)
+    )

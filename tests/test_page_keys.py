@@ -54,4 +54,6 @@ def test_the_explorers_headings_stay_in_view_over_a_long_table(app):
     app.tab("Explorer")
     app.detail.evaluate("pane => pane.scrollTo(0, 200)")
 
-    expect(app.detail.locator("[data-table='units'] th").nth(1)).to_be_in_viewport(ratio=1)
+    expect(app.detail.locator("[data-table='units'] th").nth(1)).to_be_in_viewport(
+        ratio=1
+    )

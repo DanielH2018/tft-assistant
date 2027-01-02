@@ -23,7 +23,16 @@ from typing import TYPE_CHECKING, Any
 
 from tft_assistant.paths import write_whole
 from tft_assistant.riot import RiotClient, RiotError
-from tft_assistant.scout import CACHE_DIR, Identity, IdBook, MatchCache, rank_strength, boards_in, match_window, your_account
+from tft_assistant.scout import (
+    CACHE_DIR,
+    Identity,
+    IdBook,
+    MatchCache,
+    rank_strength,
+    boards_in,
+    match_window,
+    your_account,
+)
 
 if TYPE_CHECKING:
     from tft_assistant.sets import GameSet
@@ -43,14 +52,29 @@ class Windows:
     def __init__(self, path: Path = CACHE_DIR / "windows.jsonl") -> None:
         self._path = path
         lines = path.read_text().splitlines() if path.exists() else []
-        self._kept: dict[str, dict[str, Any]] = {kept["puuid"]: kept for kept in map(json.loads, lines)}
+        self._kept: dict[str, dict[str, Any]] = {
+            kept["puuid"]: kept for kept in map(json.loads, lines)
+        }
 
-    def ids(self, client: RiotClient, identity: Identity, game_set: GameSet, games: int) -> list[str]:
+    def ids(
+        self, client: RiotClient, identity: Identity, game_set: GameSet, games: int
+    ) -> list[str]:
         if self._kept.get(identity.puuid, {}).get("set") != game_set.number:
             window = match_window(client, identity, game_set, games)
-            self._kept = {puuid: kept for puuid, kept in self._kept.items() if kept.get("set") == game_set.number}
-            self._kept[identity.puuid] = {"puuid": identity.puuid, "set": game_set.number, "ids": window}
-            write_whole(self._path, "".join(json.dumps(kept) + "\n" for kept in self._kept.values()))
+            self._kept = {
+                puuid: kept
+                for puuid, kept in self._kept.items()
+                if kept.get("set") == game_set.number
+            }
+            self._kept[identity.puuid] = {
+                "puuid": identity.puuid,
+                "set": game_set.number,
+                "ids": window,
+            }
+            write_whole(
+                self._path,
+                "".join(json.dumps(kept) + "\n" for kept in self._kept.values()),
+            )
         return self._kept[identity.puuid]["ids"]
 
 
@@ -84,11 +108,15 @@ def prefetch(
     raises what `your_account` raises.
     """
     given = {name.casefold(): riot_id for name, riot_id in given_ids.items()}
-    mine, home, on_home = your_account(client, me, given.get(me.casefold()), book, search)
+    mine, home, on_home = your_account(
+        client, me, given.get(me.casefold()), book, search
+    )
     first_spelling: dict[str, str] = {}
     for name in players:
         first_spelling.setdefault(name.casefold(), name)
-    others = [name for folded, name in first_spelling.items() if folded != me.casefold()]
+    others = [
+        name for folded, name in first_spelling.items() if folded != me.casefold()
+    ]
     found: dict[str, Identity] = {me: mine}
     failed: dict[str, str] = {}
 
@@ -104,10 +132,20 @@ def prefetch(
             found[display] = identity
 
     def read(depth: int) -> None:
-        ranked = sorted(found.items(), key=lambda pair: rank_strength(pair[1].rank), reverse=True)
+        ranked = sorted(
+            found.items(), key=lambda pair: rank_strength(pair[1].rank), reverse=True
+        )
         for n, (display, identity) in enumerate(ranked, 1):
+
             def step(identity: Identity = identity) -> Identity:
-                boards_in(client, identity, windows.ids(client, identity, game_set, games), cache, game_set, depth)
+                boards_in(
+                    client,
+                    identity,
+                    windows.ids(client, identity, game_set, games),
+                    cache,
+                    game_set,
+                    depth,
+                )
                 return identity
 
             attempt(display, step)
@@ -115,16 +153,32 @@ def prefetch(
                 log(f"{depth} games: {n}/{len(ranked)} players read")
 
     most = (len(others) + 1) * (games + 1)
-    log(f"{len(others) + 1} players: at most {most} match requests, less the cached ones,"
-        f" about {most / REQUESTS_PER_HOUR:.1f} hours on a key nobody else spends")
+    log(
+        f"{len(others) + 1} players: at most {most} match requests, less the cached ones,"
+        f" about {most / REQUESTS_PER_HOUR:.1f} hours on a key nobody else spends"
+    )
     for display in others:
-        attempt(display, lambda: book.resolve(client, display, given.get(display.casefold()), home, on_home, guess=False))
+        attempt(
+            display,
+            lambda: book.resolve(
+                client,
+                display,
+                given.get(display.casefold()),
+                home,
+                on_home,
+                guess=False,
+            ),
+        )
     unfound = [name for name in others if name not in found and name not in failed]
-    log(f"{len(found)} accounts found; {len(unfound)} names left to guess: {', '.join(unfound)}")
+    log(
+        f"{len(found)} accounts found; {len(unfound)} names left to guess: {', '.join(unfound)}"
+    )
     read(min(FIRST_GAMES, games))
     for display in unfound:
         attempt(display, lambda: book.resolve(client, display, None, home, on_home))
     read(games)
     missing = tuple(name for name in others if name not in found and name not in failed)
-    read_whole = tuple(identity for display, identity in found.items() if display not in failed)
+    read_whole = tuple(
+        identity for display, identity in found.items() if display not in failed
+    )
     return Field(read_whole, missing, tuple(failed.items()))

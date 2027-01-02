@@ -51,11 +51,17 @@ def boards(matches: Iterable[dict[str, Any]]) -> list[Board]:
             participant["level"],
             participant["last_round"],
             tuple(
-                unit_of(unit["character_id"], unit["tier"], tuple(unit.get("itemNames") or ()))
+                unit_of(
+                    unit["character_id"],
+                    unit["tier"],
+                    tuple(unit.get("itemNames") or ()),
+                )
                 for unit in participant["units"]
             ),
             {
-                sys.intern(trait["name"]): trait_of(trait["num_units"], trait["tier_current"], trait["tier_total"])
+                sys.intern(trait["name"]): trait_of(
+                    trait["num_units"], trait["tier_current"], trait["tier_total"]
+                )
                 for trait in participant["traits"]
             },
             match["info"].get("game_datetime", 0),

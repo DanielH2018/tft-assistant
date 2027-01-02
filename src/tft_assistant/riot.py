@@ -80,7 +80,9 @@ def load_key(path: Path = KEY_FILE) -> str:
     try:
         lines = path.read_text().splitlines()
     except FileNotFoundError:
-        raise RiotError(f"no RIOT_API_KEY in the environment and no key file at {path}") from None
+        raise RiotError(
+            f"no RIOT_API_KEY in the environment and no key file at {path}"
+        ) from None
     for line in lines:
         name, _, value = line.partition("=")
         if name.strip() == "RIOT_API_KEY" and value.strip():
@@ -89,7 +91,10 @@ def load_key(path: Path = KEY_FILE) -> str:
 
 
 def _parse_limits(header: str) -> list[tuple[int, float]]:
-    return [(int(limit), float(seconds)) for limit, seconds in (part.split(":") for part in header.split(","))]
+    return [
+        (int(limit), float(seconds))
+        for limit, seconds in (part.split(":") for part in header.split(","))
+    ]
 
 
 class _Bucket:
@@ -183,11 +188,15 @@ class RiotClient:
         transport: httpx.BaseTransport | None = None,
         limiter: RateLimiter | None = None,
     ) -> None:
-        self._http = httpx.Client(headers={"X-Riot-Token": key}, timeout=20.0, transport=transport)
+        self._http = httpx.Client(
+            headers={"X-Riot-Token": key}, timeout=20.0, transport=transport
+        )
         self._limiter = limiter or RateLimiter()
         self.limits_seen: dict[str, str] = {}
 
-    def ladder(self, platform: str, *, below_master: Callable[[], bool] = lambda: False) -> Iterator[list[Player]]:
+    def ladder(
+        self, platform: str, *, below_master: Callable[[], bool] = lambda: False
+    ) -> Iterator[list[Player]]:
         """One platform's ranked ladder from the top, as the players each request returns.
 
         Challenger, Grandmaster and Master come first, one request each. The tiers under them
@@ -197,8 +206,16 @@ class RiotClient:
         Master, and this is how a crawl still finds players then.
         """
         for tier in APEX_TIERS:
-            league = self._get(platform, f"league-{tier}", f"/tft/league/v1/{tier}", {"queue": "RANKED_TFT"})
-            yield [Player(entry["puuid"], platform, tier, entry["leaguePoints"]) for entry in league["entries"]]
+            league = self._get(
+                platform,
+                f"league-{tier}",
+                f"/tft/league/v1/{tier}",
+                {"queue": "RANKED_TFT"},
+            )
+            yield [
+                Player(entry["puuid"], platform, tier, entry["leaguePoints"])
+                for entry in league["entries"]
+            ]
         for tier, division in itertools.product(LOWER_TIERS, DIVISIONS):
             for page in itertools.count(1):
                 if not below_master():
@@ -211,9 +228,19 @@ class RiotClient:
                 )
                 if not entries:
                     break
-                yield [Player(entry["puuid"], platform, f"{tier} {division}", entry["leaguePoints"]) for entry in entries]
+                yield [
+                    Player(
+                        entry["puuid"],
+                        platform,
+                        f"{tier} {division}",
+                        entry["leaguePoints"],
+                    )
+                    for entry in entries
+                ]
 
-    def match_ids(self, platform: str, puuid: str, *, since: int, count: int = 100) -> list[str]:
+    def match_ids(
+        self, platform: str, puuid: str, *, since: int, count: int = 100
+    ) -> list[str]:
         """IDs of a player's matches that started at or after `since`, in epoch seconds."""
         return self._get(
             REGION_OF_PLATFORM[platform],
@@ -223,7 +250,9 @@ class RiotClient:
         )
 
     def match(self, platform: str, match_id: str) -> dict[str, Any]:
-        return self._get(REGION_OF_PLATFORM[platform], "match", f"/tft/match/v1/matches/{match_id}")
+        return self._get(
+            REGION_OF_PLATFORM[platform], "match", f"/tft/match/v1/matches/{match_id}"
+        )
 
     def account(self, game_name: str, tag: str) -> Account | None:
         """The account a Riot ID names, or None when none does.
@@ -240,17 +269,31 @@ class RiotClient:
 
     def tft_platform(self, puuid: str) -> str:
         """The platform a player's TFT history is on, such as "na1"."""
-        found = self._get(ACCOUNT_REGION, "active-region", f"/riot/account/v1/region/by-game/tft/by-puuid/{puuid}")
+        found = self._get(
+            ACCOUNT_REGION,
+            "active-region",
+            f"/riot/account/v1/region/by-game/tft/by-puuid/{puuid}",
+        )
         return found["region"].lower()
 
     def rank(self, platform: str, puuid: str) -> Rank | None:
         """A player's ranked standing this set, or None when they have played no ranked game."""
-        for entry in self._get(platform, "league-by-puuid", f"/tft/league/v1/by-puuid/{puuid}"):
+        for entry in self._get(
+            platform, "league-by-puuid", f"/tft/league/v1/by-puuid/{puuid}"
+        ):
             if entry["queueType"] == "RANKED_TFT":
-                return Rank(entry["tier"], entry["rank"], entry["leaguePoints"], entry["wins"], entry["losses"])
+                return Rank(
+                    entry["tier"],
+                    entry["rank"],
+                    entry["leaguePoints"],
+                    entry["wins"],
+                    entry["losses"],
+                )
         return None
 
-    def _get(self, route: str, method: str, path: str, params: dict[str, Any] | None = None) -> Any:
+    def _get(
+        self, route: str, method: str, path: str, params: dict[str, Any] | None = None
+    ) -> Any:
         app, per_method = f"{route} app", f"{route} {method}"
         if app not in self.limits_seen:
             self._limiter.learn(app, PERSONAL_KEY_LIMITS)
@@ -259,20 +302,31 @@ class RiotClient:
         for attempt in range(_ATTEMPTS):
             self._limiter.acquire(app, per_method)
             try:
-                response = self._http.get(f"https://{route}.api.riotgames.com{path}", params=params)
+                response = self._http.get(
+                    f"https://{route}.api.riotgames.com{path}", params=params
+                )
             except httpx.TransportError as error:
                 failure = error
                 self._limiter.block(per_method, 2.0**attempt)
                 continue
             failure = None
             statuses.append(response.status_code)
-            for bucket, header in ((app, "X-App-Rate-Limit"), (per_method, "X-Method-Rate-Limit")):
+            for bucket, header in (
+                (app, "X-App-Rate-Limit"),
+                (per_method, "X-Method-Rate-Limit"),
+            ):
                 if header in response.headers:
                     self.limits_seen[bucket] = response.headers[header]
                     self._limiter.learn(bucket, response.headers[header])
             if response.status_code == 429:
-                scope = app if response.headers.get("X-Rate-Limit-Type") == "application" else per_method
-                self._limiter.block(scope, float(response.headers.get("Retry-After", 1)))
+                scope = (
+                    app
+                    if response.headers.get("X-Rate-Limit-Type") == "application"
+                    else per_method
+                )
+                self._limiter.block(
+                    scope, float(response.headers.get("Retry-After", 1))
+                )
             elif response.status_code >= 500:
                 self._limiter.block(per_method, 2.0**attempt)
             elif response.is_success:
@@ -280,7 +334,9 @@ class RiotClient:
             elif response.status_code == 404:
                 raise NotFound(f"{method} on {route} found nothing at {path}")
             else:
-                raise RiotError(f"{method} on {route} returned {response.status_code}: {response.text[:200]}")
+                raise RiotError(
+                    f"{method} on {route} returned {response.status_code}: {response.text[:200]}"
+                )
         message = f"{method} on {route} still failed after {_ATTEMPTS} attempts"
         if failure:
             raise Unreachable(f"{message}: {failure!r}") from failure

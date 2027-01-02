@@ -25,7 +25,15 @@ from typing import TYPE_CHECKING, Any
 from tft_assistant.boards import Board, boards
 from tft_assistant.competetft import Lobby
 from tft_assistant.paths import state_path, write_whole
-from tft_assistant.riot import REGION_OF_PLATFORM, AlwaysFails, NotFound, Rank, RiotClient, RiotError, Unreachable
+from tft_assistant.riot import (
+    REGION_OF_PLATFORM,
+    AlwaysFails,
+    NotFound,
+    Rank,
+    RiotClient,
+    RiotError,
+    Unreachable,
+)
 from tft_assistant.tactics_tools import SearchFailed
 
 if TYPE_CHECKING:
@@ -33,7 +41,21 @@ if TYPE_CHECKING:
 
 CACHE_DIR = state_path("scout", "~/.cache/tft-assistant/scout")
 
-GUESSED_TAGS = ("NA1", "NA", "NA2", "TFT", "000", "001", "1", "BR1", "LAN", "LAS", "OCE", "EUW", "KR1")
+GUESSED_TAGS = (
+    "NA1",
+    "NA",
+    "NA2",
+    "TFT",
+    "000",
+    "001",
+    "1",
+    "BR1",
+    "LAN",
+    "LAS",
+    "OCE",
+    "EUW",
+    "KR1",
+)
 """The tags tried with a display name, the commonest default tags first."""
 
 CORE_FIT = 0.6
@@ -49,7 +71,18 @@ LEANS = 0.3
 
 RECENT = 10
 
-_TIERS = ("IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND", "MASTER", "GRANDMASTER", "CHALLENGER")
+_TIERS = (
+    "IRON",
+    "BRONZE",
+    "SILVER",
+    "GOLD",
+    "PLATINUM",
+    "EMERALD",
+    "DIAMOND",
+    "MASTER",
+    "GRANDMASTER",
+    "CHALLENGER",
+)
 _DIVISIONS = ("IV", "III", "II", "I")
 _APEX = {"MASTER", "GRANDMASTER", "CHALLENGER"}
 
@@ -66,7 +99,11 @@ def rank_strength(rank: Rank | None) -> tuple[int, int, int]:
     if rank is None:
         return (-1, -1, -1)
     division = _DIVISIONS.index(rank.division) if rank.division in _DIVISIONS else 0
-    return (_TIERS.index(rank.tier) if rank.tier in _TIERS else -1, division, rank.league_points)
+    return (
+        _TIERS.index(rank.tier) if rank.tier in _TIERS else -1,
+        division,
+        rank.league_points,
+    )
 
 
 @dataclass(frozen=True)
@@ -96,7 +133,14 @@ class Unnamed(Unsure):
     """A guess found only accounts for which Riot's API answers 500 on every attempt."""
 
 
-def _best(client: RiotClient, display: str, riot_ids: Sequence[str], home: str | None, *, given: bool) -> Identity | None:
+def _best(
+    client: RiotClient,
+    display: str,
+    riot_ids: Sequence[str],
+    home: str | None,
+    *,
+    given: bool,
+) -> Identity | None:
     """The likeliest account of those the Riot IDs name: in the `home` region first, then the highest ranked.
 
     A guess passes over an account that has never played TFT, and one unranked this set: a
@@ -134,10 +178,15 @@ def _best(client: RiotClient, display: str, riot_ids: Sequence[str], home: str |
         raise Unsure(f"{problem} or pass --riot-id")
     if not candidates:
         return None
-    candidates.sort(key=lambda c: (REGION_OF_PLATFORM.get(c[1]) == home, rank_strength(c[2])), reverse=True)
+    candidates.sort(
+        key=lambda c: (REGION_OF_PLATFORM.get(c[1]) == home, rank_strength(c[2])),
+        reverse=True,
+    )
     (account, platform, rank), rest = candidates[0], candidates[1:]
     others = tuple(f"{a.riot_id} ({p}, {rank_text(r)})" for a, p, r in rest)
-    return Identity(display, account.riot_id, account.puuid, platform, rank, not given, others)
+    return Identity(
+        display, account.riot_id, account.puuid, platform, rank, not given, others
+    )
 
 
 def resolve(
@@ -178,7 +227,9 @@ def resolve(
     guesses = [f"{name}#{tag}" for name in _game_names(display) for tag in GUESSED_TAGS]
     found = _best(client, display, guesses, home, given=False)
     if found is None and failure:
-        raise Unsure(f"no ranked account matches this name, and {failure}; run it again or pass --riot-id")
+        raise Unsure(
+            f"no ranked account matches this name, and {failure}; run it again or pass --riot-id"
+        )
     return found
 
 
@@ -203,7 +254,9 @@ class IdBook:
     def __init__(self, path: Path = CACHE_DIR / "riot-ids.json") -> None:
         self._path = path
         entries = json.loads(path.read_text()) if path.exists() else {}
-        self._entries: dict[str, dict[str, Any]] = {name: entry for name, entry in entries.items() if entry != {"missing": True}}
+        self._entries: dict[str, dict[str, Any]] = {
+            name: entry for name, entry in entries.items() if entry != {"missing": True}
+        }
 
     def resolve(
         self,
@@ -225,7 +278,12 @@ class IdBook:
         kept = self._entries.get(display.casefold())
         unsure = None
         if kept and "unsure" in kept:
-            if not given and timedelta(0) <= datetime.now(UTC) - datetime.fromisoformat(kept["at"]) < _GUESS_AGAIN:
+            if (
+                not given
+                and timedelta(0)
+                <= datetime.now(UTC) - datetime.fromisoformat(kept["at"])
+                < _GUESS_AGAIN
+            ):
                 unsure, guess = Unnamed(kept["unsure"]), False
             kept = None
         if not given and kept and kept.get("missing"):
@@ -233,25 +291,41 @@ class IdBook:
         if not given and kept and "puuid" in kept:
             rank = client.rank(kept["platform"], kept["puuid"])
             return Identity(
-                display, kept["riot_id"], kept["puuid"], kept["platform"], rank, kept["guessed"], tuple(kept["others"]),
+                display,
+                kept["riot_id"],
+                kept["puuid"],
+                kept["platform"],
+                rank,
+                kept["guessed"],
+                tuple(kept["others"]),
             )
         if given or not kept:
             try:
                 identity = resolve(client, display, given, home, search, guess=guess)
             except Unnamed as error:
-                self._keep(display, {"unsure": str(error), "at": datetime.now(UTC).isoformat()})
+                self._keep(
+                    display, {"unsure": str(error), "at": datetime.now(UTC).isoformat()}
+                )
                 raise
             if identity is None and unsure:
                 raise unsure
         else:
             identity = resolve(client, display, kept["riot_id"], home)
             if identity:
-                identity = replace(identity, guessed=kept["guessed"], others=tuple(kept["others"]))
+                identity = replace(
+                    identity, guessed=kept["guessed"], others=tuple(kept["others"])
+                )
         if identity:
-            self._keep(display, {
-                "riot_id": identity.riot_id, "puuid": identity.puuid, "platform": identity.platform,
-                "guessed": identity.guessed, "others": list(identity.others),
-            })
+            self._keep(
+                display,
+                {
+                    "riot_id": identity.riot_id,
+                    "puuid": identity.puuid,
+                    "platform": identity.platform,
+                    "guessed": identity.guessed,
+                    "others": list(identity.others),
+                },
+            )
         elif guess and not given:
             self._keep(display, _MISS)
         return identity
@@ -262,7 +336,11 @@ class IdBook:
 
 
 def your_account(
-    client: RiotClient, me: str, given: str | None, book: IdBook, search: Callable[[str, str], str | None] | None,
+    client: RiotClient,
+    me: str,
+    given: str | None,
+    book: IdBook,
+    search: Callable[[str, str], str | None] | None,
 ) -> tuple[Identity, str | None, Callable[[str], str | None] | None]:
     """Your own account, its region, and `search` on its platform: what finding the other players starts from.
 
@@ -277,7 +355,9 @@ def your_account(
     """
     mine = book.resolve(client, me, given, None)
     if mine is None:
-        raise LookupError(f"no account matches {given or me!r}; pass your own with --riot-id")
+        raise LookupError(
+            f"no account matches {given or me!r}; pass your own with --riot-id"
+        )
     on_home = remembered(lambda name: search(mine.platform, name)) if search else None
     return mine, REGION_OF_PLATFORM.get(mine.platform), on_home
 
@@ -297,22 +377,44 @@ class MatchCache:
         return match
 
 
-def match_window(client: RiotClient, identity: Identity, game_set: GameSet, games: int) -> list[str]:
+def match_window(
+    client: RiotClient, identity: Identity, game_set: GameSet, games: int
+) -> list[str]:
     """The IDs of a player's newest matches of a set's span, newest first, that `games` boards are read from.
 
     The window holds twice `games`, because some of a player's games are in other queues.
     """
     since = int(game_set.patches[0].starts.timestamp())
-    return client.match_ids(identity.platform, identity.puuid, since=since, count=min(100, games * 2))
+    return client.match_ids(
+        identity.platform, identity.puuid, since=since, count=min(100, games * 2)
+    )
 
 
-def ranked_boards(client: RiotClient, identity: Identity, cache: MatchCache, game_set: GameSet, games: int) -> list[Board]:
+def ranked_boards(
+    client: RiotClient,
+    identity: Identity,
+    cache: MatchCache,
+    game_set: GameSet,
+    games: int,
+) -> list[Board]:
     """A player's final boards from their newest ranked games of a set, newest first, at most `games`."""
-    return boards_in(client, identity, match_window(client, identity, game_set, games), cache, game_set, games)
+    return boards_in(
+        client,
+        identity,
+        match_window(client, identity, game_set, games),
+        cache,
+        game_set,
+        games,
+    )
 
 
 def boards_in(
-    client: RiotClient, identity: Identity, ids: Sequence[str], cache: MatchCache, game_set: GameSet, games: int,
+    client: RiotClient,
+    identity: Identity,
+    ids: Sequence[str],
+    cache: MatchCache,
+    game_set: GameSet,
+    games: int,
 ) -> list[Board]:
     """A player's final boards from the ranked games of a set among `ids`, in their order, at most `games`.
 
@@ -323,9 +425,14 @@ def boards_in(
     for match_id in ids:
         match = cache.match(client, identity.platform, match_id)
         info = match["info"]
-        if info.get("queue_id") != game_set.ranked_queue or info.get("tft_set_number") != game_set.number:
+        if (
+            info.get("queue_id") != game_set.ranked_queue
+            or info.get("tft_set_number") != game_set.number
+        ):
             continue
-        players = [participant["puuid"] for participant in match["info"]["participants"]]
+        players = [
+            participant["puuid"] for participant in match["info"]["participants"]
+        ]
         found.append(boards([match])[players.index(identity.puuid)])
         if len(found) == games:
             break
@@ -359,7 +466,11 @@ class Meta:
             raise ValueError(f"the source page is of set {found}, not set {set_number}")
         return cls(
             snapshot["label"],
-            tuple(MetaComp(c["name"], frozenset(c["core"]), c["avg_placement"]) for c in snapshot["comps"] if c["core"]),
+            tuple(
+                MetaComp(c["name"], frozenset(c["core"]), c["avg_placement"])
+                for c in snapshot["comps"]
+                if c["core"]
+            ),
             {unit: facts["name"] for unit, facts in snapshot["units"].items()},
             {trait: facts["name"] for trait, facts in snapshot["traits"].items()},
         )
@@ -378,7 +489,11 @@ def _counted(trait_tier: int, trait_tiers: int) -> bool:
 
 def _carry(board: Board) -> str | None:
     held = [unit for unit in board.units if len(unit.items) >= 2]
-    return max(held, key=lambda unit: (len(unit.items), unit.stars)).character_id if held else None
+    return (
+        max(held, key=lambda unit: (len(unit.items), unit.stars)).character_id
+        if held
+        else None
+    )
 
 
 def comp_of(board: Board, meta: Meta) -> tuple[str, MetaComp | None]:
@@ -390,12 +505,21 @@ def comp_of(board: Board, meta: Meta) -> tuple[str, MetaComp | None]:
     units = {unit.character_id for unit in board.units}
     fitting = [c for c in meta.comps if len(c.core & units) / len(c.core) >= CORE_FIT]
     if fitting:
-        best = max(fitting, key=lambda c: (len(c.core & units), len(c.core & units) / len(c.core)))
+        best = max(
+            fitting,
+            key=lambda c: (len(c.core & units), len(c.core & units) / len(c.core)),
+        )
         return best.name, best
-    played = [(t.tier, t.units, name) for name, t in board.riot_traits.items() if _counted(t.tier, t.tiers)]
+    played = [
+        (t.tier, t.units, name)
+        for name, t in board.riot_traits.items()
+        if _counted(t.tier, t.tiers)
+    ]
     trait = meta.trait(max(played)[2]) if played else ""
     carry = _carry(board)
-    return " ".join(part for part in ("Off-meta:", trait, meta.unit(carry) if carry else "") if part), None
+    return " ".join(
+        part for part in ("Off-meta:", trait, meta.unit(carry) if carry else "") if part
+    ), None
 
 
 @dataclass(frozen=True)
@@ -426,7 +550,9 @@ class Profile:
 
     @property
     def pool(self) -> tuple[CompPlay, ...]:
-        return tuple(c for c in self.comps if c.share >= POOL_SHARE and c.games >= POOL_GAMES)
+        return tuple(
+            c for c in self.comps if c.share >= POOL_SHARE and c.games >= POOL_GAMES
+        )
 
     @property
     def off_meta(self) -> float:
@@ -454,8 +580,14 @@ def profile(identity: Identity, played: Sequence[Board], meta: Meta) -> Profile:
         name, comp = comp_of(board, meta)
         named[name].append(board)
         meta_avg[name] = comp.avg_placement if comp else None
-        traits.update(meta.trait(t) for t, line in board.riot_traits.items() if _counted(line.tier, line.tiers))
-        carries.update(meta.unit(u.character_id) for u in board.units if len(u.items) >= 3)
+        traits.update(
+            meta.trait(t)
+            for t, line in board.riot_traits.items()
+            if _counted(line.tier, line.tiers)
+        )
+        carries.update(
+            meta.unit(u.character_id) for u in board.units if len(u.items) >= 3
+        )
     total = len(played)
     comps = sorted(
         (
@@ -506,8 +638,13 @@ def contests(seats: Sequence[Seat]) -> list[Contest]:
     for seat in seats:
         for comp in seat.profile.pool if seat.profile else ():
             holders[comp.name].append((seat.display, comp.share))
-    found = [Contest(comp, tuple(sorted(players, key=lambda p: -p[1]))) for comp, players in holders.items()]
-    return sorted(found, key=lambda c: (-len(c.players), -sum(share for _, share in c.players)))
+    found = [
+        Contest(comp, tuple(sorted(players, key=lambda p: -p[1])))
+        for comp, players in holders.items()
+    ]
+    return sorted(
+        found, key=lambda c: (-len(c.players), -sum(share for _, share in c.players))
+    )
 
 
 @dataclass(frozen=True)
@@ -547,20 +684,53 @@ def scout(
     given = {name.casefold(): riot_id for name, riot_id in given_ids.items()}
     order = sorted(lobby.players, key=lambda name: name.casefold() != me.casefold())
     you = order[0]
-    mine, home, on_home = your_account(client, you, given.get(you.casefold()), book, search)
+    mine, home, on_home = your_account(
+        client, you, given.get(you.casefold()), book, search
+    )
     seats = []
     for display in order:
         try:
-            identity = mine if display == you else book.resolve(client, display, given.get(display.casefold()), home, on_home)
+            identity = (
+                mine
+                if display == you
+                else book.resolve(
+                    client, display, given.get(display.casefold()), home, on_home
+                )
+            )
             if identity is None:
-                seats.append(Seat(display, None, "no ranked account matches this name; pass --riot-id"))
+                seats.append(
+                    Seat(
+                        display,
+                        None,
+                        "no ranked account matches this name; pass --riot-id",
+                    )
+                )
                 log(f"{display}: no account found")
                 continue
             played = ranked_boards(client, identity, cache, game_set, games)
             seats.append(Seat(display, profile(identity, played, meta)))
-            log(f"{display}: {identity.riot_id} on {identity.platform}, {len(played)} ranked games")
+            log(
+                f"{display}: {identity.riot_id} on {identity.platform}, {len(played)} ranked games"
+            )
         except RiotError as error:
-            seats.append(Seat(display, None, str(error) if isinstance(error, Unsure) else f"Riot's API failed: {error}"))
+            seats.append(
+                Seat(
+                    display,
+                    None,
+                    str(error)
+                    if isinstance(error, Unsure)
+                    else f"Riot's API failed: {error}",
+                )
+            )
             log(f"{display}: {error}")
     since = game_set.patches[0].starts
-    return Report(lobby, seats[0], tuple(seats[1:]), tuple(contests(seats)), meta.label, since, games, datetime.now(UTC))
+    return Report(
+        lobby,
+        seats[0],
+        tuple(seats[1:]),
+        tuple(contests(seats)),
+        meta.label,
+        since,
+        games,
+        datetime.now(UTC),
+    )

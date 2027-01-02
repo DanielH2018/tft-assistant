@@ -15,7 +15,7 @@ COALS = """<h1>Coals</h1><h3>Ember</h3><section><div><h3>10 Coals</h3><span><img
 
 
 def page(*parts, patch="19.2b"):
-    return f"<html><body>{''.join(parts)}<script>start({{patch:\"{patch}\"}})</script></body></html>"
+    return f'<html><body>{"".join(parts)}<script>start({{patch:"{patch}"}})</script></body></html>'
 
 
 def site(**pages):
@@ -36,8 +36,16 @@ def test_a_table_heads_its_costs_and_repeats_a_cell_in_every_row_it_spans():
 
     _, found = parse(page(SHOP, f"<section><h2>Tiers</h2>{tree}</section>"), 19)
 
-    assert found["Shop Odds"] == {"columns": ["Level", "1-cost", "2-cost"], "rows": [["1", "100%", "0%"]], "patch": "19.2b"}
-    assert found["Tiers"]["rows"] == [["Gold", "Silver", "1%"], ["Gold", "Silver", "2%"], ["Gold", "Gold", "3%"]]
+    assert found["Shop Odds"] == {
+        "columns": ["Level", "1-cost", "2-cost"],
+        "rows": [["1", "100%", "0%"]],
+        "patch": "19.2b",
+    }
+    assert found["Tiers"]["rows"] == [
+        ["Gold", "Silver", "1%"],
+        ["Gold", "Silver", "2%"],
+        ["Gold", "Gold", "3%"],
+    ]
 
 
 def test_a_page_of_cards_gives_a_row_for_each_with_its_worth_and_its_rewards():
@@ -49,23 +57,50 @@ def test_a_page_of_cards_gives_a_row_for_each_with_its_worth_and_its_rewards():
             [
                 {"text": "10 Coals", "note": "Coal level 1"},
                 "6",
-                {"rewards": [{"chance": "25%", "things": ["2x Bow", "random unit (Ash, Cinder)"]}, {"chance": "75%", "things": ["Ash & Coal"]}]},
+                {
+                    "rewards": [
+                        {
+                            "chance": "25%",
+                            "things": ["2x Bow", "random unit (Ash, Cinder)"],
+                        },
+                        {"chance": "75%", "things": ["Ash & Coal"]},
+                    ]
+                },
             ],
-            [{"text": "20 Coals", "note": ""}, "", {"rewards": [{"chance": "", "things": ["4 gold"]}]}],
+            [
+                {"text": "20 Coals", "note": ""},
+                "",
+                {"rewards": [{"chance": "", "things": ["4 gold"]}]},
+            ],
         ],
         "patch": "19.2b",
     }
 
 
-def test_the_index_leads_to_the_games_and_the_traits_tables_and_a_table_that_cannot_be_read_is_named(tmp_path, capsys):
-    found = tables(19, cache=tmp_path, fetch=site(main=page(INDEX, SHOP), orbs="<html>changed</html>", coals=page(INDEX, COALS)))
+def test_the_index_leads_to_the_games_and_the_traits_tables_and_a_table_that_cannot_be_read_is_named(
+    tmp_path, capsys
+):
+    found = tables(
+        19,
+        cache=tmp_path,
+        fetch=site(
+            main=page(INDEX, SHOP),
+            orbs="<html>changed</html>",
+            coals=page(INDEX, COALS),
+        ),
+    )
 
-    assert [(table["slug"], table["title"], table["group"]) for table in found] == [("shop-odds", "Shop Odds", "game"), ("coals", "Coals", "traits")]
+    assert [(table["slug"], table["title"], table["group"]) for table in found] == [
+        ("shop-odds", "Shop Odds", "game"),
+        ("coals", "Coals", "traits"),
+    ]
     assert "'Orbs'" in capsys.readouterr().out
 
 
 def test_the_tables_of_another_set_are_left_out(tmp_path):
     pages = {"main": page(INDEX, SHOP), "coals": page(COALS, patch="18.9")}
 
-    assert [table["slug"] for table in tables(19, cache=tmp_path, fetch=site(**pages))] == ["shop-odds"]
+    assert [
+        table["slug"] for table in tables(19, cache=tmp_path, fetch=site(**pages))
+    ] == ["shop-odds"]
     assert tables(20, cache=tmp_path, fetch=site(**pages)) == []

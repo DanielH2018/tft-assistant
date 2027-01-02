@@ -39,7 +39,10 @@ def refresh(
         try:
             crawl()
         except Exception as failure:  # noqa: BLE001 - whatever the API did, the next cycle tries again
-            print(f"the crawl failed and the next cycle tries again: {failure}", flush=True)
+            print(
+                f"the crawl failed and the next cycle tries again: {failure}",
+                flush=True,
+            )
         _build(build)
         sleep(max(0.0, cycle_seconds - (clock() - started)))
 
@@ -48,4 +51,7 @@ def _build(build: Callable[[], object]) -> None:
     try:
         build()
     except DownloadFailed as failure:
-        print(f"the build could not download its static data and the next cycle tries again: {failure}", flush=True)
+        print(
+            f"the build could not download its static data and the next cycle tries again: {failure}",
+            flush=True,
+        )

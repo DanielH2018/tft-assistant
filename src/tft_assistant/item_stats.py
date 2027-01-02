@@ -43,7 +43,9 @@ def kind_of(item: Item) -> str | None:
         return ARTIFACT
     if item.is_component:
         return None
-    if item.components and all(part.endswith(_TRAIT_COMPONENTS) for part in item.components):
+    if item.components and all(
+        part.endswith(_TRAIT_COMPONENTS) for part in item.components
+    ):
         return OTHER
     return CRAFTABLE if item.components else OTHER
 
@@ -63,12 +65,19 @@ class ItemStat:
     """The average placement among boards that ended at the same levels."""
 
 
-def find_item_stats(boards: Sequence[Board], static: StaticData) -> tuple[ItemStat, ...]:
+def find_item_stats(
+    boards: Sequence[Board], static: StaticData
+) -> tuple[ItemStat, ...]:
     """The items on at least `MIN_BOARDS` boards, most held first. A loose component has no row."""
     context = Context(boards)
     holding: dict[str, list[Board]] = defaultdict(list)
     for board in boards:
-        for item in {item for unit in board.units for item in unit.items if item in static.items and kind_of(static.items[item])}:
+        for item in {
+            item
+            for unit in board.units
+            for item in unit.items
+            if item in static.items and kind_of(static.items[item])
+        }:
             holding[item].append(board)
     stats = [
         ItemStat(

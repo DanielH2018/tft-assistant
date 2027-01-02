@@ -65,7 +65,13 @@ def documents() -> tuple[str, dict[str, dict[str, Any]]]:
     The files of an older version can be of an older set, so they are deleted once the newest are in.
     """
     version = daily(VERSIONS_URL, "ddragon-versions.json")[0]
-    files = {name: daily(DATA_URL.format(version=version, name=name), f"ddragon-{version}-{name}.json") for name in FILES}
+    files = {
+        name: daily(
+            DATA_URL.format(version=version, name=name),
+            f"ddragon-{version}-{name}.json",
+        )
+        for name in FILES
+    }
     forget("ddragon-*-tft-*.json", keep=f"ddragon-{version}-")
     return version, files
 
@@ -82,15 +88,21 @@ class Observed:
 
     boards: Counter[str] = field(default_factory=Counter)
     """How many boards field each unit."""
-    beside: dict[str, Counter[str]] = field(default_factory=lambda: defaultdict(Counter))
+    beside: dict[str, Counter[str]] = field(
+        default_factory=lambda: defaultdict(Counter)
+    )
     """For each unit, how many of its boards hold each trait in their tally."""
     together: Counter[tuple[str, str]] = field(default_factory=Counter)
     """How many boards field each pair of units, a unit with itself included."""
-    counted: dict[str, Counter[str]] = field(default_factory=lambda: defaultdict(Counter))
+    counted: dict[str, Counter[str]] = field(
+        default_factory=lambda: defaultdict(Counter)
+    )
     """For each unit, the sum over its boards of each trait's count."""
     fewest: dict[str, dict[int, int]] = field(default_factory=lambda: defaultdict(dict))
     """For each trait, the fewest units a board counted at each tier it reached."""
-    styles: dict[str, dict[int, Counter[int]]] = field(default_factory=lambda: defaultdict(lambda: defaultdict(Counter)))
+    styles: dict[str, dict[int, Counter[int]]] = field(
+        default_factory=lambda: defaultdict(lambda: defaultdict(Counter))
+    )
 
     @classmethod
     def of(cls, matches: Iterable[Mapping[str, Any]]) -> Observed:
@@ -102,13 +114,17 @@ class Observed:
                     tier = trait["tier_current"]
                     if tier >= 1:
                         fewest = seen.fewest[trait["name"]]
-                        fewest[tier] = min(fewest.get(tier, trait["num_units"]), trait["num_units"])
+                        fewest[tier] = min(
+                            fewest.get(tier, trait["num_units"]), trait["num_units"]
+                        )
                         seen.styles[trait["name"]][tier][trait["style"]] += 1
                 fielded = sorted({unit["character_id"] for unit in player["units"]})
                 for unit in fielded:
                     seen.boards[unit] += 1
                     seen.beside[unit].update(trait["name"] for trait in tally)
-                    seen.counted[unit].update({trait["name"]: trait["num_units"] for trait in tally})
+                    seen.counted[unit].update(
+                        {trait["name"]: trait["num_units"] for trait in tally}
+                    )
                     seen.together.update((unit, other) for other in fielded)
         return seen
 
@@ -119,10 +135,23 @@ class Observed:
 
         units = sorted(self.boards)
         traits = sorted({trait for counts in self.counted.values() for trait in counts})
-        gram = np.array([[self.together[(a, b)] for b in units] for a in units], dtype=float)
-        sums = np.array([[self.counted[unit][trait] for trait in traits] for unit in units], dtype=float)
-        weights = np.linalg.lstsq(gram, sums, rcond=None)[0] if units and traits else np.zeros((0, 0))
-        return {(unit, trait): float(weights[i, j]) for i, unit in enumerate(units) for j, trait in enumerate(traits)}
+        gram = np.array(
+            [[self.together[(a, b)] for b in units] for a in units], dtype=float
+        )
+        sums = np.array(
+            [[self.counted[unit][trait] for trait in traits] for unit in units],
+            dtype=float,
+        )
+        weights = (
+            np.linalg.lstsq(gram, sums, rcond=None)[0]
+            if units and traits
+            else np.zeros((0, 0))
+        )
+        return {
+            (unit, trait): float(weights[i, j])
+            for i, unit in enumerate(units)
+            for j, trait in enumerate(traits)
+        }
 
     def traits_of(self, unit: str) -> tuple[str, ...]:
         fielded = self.boards[unit]
@@ -132,7 +161,8 @@ class Observed:
             sorted(
                 trait
                 for trait, count in self.beside[unit].items()
-                if count / fielded >= TRAIT_SHARE and self._weights.get((unit, trait), 0.0) >= TRAIT_WEIGHT
+                if count / fielded >= TRAIT_SHARE
+                and self._weights.get((unit, trait), 0.0) >= TRAIT_WEIGHT
             )
         )
 
@@ -147,12 +177,18 @@ class Observed:
             lowest.setdefault(fewest, tier)
         counts = sorted(lowest)
         return tuple(
-            Breakpoint(count, following - 1, self.styles[trait][lowest[count]].most_common(1)[0][0])
+            Breakpoint(
+                count,
+                following - 1,
+                self.styles[trait][lowest[count]].most_common(1)[0][0],
+            )
             for count, following in zip(counts, [*counts[1:], _LAST_MAX_UNITS + 1])
         )
 
 
-def _breakpoints(seen: tuple[Breakpoint, ...], effects: Iterable[Mapping[str, Any]]) -> tuple[Breakpoint, ...]:
+def _breakpoints(
+    seen: tuple[Breakpoint, ...], effects: Iterable[Mapping[str, Any]]
+) -> tuple[Breakpoint, ...]:
     """A trait's breakpoints: the ones `effects` list, each count once, where every one of `seen` is among them."""
     styles: dict[int, int] = {}
     for effect in effects:
@@ -160,12 +196,19 @@ def _breakpoints(seen: tuple[Breakpoint, ...], effects: Iterable[Mapping[str, An
     counts = sorted(styles)
     if not {point.min_units for point in seen} <= set(counts) or not seen:
         return seen
-    return tuple(Breakpoint(count, following - 1, styles[count]) for count, following in zip(counts, [*counts[1:], _LAST_MAX_UNITS + 1]))
+    return tuple(
+        Breakpoint(count, following - 1, styles[count])
+        for count, following in zip(counts, [*counts[1:], _LAST_MAX_UNITS + 1])
+    )
 
 
 def _image(version: str, record: Mapping[str, Any], key: str = "full") -> str | None:
     image = record.get("image") or {}
-    return IMAGE_URL.format(version=version, group=image["group"], file=quote(image[key])) if image.get(key) else None
+    return (
+        IMAGE_URL.format(version=version, group=image["group"], file=quote(image[key]))
+        if image.get(key)
+        else None
+    )
 
 
 def roster(
@@ -231,7 +274,9 @@ def roster(
         for api_name, record in files["tft-item"]["data"].items()
     }
     by_name = {record["name"].lower(): api_name for api_name, record in records.items()}
-    built_from = {part for record in records.values() for part in record.get("composition") or ()}
+    built_from = {
+        part for record in records.values() for part in record.get("composition") or ()
+    }
     items = {}
     for api_name, record in records.items():
         recipe = tuple(record.get("composition") or ())
@@ -250,7 +295,11 @@ def roster(
             _item_stats(record, described),
         )
     offered = set(entry.get("augments") or ())
-    tied = {item["apiName"]: item.get("associatedTraits") or () for item in community["items"] if item["apiName"] in offered}
+    tied = {
+        item["apiName"]: item.get("associatedTraits") or ()
+        for item in community["items"]
+        if item["apiName"] in offered
+    }
     augments = {
         api_name: Augment(
             api_name,

@@ -24,7 +24,9 @@ from typing import Any
 
 from tft_assistant.paths import state_path, write_whole
 
-DEFAULT_PATH = state_path("keep/comp-ids.json", "~/.local/share/tft-assistant/comp-ids.json")
+DEFAULT_PATH = state_path(
+    "keep/comp-ids.json", "~/.local/share/tft-assistant/comp-ids.json"
+)
 
 _SAME_COMP = 0.6
 """Two cores are one comp when the units they share are at least this share of the units either has.
@@ -38,7 +40,9 @@ def _overlap(first: Sequence[str], second: Sequence[str]) -> float:
     return len(set(first) & set(second)) / len(set(first) | set(second))
 
 
-def _same_comps(cores: Sequence[Sequence[str]], known: Mapping[str, Sequence[str]]) -> dict[int, str]:
+def _same_comps(
+    cores: Sequence[Sequence[str]], known: Mapping[str, Sequence[str]]
+) -> dict[int, str]:
     """The id in `known` of each core that is one comp with a core there, by the core's position.
 
     The closest pairs are taken first, and no core and no id is in two of them.
@@ -53,7 +57,11 @@ def _same_comps(cores: Sequence[Sequence[str]], known: Mapping[str, Sequence[str
     )
     ids: dict[int, str] = {}
     for overlap, position, comp_id in pairs:
-        if overlap >= _SAME_COMP and position not in ids and comp_id not in ids.values():
+        if (
+            overlap >= _SAME_COMP
+            and position not in ids
+            and comp_id not in ids.values()
+        ):
             ids[position] = comp_id
     return ids
 
@@ -116,7 +124,9 @@ class CompIds:
         self._write(every_set)
         return [ids[position] for position in range(len(cores))]
 
-    def name(self, set_number: int, patch: str, wishes: Sequence[Wish]) -> dict[str, str]:
+    def name(
+        self, set_number: int, patch: str, wishes: Sequence[Wish]
+    ) -> dict[str, str]:
         """The name of each comp of a list, by its id, and the file updated to hold them.
 
         The first list of a patch in a build settles the name of each comp in it, and the patch's
@@ -127,17 +137,44 @@ class CompIds:
         comps that may have a name, the one with the most boards has it.
         """
         tables = self._read()
-        kept: dict[str, str] = tables.setdefault(_NAMES, {}).setdefault(str(set_number), {}).setdefault(patch, {})
+        kept: dict[str, str] = (
+            tables.setdefault(_NAMES, {})
+            .setdefault(str(set_number), {})
+            .setdefault(patch, {})
+        )
         settled = self._settled.setdefault((set_number, patch), {})
-        waiting = [wish for wish in sorted(wishes, key=lambda wish: -wish.boards) if wish.comp_id not in settled]
-        held = {wish.comp_id: kept[wish.comp_id] for wish in waiting if kept.get(wish.comp_id) in wish.fits}
+        waiting = [
+            wish
+            for wish in sorted(wishes, key=lambda wish: -wish.boards)
+            if wish.comp_id not in settled
+        ]
+        held = {
+            wish.comp_id: kept[wish.comp_id]
+            for wish in waiting
+            if kept.get(wish.comp_id) in wish.fits
+        }
         boards = {wish.comp_id: wish.boards for wish in waiting}
         for wish in waiting:
             last = held.pop(wish.comp_id, None)
-            taken = {*settled.values(), *(name for comp_id, name in held.items() if wish.boards < _TAKES * boards[comp_id])}
-            wanted = wish.names if last is None else (wish.fits[last], last, *wish.names)
-            settled[wish.comp_id] = next((name for name in wanted if name not in taken), wish.names[0])
-            for comp_id in [comp_id for comp_id, name in kept.items() if name == settled[wish.comp_id]]:
+            taken = {
+                *settled.values(),
+                *(
+                    name
+                    for comp_id, name in held.items()
+                    if wish.boards < _TAKES * boards[comp_id]
+                ),
+            }
+            wanted = (
+                wish.names if last is None else (wish.fits[last], last, *wish.names)
+            )
+            settled[wish.comp_id] = next(
+                (name for name in wanted if name not in taken), wish.names[0]
+            )
+            for comp_id in [
+                comp_id
+                for comp_id, name in kept.items()
+                if name == settled[wish.comp_id]
+            ]:
                 del kept[comp_id]
             kept[wish.comp_id] = settled[wish.comp_id]
         self._write(tables)

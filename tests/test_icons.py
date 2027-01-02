@@ -14,26 +14,55 @@ def picture(colour, side=32):
 
 
 def snapshot_of(*urls):
-    units = {f"U{index}": {"name": f"U{index}", "icon": url} for index, url in enumerate(urls)}
-    return {"units": units, "traits": {"T": {"name": "T", "icon": None}}, "items": {}, "augments": {}}
+    units = {
+        f"U{index}": {"name": f"U{index}", "icon": url}
+        for index, url in enumerate(urls)
+    }
+    return {
+        "units": units,
+        "traits": {"T": {"name": "T", "icon": None}},
+        "items": {},
+        "augments": {},
+    }
 
 
 def test_a_mirrored_icon_is_a_file_in_the_site_that_the_snapshot_points_at(tmp_path):
     snapshot = snapshot_of("https://icons.test/a.png", "https://icons.test/b.png")
-    pictures = {"https://icons.test/a.png": picture("red", 32), "https://icons.test/b.png": picture("blue", 256)}
+    pictures = {
+        "https://icons.test/a.png": picture("red", 32),
+        "https://icons.test/b.png": picture("blue", 256),
+    }
 
-    line = mirror([snapshot], tmp_path / "site", fetch=pictures.__getitem__, cache=tmp_path / "cache")
+    line = mirror(
+        [snapshot],
+        tmp_path / "site",
+        fetch=pictures.__getitem__,
+        cache=tmp_path / "cache",
+    )
 
     paths = [unit["icon"] for unit in snapshot["units"].values()]
     shown = [Image.open(tmp_path / "site" / path) for path in paths]
-    assert [(copy.format, copy.size) for copy in shown] == [("WEBP", (32, 32)), ("WEBP", (144, 144))]
-    assert [max("RGB", key=lambda band: copy.convert("RGB").getpixel((9, 9))["RGB".index(band)]) for copy in shown] == ["R", "B"]
+    assert [(copy.format, copy.size) for copy in shown] == [
+        ("WEBP", (32, 32)),
+        ("WEBP", (144, 144)),
+    ]
+    assert [
+        max(
+            "RGB",
+            key=lambda band: copy.convert("RGB").getpixel((9, 9))["RGB".index(band)],
+        )
+        for copy in shown
+    ] == ["R", "B"]
     assert snapshot["traits"]["T"]["icon"] is None
     assert line == "2 icons in the site"
 
 
 def test_an_icon_that_cannot_be_downloaded_keeps_its_address(tmp_path):
-    snapshot = snapshot_of("https://icons.test/a.png", "https://icons.test/gone.png", "https://icons.test/no-picture.png")
+    snapshot = snapshot_of(
+        "https://icons.test/a.png",
+        "https://icons.test/gone.png",
+        "https://icons.test/no-picture.png",
+    )
 
     def fetch(url):
         if url.endswith("gone.png"):
@@ -48,7 +77,9 @@ def test_an_icon_that_cannot_be_downloaded_keeps_its_address(tmp_path):
     assert line == "1 icons in the site, 2 left at their source"
 
 
-def test_a_second_build_downloads_nothing_and_removes_an_icon_no_build_has_named_for_a_day(tmp_path):
+def test_a_second_build_downloads_nothing_and_removes_an_icon_no_build_has_named_for_a_day(
+    tmp_path,
+):
     downloads = []
 
     def fetch(url):
@@ -57,7 +88,9 @@ def test_a_second_build_downloads_nothing_and_removes_an_icon_no_build_has_named
 
     both = snapshot_of("https://icons.test/a.png", "https://icons.test/b.png")
     mirror([both], tmp_path / "site", fetch=fetch, cache=tmp_path / "cache")
-    named, dropped = (tmp_path / "site" / unit["icon"] for unit in both["units"].values())
+    named, dropped = (
+        tmp_path / "site" / unit["icon"] for unit in both["units"].values()
+    )
 
     one = snapshot_of("https://icons.test/a.png")
     mirror([one], tmp_path / "site", fetch=fetch, cache=tmp_path / "cache")
@@ -67,7 +100,12 @@ def test_a_second_build_downloads_nothing_and_removes_an_icon_no_build_has_named
 
     for path in (named, dropped):
         os.utime(path, (0, 0))
-    mirror([snapshot_of("https://icons.test/a.png")], tmp_path / "site", fetch=fetch, cache=tmp_path / "cache")
+    mirror(
+        [snapshot_of("https://icons.test/a.png")],
+        tmp_path / "site",
+        fetch=fetch,
+        cache=tmp_path / "cache",
+    )
 
     assert named.exists() and not dropped.exists()
     assert len(downloads) == 2

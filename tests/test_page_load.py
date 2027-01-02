@@ -53,7 +53,9 @@ def test_a_page_on_a_server_that_keeps_no_edits_says_nothing_of_them(app):
 
 
 def test_a_list_of_folded_sections_the_browser_garbled_folds_none(app):
-    app.page.evaluate("() => localStorage.setItem('tft-assistant.folded-sections', '[\"Fle')")
+    app.page.evaluate(
+        "() => localStorage.setItem('tft-assistant.folded-sections', '[\"Fle')"
+    )
 
     app.load()
 
@@ -68,7 +70,9 @@ def test_a_page_with_no_snapshot_says_what_it_waits_for(page, running, tmp_path)
     expect(page.locator("#detail")).to_contain_text("No snapshot yet.")
 
 
-def test_an_edit_to_a_module_reloads_the_dev_page(site, page, running, tmp_path, monkeypatch):
+def test_an_edit_to_a_module_reloads_the_dev_page(
+    site, page, running, tmp_path, monkeypatch
+):
     web = tmp_path / "web"
     shutil.copytree(build.WEB_DIR, web)
     monkeypatch.setattr(build, "WEB_DIR", web)

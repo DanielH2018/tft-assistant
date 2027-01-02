@@ -62,22 +62,47 @@ class _Row:
 def _reader(snapshot: dict[str, Any]) -> Callable[[Board], _Row]:
     """What reads a board as a row of the names `snapshot` holds."""
     units, items, traits = snapshot["units"], snapshot["items"], snapshot["traits"]
-    based = {item: entry["radiant_of"] if entry["radiant_of"] in items else item for item, entry in items.items()}
+    based = {
+        item: entry["radiant_of"] if entry["radiant_of"] in items else item
+        for item, entry in items.items()
+    }
 
     # Boards repeat each other's builds and traits, so each is made once and shared.
     @cache
-    def known(unit: str, stars: int, held: tuple[str, ...]) -> tuple[str, int, tuple[str, ...]]:
-        return unit, stars, tuple(sorted([based[item] for item in held if item in based][:_MOST_ITEMS]))
+    def known(
+        unit: str, stars: int, held: tuple[str, ...]
+    ) -> tuple[str, int, tuple[str, ...]]:
+        return (
+            unit,
+            stars,
+            tuple(
+                sorted([based[item] for item in held if item in based][:_MOST_ITEMS])
+            ),
+        )
 
     @cache
     def active(tally: tuple[tuple[str, int], ...]) -> tuple[tuple[str, int], ...]:
         # The step comes from the count and not from Riot's tier, because several tiers can share one count.
-        reached = ((trait, [at for at in traits[trait]["breakpoints"] if at <= count]) for trait, count in tally if trait in traits)
+        reached = (
+            (trait, [at for at in traits[trait]["breakpoints"] if at <= count])
+            for trait, count in tally
+            if trait in traits
+        )
         return tuple((trait, points[-1]) for trait, points in reached if points)
 
     def read(board: Board) -> _Row:
-        kept = sorted(known(unit.character_id, unit.stars, unit.items) for unit in board.units if unit.character_id in units)
-        tally = tuple(sorted((trait, line.units) for trait, line in board.riot_traits.items() if line.tier))
+        kept = sorted(
+            known(unit.character_id, unit.stars, unit.items)
+            for unit in board.units
+            if unit.character_id in units
+        )
+        tally = tuple(
+            sorted(
+                (trait, line.units)
+                for trait, line in board.riot_traits.items()
+                if line.tier
+            )
+        )
         return _Row(tuple(kept), board.placement, board.level, active(tally))
 
     return read
@@ -90,13 +115,26 @@ def _column(numbers: Iterable[int], names: Sequence[Any] = ()) -> bytes:
 
 
 def _encode(rows: Sequence[_Row]) -> bytes:
-    rows = sorted(rows, key=lambda row: ([unit for unit, _, _ in row.units], row.placement, row.level, row.units))
+    rows = sorted(
+        rows,
+        key=lambda row: (
+            [unit for unit, _, _ in row.units],
+            row.placement,
+            row.level,
+            row.units,
+        ),
+    )
     held = [unit for row in rows for unit in row.units]
     units = sorted({unit for unit, _, _ in held})
     items = sorted({item for _, _, worn in held for item in worn})
     traits = sorted({trait for row in rows for trait in row.traits})
-    unit_number, item_number, trait_number = ({name: at for at, name in enumerate(names)} for names in (units, items, traits))
-    header = json.dumps({"boards": len(rows), "units": units, "items": items, "traits": traits}, separators=(",", ":")).encode()
+    unit_number, item_number, trait_number = (
+        {name: at for at, name in enumerate(names)} for names in (units, items, traits)
+    )
+    header = json.dumps(
+        {"boards": len(rows), "units": units, "items": items, "traits": traits},
+        separators=(",", ":"),
+    ).encode()
     return b"".join(
         [
             len(header).to_bytes(4, "little"),
@@ -108,7 +146,9 @@ def _encode(rows: Sequence[_Row]) -> bytes:
             _column(stars * 4 + len(worn) for _, stars, worn in held),
             _column((item_number[item] for _, _, worn in held for item in worn), items),
             _column(len(row.traits) for row in rows),
-            _column((trait_number[trait] for row in rows for trait in row.traits), traits),
+            _column(
+                (trait_number[trait] for row in rows for trait in row.traits), traits
+            ),
         ]
     )
 
@@ -137,8 +177,13 @@ def _opening(rows: Sequence[_Row]) -> dict[str, Any]:
     for row in rows:
         apart = row.placement - usual[row.level]
         tallies = [every]
-        tallies += [tally_of(units, unit) for unit in {unit for unit, _, _ in row.units}]
-        tallies += [tally_of(items, item) for item in {item for _, _, worn in row.units for item in worn}]
+        tallies += [
+            tally_of(units, unit) for unit in {unit for unit, _, _ in row.units}
+        ]
+        tallies += [
+            tally_of(items, item)
+            for item in {item for _, _, worn in row.units for item in worn}
+        ]
         tallies += [tally_of(traits, trait) for trait in row.traits]
         for tally in tallies:
             tally[0] += 1
@@ -154,11 +199,16 @@ def _opening(rows: Sequence[_Row]) -> dict[str, Any]:
         "all": told(every),
         "units": {unit: told(tally) for unit, tally in sorted(units.items())},
         "items": {item: told(tally) for item, tally in sorted(items.items())},
-        "traits": {f"{at} {trait}": told(tally) for (trait, at), tally in sorted(traits.items())},
+        "traits": {
+            f"{at} {trait}": told(tally)
+            for (trait, at), tally in sorted(traits.items())
+        },
     }
 
 
-def write(boards: Sequence[Board], snapshot: dict[str, Any], site: Path) -> dict[str, Any]:
+def write(
+    boards: Sequence[Board], snapshot: dict[str, Any], site: Path
+) -> dict[str, Any]:
     """Write the boards under `site`, and return what the snapshot tells the explorer.
 
     `explorer` is the file's path relative to the page. The file is named by a digest of its

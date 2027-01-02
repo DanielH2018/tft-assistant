@@ -56,7 +56,10 @@ def _vs_meta(play_avg: float, meta_avg: float | None) -> str:
 
 
 def _chips(pairs: tuple[tuple[str, int], ...], games: int) -> str:
-    return "".join(f'<span class="chip">{escape(name)} · {_pct(count / games)}</span>' for name, count in pairs)
+    return "".join(
+        f'<span class="chip">{escape(name)} · {_pct(count / games)}</span>'
+        for name, count in pairs
+    )
 
 
 def _profile(profile: Profile) -> str:
@@ -91,19 +94,29 @@ def _profile(profile: Profile) -> str:
         + f'<div class="label">Last {len(profile.recent)}, newest first</div><div class="recent">{recent}</div>'
         + '<table><tr><th>Comp</th><th class="n">Games</th><th class="n">Avg</th><th class="n">Top 4</th>'
         + f'<th class="n">Ladder avg</th></tr>{rows}</table>'
-        + (f'<div class="muted small">and {more} more comps once each or so</div>' if more > 0 else "")
+        + (
+            f'<div class="muted small">and {more} more comps once each or so</div>'
+            if more > 0
+            else ""
+        )
         + f'<div class="label">Traits played</div><div class="chips">{_chips(profile.traits, profile.games)}</div>'
         + f'<div class="label">Carries (3 items)</div><div class="chips">{_chips(profile.carries, profile.games)}</div>'
     )
 
 
 def _seat(seat: Seat, *, me: bool = False) -> str:
-    body = _profile(seat.profile) if seat.profile else f'<p class="worse">{escape(seat.problem or "")}</p>'
+    body = (
+        _profile(seat.profile)
+        if seat.profile
+        else f'<p class="worse">{escape(seat.problem or "")}</p>'
+    )
     return f'<section class="card{" me" if me else ""}"><h3>{escape(seat.display)}</h3>{body}</section>'
 
 
 def _contests(contests: tuple[Contest, ...], me: str) -> str:
-    shared = [c for c in contests if len(c.players) > 1 or any(p == me for p, _ in c.players)]
+    shared = [
+        c for c in contests if len(c.players) > 1 or any(p == me for p, _ in c.players)
+    ]
     if not shared:
         return '<p class="muted">No comp sits in more than one player\'s pool.</p>'
     rows = "".join(
@@ -132,7 +145,7 @@ def render(report: Report) -> str:
         f"<h2>Contested comps</h2>"
         f'<p class="muted small">A comp is in a player\'s pool when it is at least {POOL_SHARE:.0%} of their games. '
         f"Your chip is outlined.</p>{_contests(report.contests, me)}"
-        f"<h2>Opponents</h2><div class=\"grid\">{''.join(_seat(seat) for seat in report.opponents)}</div>"
-        f"<h2>You, for comparison</h2><div class=\"grid\">{_seat(report.me, me=True)}</div>"
+        f'<h2>Opponents</h2><div class="grid">{"".join(_seat(seat) for seat in report.opponents)}</div>'
+        f'<h2>You, for comparison</h2><div class="grid">{_seat(report.me, me=True)}</div>'
         f"</main></body></html>"
     )

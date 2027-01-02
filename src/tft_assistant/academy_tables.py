@@ -28,7 +28,23 @@ GROUPS = {"Game systems": "game", "Traits": "traits"}
 _PATCH = re.compile(r'\bpatch:"((\d+)\.[^"]+)"')
 _LISTED = re.compile(r", (?![^()]*\))")
 """The comma between two rewards, and not one inside a reward's brackets."""
-_VOID = frozenset(("area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"))
+_VOID = frozenset(
+    (
+        "area",
+        "base",
+        "br",
+        "col",
+        "embed",
+        "hr",
+        "img",
+        "input",
+        "link",
+        "meta",
+        "source",
+        "track",
+        "wbr",
+    )
+)
 
 
 @dataclass
@@ -60,7 +76,9 @@ class _Page(HTMLParser):
         self._group = ""
         self.feed(html)
 
-    def handle_starttag(self, tag: str, attributes: list[tuple[str, str | None]]) -> None:
+    def handle_starttag(
+        self, tag: str, attributes: list[tuple[str, str | None]]
+    ) -> None:
         asked = {name: value or "" for name, value in attributes}
         section = self.sections[-1]
         if tag not in _VOID:
@@ -76,7 +94,9 @@ class _Page(HTMLParser):
         elif asked.get("role") == "group" and section.cards:
             section.cards[-1].rewards.append(asked.get("aria-label", ""))
         elif tag == "a" and self._in_index():
-            self.index.append((self._group, asked.get("href", "").rsplit("/", 1)[-1], ""))
+            self.index.append(
+                (self._group, asked.get("href", "").rsplit("/", 1)[-1], "")
+            )
 
     def handle_endtag(self, tag: str) -> None:
         while any(name == tag for name, _ in self._open) and self._open.pop()[0] != tag:
@@ -86,7 +106,12 @@ class _Page(HTMLParser):
 
     def handle_data(self, data: str) -> None:
         text = " ".join(data.split())
-        if not text or self._inside("script") or self._inside("style") or self._inside("svg"):
+        if (
+            not text
+            or self._inside("script")
+            or self._inside("style")
+            or self._inside("svg")
+        ):
             return
         section = self.sections[-1]
         if self._in_index():
@@ -95,18 +120,27 @@ class _Page(HTMLParser):
                 self.index[-1] = (group, slug, f"{title} {text}".strip())
             elif self._inside("p"):
                 self._group = text
-        elif section.grid and section.grid[-1] and (self._inside("td") or self._inside("th")):
+        elif (
+            section.grid
+            and section.grid[-1]
+            and (self._inside("td") or self._inside("th"))
+        ):
             before, spans = section.grid[-1][-1]
             section.grid[-1][-1] = (f"{before} {text}".strip(), spans)
         elif self._inside("h2"):
             section.title = f"{section.title} {text}".strip()
         elif self._inside("h3") and section.cards:
             section.cards[-1].title = f"{section.cards[-1].title} {text}".strip()
-        elif section.cards and not any(asked.get("role") == "group" for _, asked in self._open):
+        elif section.cards and not any(
+            asked.get("role") == "group" for _, asked in self._open
+        ):
             section.cards[-1].lines.append(text)
 
     def _in_index(self) -> bool:
-        return any(tag == "nav" and asked.get("aria-label") == "Tables" for tag, asked in self._open)
+        return any(
+            tag == "nav" and asked.get("aria-label") == "Tables"
+            for tag, asked in self._open
+        )
 
     def _inside(self, tag: str) -> bool:
         return any(name == tag for name, _ in self._open)
@@ -119,7 +153,9 @@ def _filled(grid: list[list[tuple[str, int]]]) -> list[list[str]]:
     for cells in grid:
         left, row = list(cells), []
         while left or len(row) in spanning:
-            text, spans = spanning.pop(len(row)) if len(row) in spanning else left.pop(0)
+            text, spans = (
+                spanning.pop(len(row)) if len(row) in spanning else left.pop(0)
+            )
             if spans > 1:
                 spanning[len(row)] = (text, spans - 1)
             row.append(text)
@@ -131,7 +167,12 @@ def _rewards(card: _Card) -> dict[str, Any]:
     found = []
     for label in card.rewards:
         chance, _, things = label.partition(": ")
-        found.append({"chance": "" if chance == "100%" else chance, "things": _LISTED.split(things)})
+        found.append(
+            {
+                "chance": "" if chance == "100%" else chance,
+                "things": _LISTED.split(things),
+            }
+        )
     return {"rewards": found}
 
 
@@ -145,19 +186,37 @@ def _table(section: _Section) -> dict[str, Any] | None:
         # The shop's columns are headed by a coin and a cost.
         head, *rows = _filled(section.grid)
         columns = [f"{name}-cost" if name.isdigit() else name for name in head]
-        return {"columns": columns, "rows": rows} if all(len(row) == len(columns) for row in rows) else None
+        return (
+            {"columns": columns, "rows": rows}
+            if all(len(row) == len(columns) for row in rows)
+            else None
+        )
     cards = [card for card in section.cards if card.rewards]
     if not cards:
         return None
-    worths = [next((line for line in card.lines if line.isdigit()), "") for card in cards]
+    worths = [
+        next((line for line in card.lines if line.isdigit()), "") for card in cards
+    ]
     rows = [
-        [{"text": card.title, "note": " ".join(line for line in card.lines if not line.isdigit())}, *([worth] if any(worths) else []), _rewards(card)]
+        [
+            {
+                "text": card.title,
+                "note": " ".join(line for line in card.lines if not line.isdigit()),
+            },
+            *([worth] if any(worths) else []),
+            _rewards(card),
+        ]
         for card, worth in zip(cards, worths)
     ]
-    return {"columns": ["", *(["Worth in gold"] if any(worths) else []), "Reward"], "rows": rows}
+    return {
+        "columns": ["", *(["Worth in gold"] if any(worths) else []), "Reward"],
+        "rows": rows,
+    }
 
 
-def parse(html: str, set_number: int) -> tuple[list[tuple[str, str, str]], dict[str, dict[str, Any]]]:
+def parse(
+    html: str, set_number: int
+) -> tuple[list[tuple[str, str, str]], dict[str, dict[str, Any]]]:
     """A page's index, and its tables by title. A page of another set, or one this cannot read, has neither.
 
     The one table of a page that holds no title for it is under "".
@@ -166,15 +225,28 @@ def parse(html: str, set_number: int) -> tuple[list[tuple[str, str, str]], dict[
     if not patch or int(patch[2]) != set_number:
         return [], {}
     page = _Page(html)
-    tables = {section.title: table | {"patch": patch[1]} for section in page.sections if (table := _table(section))}
+    tables = {
+        section.title: table | {"patch": patch[1]}
+        for section in page.sections
+        if (table := _table(section))
+    }
     return page.index, tables
 
 
-def tables(set_number: int, *, cache: Path | None = None, fetch: Callable[[str], bytes] = download) -> list[dict[str, Any]]:
+def tables(
+    set_number: int,
+    *,
+    cache: Path | None = None,
+    fetch: Callable[[str], bytes] = download,
+) -> list[dict[str, Any]]:
     """The set's tables as the page reads them, the ones of the tables page first, in its order."""
 
-    def read(url: str, name: str) -> tuple[list[tuple[str, str, str]], dict[str, dict[str, Any]]]:
-        def found(html: str) -> tuple[list[tuple[str, str, str]], dict[str, dict[str, Any]]] | None:
+    def read(
+        url: str, name: str
+    ) -> tuple[list[tuple[str, str, str]], dict[str, dict[str, Any]]]:
+        def found(
+            html: str,
+        ) -> tuple[list[tuple[str, str, str]], dict[str, dict[str, Any]]] | None:
             index, held = parse(html, set_number)
             return (index, held) if held else None
 
@@ -191,6 +263,9 @@ def tables(set_number: int, *, cache: Path | None = None, fetch: Callable[[str],
         elif held := read(f"{URL}/{slug}", f"academy-table-{slug}.html")[1]:
             rest.append(entry | next(iter(held.values())))
         else:
-            print(f"skipped TFT Academy's table {title!r}: its page has none this can read", flush=True)
+            print(
+                f"skipped TFT Academy's table {title!r}: its page has none this can read",
+                flush=True,
+            )
     order = list(shown)
     return sorted(first, key=lambda table: order.index(table["title"])) + rest

@@ -17,7 +17,15 @@ from tft_assistant.paths import state_path
 
 DEFAULT_PATH = state_path("keep/edits.db", "~/.local/share/tft-assistant/edits.db")
 
-FIELDS = {"name": 60, "notes": 4000, "plan": 6000, "categories": 200, "board": 1000, "boards": 24000, "augments": 2000}
+FIELDS = {
+    "name": 60,
+    "notes": 4000,
+    "plan": 6000,
+    "categories": 200,
+    "board": 1000,
+    "boards": 24000,
+    "augments": 2000,
+}
 """Each field a comp's edit may hold, with the longest text it takes.
 
 `augments` is the ids of the augments the reader recommends for the comp, with commas between.
@@ -56,7 +64,8 @@ class Edits:
         """Every edit of a set: comp id, then field, then the text."""
         with self._lock:
             rows = self._db.execute(
-                "SELECT comp_id, field, value FROM edits WHERE set_number = ? ORDER BY comp_id, field", [set_number]
+                "SELECT comp_id, field, value FROM edits WHERE set_number = ? ORDER BY comp_id, field",
+                [set_number],
             ).fetchall()
         found: dict[str, dict[str, str]] = {}
         for comp_id, field, value in rows:
@@ -64,7 +73,11 @@ class Edits:
         return found
 
     def put(
-        self, set_number: int, comp_id: str, fields: Mapping[str, str], seen: Mapping[str, Sequence[str]] | None = None
+        self,
+        set_number: int,
+        comp_id: str,
+        fields: Mapping[str, str],
+        seen: Mapping[str, Sequence[str]] | None = None,
     ) -> None:
         """Set fields of one comp's edit, all of them or none. An empty text removes its field.
 
@@ -79,19 +92,34 @@ class Edits:
         """
         for field, text in fields.items():
             if field not in FIELDS:
-                raise ValueError(f"an edit has no field {field!r}; it has {sorted(FIELDS)}")
+                raise ValueError(
+                    f"an edit has no field {field!r}; it has {sorted(FIELDS)}"
+                )
             if len(text) > FIELDS[field]:
-                raise ValueError(f"{field} takes {FIELDS[field]} characters, and this text has {len(text)}")
+                raise ValueError(
+                    f"{field} takes {FIELDS[field]} characters, and this text has {len(text)}"
+                )
         seen = seen or {}
         with self._lock, self._db:
             self._db.execute("BEGIN IMMEDIATE")
-            rows = self._db.execute("SELECT field, value FROM edits WHERE set_number = ? AND comp_id = ?", [set_number, comp_id])
+            rows = self._db.execute(
+                "SELECT field, value FROM edits WHERE set_number = ? AND comp_id = ?",
+                [set_number, comp_id],
+            )
             stored = dict(rows.fetchall())
             held = {field: stored.get(field, "") for field in fields}
-            if held != dict(fields) and any(held[field] not in seen[field] for field in fields if field in seen):
+            if held != dict(fields) and any(
+                held[field] not in seen[field] for field in fields if field in seen
+            ):
                 raise Conflict(held)
             for field, text in fields.items():
                 if text:
-                    self._db.execute("INSERT OR REPLACE INTO edits VALUES (?, ?, ?, ?)", [set_number, comp_id, field, text])
+                    self._db.execute(
+                        "INSERT OR REPLACE INTO edits VALUES (?, ?, ?, ?)",
+                        [set_number, comp_id, field, text],
+                    )
                 else:
-                    self._db.execute("DELETE FROM edits WHERE set_number = ? AND comp_id = ? AND field = ?", [set_number, comp_id, field])
+                    self._db.execute(
+                        "DELETE FROM edits WHERE set_number = ? AND comp_id = ? AND field = ?",
+                        [set_number, comp_id, field],
+                    )

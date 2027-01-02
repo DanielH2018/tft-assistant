@@ -46,7 +46,9 @@ _KEYWORD = re.compile(r"\{\{[^}]*\}\}|\{[^{}\s]+\}")
 _BREAK = re.compile(r"<br\s*/?>|<li>|\n|\\n", re.IGNORECASE)
 UNKNOWN = "?"
 _TAG = re.compile(r"</?[A-Za-z][^<>]*>|</>")
-_COUNTER = re.compile(r"\((?:[^():]+: )?0(?:/\d+)?\)|^[^:.]+: 0(?:/\d+)?$|^Current\b[^:]*: 0\b.*")
+_COUNTER = re.compile(
+    r"\((?:[^():]+: )?0(?:/\d+)?\)|^[^:.]+: 0(?:/\d+)?$|^Current\b[^:]*: 0\b.*"
+)
 """A counter the game fills as it runs, such as "(Current Health: 0)" or "(0/7)". The data holds only its zero."""
 
 
@@ -89,16 +91,27 @@ def _line(line: str, values: Mapping[str, Any], *, ability: bool = False) -> str
     filled = _VALUE.sub(fill, line)
     if missing and not ability:
         return None
+
     # A run of pictures names its stats. A stat's name follows its picture in some templates,
     # and then the picture adds nothing.
     def stats(match: re.Match[str]) -> str:
         rest = filled[match.end() :].lstrip(" +0123456789.%").lower()
-        names = [_STATS[picture] for picture in _PICTURE.findall(match[0]) if picture in _STATS]
+        names = [
+            _STATS[picture]
+            for picture in _PICTURE.findall(match[0])
+            if picture in _STATS
+        ]
         if ability:
             return f" ({' + '.join(names)}) " if names else " "
-        return " " + " and ".join(name for name in names if not rest.startswith(name.lower())) + " "
+        return (
+            " "
+            + " and ".join(name for name in names if not rest.startswith(name.lower()))
+            + " "
+        )
 
-    text = _TAG.sub("", _KEYWORD.sub("", _PICTURES.sub(stats, filled))).replace("&nbsp;", " ")
+    text = _TAG.sub("", _KEYWORD.sub("", _PICTURES.sub(stats, filled))).replace(
+        "&nbsp;", " "
+    )
     text = _COUNTER.sub("", re.sub(r"\s+", " ", text).strip())
     text = re.sub(r"\s+([:;.,)])", r"\1", text)
     # Some templates write the brackets round an ability's stats themselves.
@@ -111,7 +124,9 @@ def render(template: str | None, values: Mapping[str, Any]) -> str:
     return "\n".join(line for line in lines if line)
 
 
-def render_trait(template: str | None, effects: list[dict[str, Any]]) -> tuple[str, dict[int, str]]:
+def render_trait(
+    template: str | None, effects: list[dict[str, Any]]
+) -> tuple[str, dict[int, str]]:
     """A trait's opening text, and the line of each breakpoint by the units it needs.
 
     `effects` are in the data's order, which is the order of the template's rows. Of several in a
@@ -131,12 +146,16 @@ def render_trait(template: str | None, effects: list[dict[str, Any]]) -> tuple[s
             lines.append((count, text))
     counts = [count for count, _ in lines]
     if counts != sorted(set(counts)):
-        return "\n".join(part for part in (opening, *(text for _, text in lines)) if part), {}
+        return "\n".join(
+            part for part in (opening, *(text for _, text in lines)) if part
+        ), {}
     return opening, dict(lines)
 
 
 def render_ability(template: str | None, variables: list[dict[str, Any]] | None) -> str:
     """An ability as text. `variables` is the data's list of a name and its values by star level."""
-    values = {entry["name"]: entry["value"] for entry in variables or () if entry.get("name")}
+    values = {
+        entry["name"]: entry["value"] for entry in variables or () if entry.get("name")
+    }
     lines = (_line(line, values, ability=True) for line in _BREAK.split(template or ""))
     return "\n".join(line for line in lines if line)
