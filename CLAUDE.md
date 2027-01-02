@@ -1,7 +1,8 @@
 # TFT Assistant — Claude Code context
 
-`docs/plan.md` holds the design and the slice order. `docs/slice-0-findings.md` holds what the
-live API showed, and it overrides any assumption about Riot's payload.
+`docs/design.md` says how the tool works and why. Its *What Riot's data allows* overrides any
+assumption about Riot's payload. Change it in the pull request that makes a line of it wrong, and
+leave out what the tool used to do.
 
 ## Working here
 

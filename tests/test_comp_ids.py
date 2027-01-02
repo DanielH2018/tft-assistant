@@ -112,7 +112,6 @@ def test_a_plain_name_goes_to_a_comp_with_twice_its_holders_boards_and_back_when
 def test_a_file_with_ids_alone_keeps_them_and_the_names_stay_out_of_the_sets_tables(
     tmp_path,
 ):
-    """Release 0.2.57 reads each table of a set as id to core, and writes back the tables it does not know."""
     file = tmp_path / "comp-ids.json"
     file.write_text(json.dumps({"19": {"b315300599": ["A1", "A2", "A3"]}}))
     ids = CompIds(file)
