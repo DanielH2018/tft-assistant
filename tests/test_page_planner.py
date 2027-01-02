@@ -723,7 +723,7 @@ def test_a_closed_tab_sends_a_large_save_that_waits_behind_another(comps, monkey
     closed = threading.Event()
     put = Edits.put
 
-    def hold(edits, set_number, comp_id, fields, seen=None):
+    def hold(edits, set_number, comp_id, fields, seen):
         arrived.append([board["name"] for board in json.loads(fields["boards"])][90:])
         closed.wait(10)
         put(edits, set_number, comp_id, fields, seen)

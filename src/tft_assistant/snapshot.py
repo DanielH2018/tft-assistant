@@ -469,10 +469,10 @@ def build_snapshot(
     items = (named & static.items.keys()) | emblems
     recipes = _recipes(static, items)
     items |= set(recipes) | {part for parts in recipes.values() for part in parts}
-    traits = named | {name.removeprefix(TRAIT) for name in named}
-    traits |= {trait for unit in units for trait in static.units[unit].traits}
-    traits |= {static.items[item].emblem_of for item in items if item in static.items}
-    traits &= static.traits.keys()
+    fielded = {trait for unit in units for trait in static.units[unit].traits}
+    given = {static.items[item].emblem_of for item in items if item in static.items}
+    grouped_by = {name.removeprefix(TRAIT) for name in named}
+    traits = static.traits.keys() & (named | fielded | given | grouped_by)
 
     tanks = built_as_tanks(boards, static)
 
