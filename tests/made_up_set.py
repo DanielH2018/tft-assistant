@@ -123,7 +123,12 @@ _PLANS = {
         ("Cinder", "Nix (Ember)", "Flint", "Coal", "Pip"),
         ("Cinder", "Nix (Ember)"),
         "Coal",
-        ({"Moss": 0.55, "Phoenix": 0.4}, {"Bulwark": 0.45}, {"Reef": 0.35}, {"Gale": 0.3}),
+        (
+            {"Moss": 0.55, "Phoenix": 0.4},
+            {"Bulwark": 0.45},
+            {"Reef": 0.35},
+            {"Gale": 0.3},
+        ),
         {7: 0.2, 8: 0.6, 9: 0.2},
         3.8,
         extras={"Ember Emblem": ("Gale", 0.12), "Sunken Idol": ("Cinder", 0.08)},
@@ -135,7 +140,11 @@ _PLANS = {
         ({"Nix (Tide)": 0.5}, {"Leviathan": 0.4}, {"Bolt": 0.35, "Wisp": 0.5}),
         {8: 0.7, 9: 0.3},
         4.2,
-        extras={"Tide Emblem": ("Bolt", 0.12), "Radiant Star Staff": ("Riptide", 0.15), "Crown": ("Reef", 0.12)},
+        extras={
+            "Tide Emblem": ("Bolt", 0.12),
+            "Radiant Star Staff": ("Riptide", 0.15),
+            "Crown": ("Reef", 0.12),
+        },
     ),
     "Grove": _Plan(
         ("Bough", "Brindle", "Wisp", "Moss", "Thorn"),
@@ -165,7 +174,13 @@ _PLANS = {
 }
 
 # How many of a patch's boards play each comp, on its first days and on its last.
-_LIVE_BOARDS = {"Ember": (380, 620), "Tide": (520, 300), "Grove": (260, 250), "Storm": (100, 100), "Mystic": (8, 8)}
+_LIVE_BOARDS = {
+    "Ember": (380, 620),
+    "Tide": (520, 300),
+    "Grove": (260, 250),
+    "Storm": (100, 100),
+    "Mystic": (8, 8),
+}
 _PREVIOUS_BOARDS = {"Ember": (200, 200), "Tide": (240, 240), "Grove": (110, 110)}
 _NOISE = 60
 _SHORT_EMBER = 40
@@ -177,9 +192,12 @@ def static_data() -> StaticData:
     def icon(kind: str, name: str) -> str:
         return f"http://pictures.invalid/{kind}/{name}.png"
 
-    tiers = lambda *counts: tuple(Breakpoint(count, count, at + 1) for at, count in enumerate(counts))
+    tiers = lambda *counts: tuple(
+        Breakpoint(count, count, at + 1) for at, count in enumerate(counts)
+    )
     items = {
-        name: Item(name, _COMPONENTS[name], (), None, None, True, icon("item", name)) for name in _COMPONENTS
+        name: Item(name, _COMPONENTS[name], (), None, None, True, icon("item", name))
+        for name in _COMPONENTS
     } | {
         name: Item(
             name,
@@ -189,19 +207,59 @@ def static_data() -> StaticData:
             None,
             False,
             icon("item", name),
-            is_defensive=bool(set(recipe) & _DEFENSIVE) and not set(recipe) & {"BFSword", "NeedlesslyLargeRod"},
+            is_defensive=bool(set(recipe) & _DEFENSIVE)
+            and not set(recipe) & {"BFSword", "NeedlesslyLargeRod"},
             description=f"{name} helps its holder.",
             stats="+150 Health" if set(recipe) & _DEFENSIVE else "+10% Attack Speed",
         )
         for name, recipe in _CRAFTABLES.items()
     }
-    items["Ember Emblem"] = Item("Ember Emblem", "Ember Emblem", ("BFSword", "Spatula"), "Ember", None, False, icon("item", "Ember Emblem"))
-    items["Tide Emblem"] = Item("Tide Emblem", "Tide Emblem", (), "Tide", None, False, icon("item", "Tide Emblem"))
-    items["Sunken Idol"] = Item("Sunken Idol", "Sunken Idol", (), None, None, False, icon("item", "Sunken Idol"), is_artifact=True)
-    items["Radiant Star Staff"] = Item(
-        "Radiant Star Staff", "Radiant Star Staff", (), None, "Star Staff", False, icon("item", "Radiant Star Staff")
+    items["Ember Emblem"] = Item(
+        "Ember Emblem",
+        "Ember Emblem",
+        ("BFSword", "Spatula"),
+        "Ember",
+        None,
+        False,
+        icon("item", "Ember Emblem"),
     )
-    items["Crown"] = Item("Crown", "Crown", ("Spatula", "Spatula"), None, None, False, icon("item", "Crown"))
+    items["Tide Emblem"] = Item(
+        "Tide Emblem",
+        "Tide Emblem",
+        (),
+        "Tide",
+        None,
+        False,
+        icon("item", "Tide Emblem"),
+    )
+    items["Sunken Idol"] = Item(
+        "Sunken Idol",
+        "Sunken Idol",
+        (),
+        None,
+        None,
+        False,
+        icon("item", "Sunken Idol"),
+        is_artifact=True,
+    )
+    items["Radiant Star Staff"] = Item(
+        "Radiant Star Staff",
+        "Radiant Star Staff",
+        (),
+        None,
+        "Star Staff",
+        False,
+        icon("item", "Radiant Star Staff"),
+    )
+    items["Crown"] = Item(
+        "Crown",
+        "Crown",
+        ("Spatula", "Spatula"),
+        None,
+        None,
+        False,
+        icon("item", "Crown"),
+    )
     return StaticData(
         units={
             name: Unit(
@@ -215,7 +273,9 @@ def static_data() -> StaticData:
                 number,
                 f"{name}'s ability\nDeals damage.",
             )
-            for number, (name, (cost, origin, group)) in enumerate(_ROSTER.items(), start=1)
+            for number, (name, (cost, origin, group)) in enumerate(
+                _ROSTER.items(), start=1
+            )
         }
         | {"Dummy": Unit("Dummy", "Training Dummy", 0, (), 0.0, None)},
         traits={
@@ -233,10 +293,36 @@ def static_data() -> StaticData:
         items=items,
         mutator="MadeUpSet99",
         augments={
-            "Kindling": Augment("Kindling", "Kindling", "Ember units start with more Attack Damage.", icon("augment", "Kindling"), 1, ("Ember",), (1,)),
-            "High Water": Augment("High Water", "High Water", "Tide units heal.", icon("augment", "High Water"), 2, ("Tide",), (1, 2)),
-            "Kelp Reef": Augment("Kelp Reef", "Kelp Reef", "Gain 20 gold.", icon("augment", "Kelp Reef"), 2, (), (2, 3)),
-            "Second Dawn": Augment("Second Dawn", "Second Dawn", "Revive once.", None, 3, (), (3,)),
+            "Kindling": Augment(
+                "Kindling",
+                "Kindling",
+                "Ember units start with more Attack Damage.",
+                icon("augment", "Kindling"),
+                1,
+                ("Ember",),
+                (1,),
+            ),
+            "High Water": Augment(
+                "High Water",
+                "High Water",
+                "Tide units heal.",
+                icon("augment", "High Water"),
+                2,
+                ("Tide",),
+                (1, 2),
+            ),
+            "Kelp Reef": Augment(
+                "Kelp Reef",
+                "Kelp Reef",
+                "Gain 20 gold.",
+                icon("augment", "Kelp Reef"),
+                2,
+                (),
+                (2, 3),
+            ),
+            "Second Dawn": Augment(
+                "Second Dawn", "Second Dawn", "Revive once.", None, 3, (), (3,)
+            ),
             "Odd Relic": Augment("Odd Relic", "Odd Relic", "", None, None),
         },
     )
@@ -244,17 +330,42 @@ def static_data() -> StaticData:
 
 TABLES = [
     {
-        "slug": "shop-odds", "title": "Shop Odds", "group": "game", "patch": "99.2",
-        "columns": ["Level", "1-cost", "2-cost"], "rows": [["1", "100%", "0%"], ["2", "70%", "30%"]],
+        "slug": "shop-odds",
+        "title": "Shop Odds",
+        "group": "game",
+        "patch": "99.2",
+        "columns": ["Level", "1-cost", "2-cost"],
+        "rows": [["1", "100%", "0%"], ["2", "70%", "30%"]],
     },
     {
-        "slug": "augment-odds", "title": "Augment Odds", "group": "game", "patch": "99.2",
-        "columns": ["1st", "2nd", "Chance"], "rows": [["60% Silver", "40% Gold", "24%"], ["5% Prismatic", "50% Gold", "2.5%"]],
+        "slug": "augment-odds",
+        "title": "Augment Odds",
+        "group": "game",
+        "patch": "99.2",
+        "columns": ["1st", "2nd", "Chance"],
+        "rows": [
+            ["60% Silver", "40% Gold", "24%"],
+            ["5% Prismatic", "50% Gold", "2.5%"],
+        ],
     },
     {
-        "slug": "ember-coals", "title": "Ember Coals", "group": "traits", "patch": "99.2",
+        "slug": "ember-coals",
+        "title": "Ember Coals",
+        "group": "traits",
+        "patch": "99.2",
         "columns": ["", "Worth in gold", "Reward"],
-        "rows": [[{"text": "10 Coals", "note": "Coal level 1"}, "6", {"rewards": [{"chance": "25%", "things": ["2x Longshot", "4 gold"]}, {"chance": "75%", "things": ["2-star Cinder"]}]}]],
+        "rows": [
+            [
+                {"text": "10 Coals", "note": "Coal level 1"},
+                "6",
+                {
+                    "rewards": [
+                        {"chance": "25%", "things": ["2x Longshot", "4 gold"]},
+                        {"chance": "75%", "things": ["2-star Cinder"]},
+                    ]
+                },
+            ]
+        ],
     },
 ]
 """TFT Academy's tables, as a build reads them."""
@@ -274,8 +385,16 @@ GUIDE = Guide(
 
 def _traits_of(units: Sequence[BoardUnit]) -> dict[str, RiotTrait]:
     """Riot's own tally for a board."""
-    counts = Counter(trait for unit in {unit.character_id for unit in units} if unit in _ROSTER for trait in _ROSTER[unit][1:])
-    return {trait: RiotTrait(count, sum(count >= at for at in (2, 4, 6)), 3) for trait, count in counts.items()}
+    counts = Counter(
+        trait
+        for unit in {unit.character_id for unit in units}
+        if unit in _ROSTER
+        for trait in _ROSTER[unit][1:]
+    )
+    return {
+        trait: RiotTrait(count, sum(count >= at for at in (2, 4, 6)), 3)
+        for trait, count in counts.items()
+    }
 
 
 class _Dealer:
@@ -285,15 +404,29 @@ class _Dealer:
         self._random = random.Random(seed)
         self._dealt = 0
 
-    def _board(self, units: Sequence[BoardUnit], level: int, place: float, played: datetime) -> Board:
+    def _board(
+        self, units: Sequence[BoardUnit], level: int, place: float, played: datetime
+    ) -> Board:
         self._dealt += 1
         placement = min(8, max(1, round(self._random.gauss(place, 1.7))))
-        return Board(f"MADE_{self._dealt}", placement, level, 30, tuple(units), _traits_of(units), int(played.timestamp() * 1000))
+        return Board(
+            f"MADE_{self._dealt}",
+            placement,
+            level,
+            30,
+            tuple(units),
+            _traits_of(units),
+            int(played.timestamp() * 1000),
+        )
 
     def _items(self, unit: str, chance: float = 1.0) -> list[str]:
         if self._random.random() > chance:
             return []
-        return [item for item, share in _HOLDS[_ROSTER[unit][2]].items() if self._random.random() < share][:3]
+        return [
+            item
+            for item, share in _HOLDS[_ROSTER[unit][2]].items()
+            if self._random.random() < share
+        ][:3]
 
     def comp(self, plan: _Plan, played: datetime) -> Board:
         level = self._random.choices(list(plan.levels), list(plan.levels.values()))[0]
@@ -310,21 +443,43 @@ class _Dealer:
         held = {unit: self._items(unit) for unit in (*plan.carries, plan.tank)}
         held |= {unit: self._items(unit, 0.25) for unit in names if unit not in held}
         for item, (holder, share) in plan.extras.items():
-            if holder in names and self._random.random() < share / max((slot[holder] for slot in plan.flex if holder in slot), default=1.0):
-                held[holder] = [item, *[other for other in held[holder] if not item.endswith(other)]][:3]
-        units = [BoardUnit(unit, 3 if unit == plan.three_star else 2, tuple(held.get(unit, ()))) for unit in names]
+            if holder in names and self._random.random() < share / max(
+                (slot[holder] for slot in plan.flex if holder in slot), default=1.0
+            ):
+                held[holder] = [
+                    item,
+                    *[other for other in held[holder] if not item.endswith(other)],
+                ][:3]
+        units = [
+            BoardUnit(
+                unit, 3 if unit == plan.three_star else 2, tuple(held.get(unit, ()))
+            )
+            for unit in names
+        ]
         # A carry without the first item of its kind places worse, so that item reads as critical.
         first = next(iter(_HOLDS[_ROSTER[plan.carries[0]][2]]))
         lacking = 0.0 if any(first in item for item in held[plan.carries[0]]) else 1.0
-        return self._board(units, level, plan.place + lacking - 0.6 * (level - min(plan.levels)), played)
+        return self._board(
+            units,
+            level,
+            plan.place + lacking - 0.6 * (level - min(plan.levels)),
+            played,
+        )
 
     def noise(self, played: datetime) -> Board:
         names = self._random.sample(list(_ROSTER), 8)
-        return self._board([BoardUnit(unit, 1, ()) for unit in names] + [BoardUnit("Dummy", 1, ())], 8, 6.0, played)
+        return self._board(
+            [BoardUnit(unit, 1, ()) for unit in names] + [BoardUnit("Dummy", 1, ())],
+            8,
+            6.0,
+            played,
+        )
 
     def short(self, plan: _Plan, played: datetime) -> Board:
         """The board of a player who lost with the comp's core and nothing else."""
-        return self._board([BoardUnit(unit, 2, ()) for unit in plan.core], 6, 9.0, played)
+        return self._board(
+            [BoardUnit(unit, 2, ()) for unit in plan.core], 6, 9.0, played
+        )
 
     def patch(self, counts: dict[str, tuple[int, int]], ends: datetime) -> list[Board]:
         """A patch's boards over `_DAYS` days, each comp with the boards of its first half and of its last."""
@@ -333,7 +488,12 @@ class _Dealer:
         def when(late: int) -> datetime:
             return ends - half * (1 - late) - half * self._random.random()
 
-        dealt = [self.comp(_PLANS[name], when(late)) for name, halves in counts.items() for late in (0, 1) for _ in range(halves[late])]
+        dealt = [
+            self.comp(_PLANS[name], when(late))
+            for name, halves in counts.items()
+            for late in (0, 1)
+            for _ in range(halves[late])
+        ]
         return dealt + [self.noise(when(at % 2)) for at in range(_NOISE)]
 
 
@@ -341,12 +501,22 @@ def _swatch(url: str) -> bytes:
     """A picture of one colour that depends on its address, as a PNG."""
 
     def chunk(kind: bytes, body: bytes) -> bytes:
-        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+        return (
+            struct.pack(">I", len(body))
+            + kind
+            + body
+            + struct.pack(">I", zlib.crc32(kind + body))
+        )
 
     size = 32
     pixels = (b"\0" + sha256(url.encode()).digest()[:3] * size) * size
     header = struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0)
-    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(pixels)) + chunk(b"IEND", b"")
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", header)
+        + chunk(b"IDAT", zlib.compress(pixels))
+        + chunk(b"IEND", b"")
+    )
 
 
 @dataclass(frozen=True)
@@ -363,12 +533,21 @@ def write_site(out: Path, scratch: Path) -> Site:
     static = static_data()
     dealer = _Dealer(seed=99)
     snapshots, dealt, ids = [], [], CompIds(scratch / "comp-ids.json")
-    for label, counts, ends in ((LIVE, _LIVE_BOARDS, NOW), (PREVIOUS, _PREVIOUS_BOARDS, NOW - timedelta(days=_DAYS))):
+    for label, counts, ends in (
+        (LIVE, _LIVE_BOARDS, NOW),
+        (PREVIOUS, _PREVIOUS_BOARDS, NOW - timedelta(days=_DAYS)),
+    ):
         boards = dealer.patch(counts, ends)
         if label == LIVE:
             # Dealt by a dealer of its own, so the boards above and the other patch stay as they were.
             losing = _Dealer(seed=7)
-            boards += [losing.short(_PLANS["Ember"], ends - timedelta(days=_DAYS * (at + 0.5) / _SHORT_EMBER)) for at in range(_SHORT_EMBER)]
+            boards += [
+                losing.short(
+                    _PLANS["Ember"],
+                    ends - timedelta(days=_DAYS * (at + 0.5) / _SHORT_EMBER),
+                )
+                for at in range(_SHORT_EMBER)
+            ]
         dealt.append(boards)
         snapshot = build_snapshot(
             label,
@@ -383,7 +562,9 @@ def write_site(out: Path, scratch: Path) -> Site:
             floors={"kr": "diamond I"},
             guides=[GUIDE],
         )
-        snapshots.append(snapshot | explorer.write(boards, snapshot, out) | {"tables": TABLES})
+        snapshots.append(
+            snapshot | explorer.write(boards, snapshot, out) | {"tables": TABLES}
+        )
     mirror(snapshots, out, fetch=_swatch, cache=scratch / "pictures")
     build_site(snapshots, out)
     return Site(out, snapshots, dealt)

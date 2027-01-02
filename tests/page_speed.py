@@ -47,7 +47,9 @@ _TYPE = """(text) => {
 
 
 def _click(selector: str) -> Callable[[Page], None]:
-    return lambda page: page.evaluate("(selector) => document.querySelector(selector).click()", selector)
+    return lambda page: page.evaluate(
+        "(selector) => document.querySelector(selector).click()", selector
+    )
 
 
 def _type(text: str) -> Callable[[Page], None]:
@@ -94,10 +96,15 @@ class _Meter:
         self._open: set[str] = set()
         devtools.on("Network.requestWillBeSent", self._asked)
         devtools.on("Network.loadingFinished", self._answered)
-        devtools.on("Network.loadingFailed", lambda event: self._open.discard(event["requestId"]))
+        devtools.on(
+            "Network.loadingFailed",
+            lambda event: self._open.discard(event["requestId"]),
+        )
         devtools.send("Network.enable")
         devtools.send("Profiler.enable")
-        devtools.send("Profiler.startPreciseCoverage", {"callCount": True, "detailed": True})
+        devtools.send(
+            "Profiler.startPreciseCoverage", {"callCount": True, "detailed": True}
+        )
 
     def _asked(self, event: dict) -> None:
         if event["request"]["url"].startswith("http"):
@@ -132,14 +139,18 @@ class _Meter:
         ms = act()
         self._settle()
         elements = self._page.evaluate("() => document.querySelectorAll('*').length")
-        return Cost(self._steps(), self._requests, round(self._bytes / 1024, 1), elements, ms)
+        return Cost(
+            self._steps(), self._requests, round(self._bytes / 1024, 1), elements, ms
+        )
 
 
 def _timed(page: Page, act: Callable[[Page], None]) -> Callable[[], float]:
     def run() -> float:
         start = page.evaluate("() => performance.now()")
         act(page)
-        drawn = page.evaluate("() => new Promise((done) => requestAnimationFrame(() => setTimeout(() => done(performance.now()))))")
+        drawn = page.evaluate(
+            "() => new Promise((done) => requestAnimationFrame(() => setTimeout(() => done(performance.now()))))"
+        )
         return drawn - start
 
     return run
@@ -153,14 +164,21 @@ def measure(browser: Browser, address: str, *, slow: bool = False) -> dict[str, 
     devtools = context.new_cdp_session(page)
     meter = _Meter(page, devtools)
     if slow:
-        speed = {"offline": False, "latency": 150, "downloadThroughput": 200_000, "uploadThroughput": 94_000}
+        speed = {
+            "offline": False,
+            "latency": 150,
+            "downloadThroughput": 200_000,
+            "uploadThroughput": 94_000,
+        }
         devtools.send("Network.emulateNetworkConditions", speed)
         devtools.send("Emulation.setCPUThrottlingRate", {"rate": 4})
 
     def load() -> float:
         page.goto(address)
         page.wait_for_selector("#comps li")
-        return page.evaluate("() => performance.getEntriesByType('navigation')[0].loadEventEnd")
+        return page.evaluate(
+            "() => performance.getEntriesByType('navigation')[0].loadEventEnd"
+        )
 
     costs = {"first load": meter.cost(load)}
     for name, act in ACTIONS.items():
@@ -182,22 +200,39 @@ def _invented_page() -> Iterator[str]:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--source", help="the address of a running `tft serve`; the invented set's page without it")
-    parser.add_argument("--slow", action="store_true", help="a slow phone on a slow network")
-    parser.add_argument("--runs", type=int, default=3, help="how many runs each time is the median of")
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument(
+        "--source",
+        help="the address of a running `tft serve`; the invented set's page without it",
+    )
+    parser.add_argument(
+        "--slow", action="store_true", help="a slow phone on a slow network"
+    )
+    parser.add_argument(
+        "--runs", type=int, default=3, help="how many runs each time is the median of"
+    )
     asked = parser.parse_args()
 
     def report(address: str) -> None:
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()
-            runs = [measure(browser, address, slow=asked.slow) for _ in range(asked.runs)]
+            runs = [
+                measure(browser, address, slow=asked.slow) for _ in range(asked.runs)
+            ]
             browser.close()
-        print(f"{'':24}{'steps':>12}{'requests':>10}{'kb':>10}{'elements':>10}{'ms':>8}")
+        print(
+            f"{'':24}{'steps':>12}{'requests':>10}{'kb':>10}{'elements':>10}{'ms':>8}"
+        )
         for name, cost in runs[0].items():
             ms = statistics.median(run[name].ms for run in runs)
-            print(f"{name:24}{cost.steps:>12,}{cost.requests:>10}{cost.kb:>10,.0f}{cost.elements:>10,}{ms:>8.0f}")
-        unsteady = [name for name in runs[0] if len({run[name].steps for run in runs}) > 1]
+            print(
+                f"{name:24}{cost.steps:>12,}{cost.requests:>10}{cost.kb:>10,.0f}{cost.elements:>10,}{ms:>8.0f}"
+            )
+        unsteady = [
+            name for name in runs[0] if len({run[name].steps for run in runs}) > 1
+        ]
         print(f"steps that differed between runs: {', '.join(unsteady) or 'none'}")
 
     if asked.source:

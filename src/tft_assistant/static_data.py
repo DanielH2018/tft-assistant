@@ -103,7 +103,11 @@ _ITEM_STATS = {
 
 def _item_stats(item: dict[str, Any], described: Mapping[str, dict[str, Any]]) -> str:
     """The stats an item adds, read where its text is read. The data writes some percentages as fractions."""
-    effects = item.get("effects") or described.get((item.get("name") or "").lower(), {}).get("effects") or {}
+    effects = (
+        item.get("effects")
+        or described.get((item.get("name") or "").lower(), {}).get("effects")
+        or {}
+    )
     parts = []
     for key, (name, percent) in _ITEM_STATS.items():
         value = effects.get(key)
@@ -114,7 +118,11 @@ def _item_stats(item: dict[str, Any], described: Mapping[str, dict[str, Any]]) -
     return " · ".join(parts)
 
 
-def _item_text(item: dict[str, Any], described: Mapping[str, dict[str, Any]], emblem_of: Trait | None) -> str:
+def _item_text(
+    item: dict[str, Any],
+    described: Mapping[str, dict[str, Any]],
+    emblem_of: Trait | None,
+) -> str:
     """What an item does.
 
     A set's own record of a standard item has no text, so the text is read from the record of
@@ -156,18 +164,27 @@ def document(channel: str = "latest") -> dict[str, Any]:
 
 def planner_codes(mutator: str, channel: str = "latest") -> dict[str, int]:
     """The number Riot's team planner gives each unit of one set; empty for a set the file lacks."""
-    table = daily(PLANNER_URL.format(channel=channel), f"cdragon-planner-{channel}.json")
-    return {entry["character_id"]: entry["team_planner_code"] for entry in table.get(mutator, [])}
+    table = daily(
+        PLANNER_URL.format(channel=channel), f"cdragon-planner-{channel}.json"
+    )
+    return {
+        entry["character_id"]: entry["team_planner_code"]
+        for entry in table.get(mutator, [])
+    }
 
 
-def of_set(document: Mapping[str, Any], mutator: str) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
+def of_set(
+    document: Mapping[str, Any], mutator: str
+) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
     """Community Dragon's entry for one set, and the item records it lists: the one reading of a set's data.
 
     The document holds every set at once, and an item record does not say which set its numbers
     are of. So a record the set does not list is not read, and a set the document lacks has no
     entry and no record. Its numbers and texts stay empty until the document describes it.
     """
-    entry = next((entry for entry in document["setData"] if entry["mutator"] == mutator), None)
+    entry = next(
+        (entry for entry in document["setData"] if entry["mutator"] == mutator), None
+    )
     listed = set(entry["items"]) if entry else set()
     return entry, [item for item in document["items"] if item["apiName"] in listed]
 
@@ -175,7 +192,9 @@ def of_set(document: Mapping[str, Any], mutator: str) -> tuple[dict[str, Any] | 
 def _described(records: Iterable[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     """The record of each name that has a text, a standard item's before any other's."""
     described: dict[str, dict[str, Any]] = {}
-    for item in sorted(records, key=lambda item: not item["apiName"].startswith("TFT_Item_")):
+    for item in sorted(
+        records, key=lambda item: not item["apiName"].startswith("TFT_Item_")
+    ):
         if item.get("desc"):
             described.setdefault((item.get("name") or "").lower(), item)
     return described
@@ -190,16 +209,26 @@ def _emblem_trait(item: dict[str, Any], traits: Iterable[Trait]) -> str | None:
     if len(excluded) == 1:
         return excluded[0]
     wanted = name.removesuffix(" Emblem").casefold()
-    return next((trait.api_name for trait in traits if trait.name.casefold() == wanted), None)
+    return next(
+        (trait.api_name for trait in traits if trait.name.casefold() == wanted), None
+    )
 
 
-def _is_defensive(recipe: Sequence[str], defensive: set[str], offensive: set[str]) -> bool:
-    return any(part in defensive for part in recipe) and not any(part in offensive for part in recipe)
+def _is_defensive(
+    recipe: Sequence[str], defensive: set[str], offensive: set[str]
+) -> bool:
+    return any(part in defensive for part in recipe) and not any(
+        part in offensive for part in recipe
+    )
 
 
 def _radiant_base(item: dict[str, Any], by_name: dict[str, str]) -> str | None:
     name = item.get("name") or ""
-    return by_name.get(name.removeprefix("Radiant ").lower()) if name.startswith("Radiant ") else None
+    return (
+        by_name.get(name.removeprefix("Radiant ").lower())
+        if name.startswith("Radiant ")
+        else None
+    )
 
 
 @dataclass(frozen=True)
@@ -245,7 +274,11 @@ def _augment(record: dict[str, Any], trait_by_name: Mapping[str, str]) -> Augmen
         render(record.get("desc"), record.get("effects") or {}),
         None if _NO_PICTURE.match(file) else _icon_url(record.get("icon")),
         tagged[0] if tagged else _TIER_MARKS[mark.group(1)] if mark else None,
-        tuple(trait_by_name[name] for name in record.get("associatedTraits") or () if name in trait_by_name),
+        tuple(
+            trait_by_name[name]
+            for name in record.get("associatedTraits") or ()
+            if name in trait_by_name
+        ),
         tuple(sorted(_STAGE_TAGS[tag] for tag in tags if tag in _STAGE_TAGS)),
     )
 
@@ -258,7 +291,14 @@ def _one_per_name(augments: Iterable[Augment]) -> dict[str, Augment]:
     most is kept, and takes from the others what it lacks.
     """
     kept: dict[tuple[str, int | None], Augment] = {}
-    for augment in sorted(augments, key=lambda augment: (not augment.description, augment.icon is None, augment.api_name)):
+    for augment in sorted(
+        augments,
+        key=lambda augment: (
+            not augment.description,
+            augment.icon is None,
+            augment.api_name,
+        ),
+    ):
         first = kept.get((augment.name, augment.tier))
         kept[(augment.name, augment.tier)] = (
             augment
@@ -285,7 +325,9 @@ class StaticData:
 
     def playable(self, ids: Iterable[str]) -> set[str]:
         """The units among `ids` that a player fields by choice."""
-        return {unit for unit in ids if unit in self.units and self.units[unit].playable}
+        return {
+            unit for unit in ids if unit in self.units and self.units[unit].playable
+        }
 
     def finished_items(self, held: Iterable[str]) -> set[str]:
         """The items among `held` that say how a unit is built: no emblem, no loose component.
@@ -321,7 +363,9 @@ class StaticData:
         planner = planner or {}
         entry, records = of_set(source, mutator)
         if entry is None:
-            raise KeyError(f"no {mutator!r} in the document; it has {sorted(e['mutator'] for e in source['setData'])}")
+            raise KeyError(
+                f"no {mutator!r} in the document; it has {sorted(e['mutator'] for e in source['setData'])}"
+            )
         traits = {}
         for trait in entry["traits"]:
             effects = sorted(trait["effects"], key=lambda effect: effect["minUnits"])
@@ -329,7 +373,10 @@ class StaticData:
             traits[trait["apiName"]] = Trait(
                 trait["apiName"],
                 trait["name"],
-                tuple(Breakpoint(effect["minUnits"], effect["maxUnits"], effect["style"]) for effect in effects),
+                tuple(
+                    Breakpoint(effect["minUnits"], effect["maxUnits"], effect["style"])
+                    for effect in effects
+                ),
                 _icon_url(trait.get("icon")),
                 text,
                 tuple(lines.get(effect["minUnits"], "") for effect in effects),
@@ -337,24 +384,39 @@ class StaticData:
         trait_by_name = {trait.name: trait.api_name for trait in traits.values()}
         # The planner lists one unit where the roster has a variant of it per origin, named
         # "Unit (Origin)". A variant takes the number of the unit it is a variant of.
-        planner_by_name = {unit["name"]: planner[unit["apiName"]] for unit in entry["champions"] if unit["apiName"] in planner}
+        planner_by_name = {
+            unit["name"]: planner[unit["apiName"]]
+            for unit in entry["champions"]
+            if unit["apiName"] in planner
+        }
         units = {
             unit["apiName"]: Unit(
                 unit["apiName"],
                 unit["name"],
                 unit["cost"],
-                tuple(trait_by_name[name] for name in unit["traits"] if name in trait_by_name),
+                tuple(
+                    trait_by_name[name]
+                    for name in unit["traits"]
+                    if name in trait_by_name
+                ),
                 unit["stats"].get("range") or 0.0,
                 unit.get("role"),
                 _icon_url(unit.get("tileIcon") or unit.get("squareIcon")),
-                planner.get(unit["apiName"], planner_by_name.get((unit["name"] or "").split(" (")[0])),
+                planner.get(
+                    unit["apiName"],
+                    planner_by_name.get((unit["name"] or "").split(" (")[0]),
+                ),
                 _ability_text(unit.get("ability") or {}),
             )
             for unit in entry["champions"]
         }
-        by_name = {(item.get("name") or "").lower(): item["apiName"] for item in records}
+        by_name = {
+            (item.get("name") or "").lower(): item["apiName"] for item in records
+        }
         described = _described(records)
-        built_from = {part for item in records for part in item.get("composition") or ()}
+        built_from = {
+            part for item in records for part in item.get("composition") or ()
+        }
         items = {
             item["apiName"]: Item(
                 item["apiName"],
@@ -366,7 +428,11 @@ class StaticData:
                 _icon_url(item.get("icon")),
                 _is_defensive(item.get("composition") or (), defensive, offensive),
                 item["apiName"].startswith(artifact_starts),
-                _item_text(item, described, traits.get(_emblem_trait(item, traits.values()) or "")),
+                _item_text(
+                    item,
+                    described,
+                    traits.get(_emblem_trait(item, traits.values()) or ""),
+                ),
                 _item_stats(item, described),
             )
             for item in records
@@ -374,5 +440,9 @@ class StaticData:
         offered = set(entry.get("augments") or ())
         # The data ties an augment to a trait by the trait's id.
         named = {**trait_by_name, **{trait: trait for trait in traits}}
-        augments = _one_per_name(_augment(record, named) for record in source["items"] if record["apiName"] in offered and record.get("name"))
+        augments = _one_per_name(
+            _augment(record, named)
+            for record in source["items"]
+            if record["apiName"] in offered and record.get("name")
+        )
         return cls(units, traits, items, mutator, augments)

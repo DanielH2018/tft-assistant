@@ -32,18 +32,26 @@ LIMITS = {
 }
 
 
-def test_no_action_costs_a_reader_more_than_its_limit(site, browser, running, tmp_path, monkeypatch):
+def test_no_action_costs_a_reader_more_than_its_limit(
+    site, browser, running, tmp_path, monkeypatch
+):
     monkeypatch.setattr(SimpleHTTPRequestHandler, "log_message", lambda *_: None)
     assert LIMITS.keys() == {"first load", *ACTIONS}
 
-    costs = measure(browser, running(server(site.path, Edits(tmp_path / "edits.db"), 0)))
+    costs = measure(
+        browser, running(server(site.path, Edits(tmp_path / "edits.db"), 0))
+    )
 
     # Every action runs script. An action that ran none was not measured.
     assert all(cost.steps for cost in costs.values())
     over = [
         f"{name}: {found:,} {kind}, limit {limit:,}"
         for name, cost in costs.items()
-        for kind, found, limit in zip(("steps", "requests", "KB", "elements"), (cost.steps, cost.requests, cost.kb, cost.elements), LIMITS[name])
+        for kind, found, limit in zip(
+            ("steps", "requests", "KB", "elements"),
+            (cost.steps, cost.requests, cost.kb, cost.elements),
+            LIMITS[name],
+        )
         if found > limit
     ]
     assert not over, "\n".join(over)

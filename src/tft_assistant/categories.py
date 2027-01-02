@@ -39,7 +39,16 @@ def categories_of(comp: Comp) -> tuple[str, ...]:
         found.append(REROLL)
     elif comp.tempo.roll_level >= _FAST_LEVEL:
         found.append(FAST_9)
-    if any(note.critical for key in comp.key_units if key.role == CARRY for note in key.build):
+    if any(
+        note.critical
+        for key in comp.key_units
+        if key.role == CARRY
+        for note in key.build
+    ):
         found.append(ITEMS)
-    found += [f"{TRAIT}{trait.name}" for trait in comp.traits if trait.tiers > 1 and trait.units >= _VERTICAL]
+    found += [
+        f"{TRAIT}{trait.name}"
+        for trait in comp.traits
+        if trait.tiers > 1 and trait.units >= _VERTICAL
+    ]
     return tuple(found)

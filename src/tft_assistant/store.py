@@ -49,7 +49,10 @@ class Selection:
     platforms: tuple[str, ...] = ()
 
     def _where(self) -> tuple[str, list[Any]]:
-        clauses, values = ["set_number = ?", "queue_id = ?"], [self.set_number, self.queue_id]
+        clauses, values = (
+            ["set_number = ?", "queue_id = ?"],
+            [self.set_number, self.queue_id],
+        )
         if self.platforms:
             clauses.append(f"platform IN ({', '.join('?' * len(self.platforms))})")
             values += self.platforms
@@ -90,17 +93,25 @@ class Store:
             zlib.compress(json.dumps(payload, separators=(",", ":")).encode()),
         )
         with self._lock, self._db:
-            self._db.execute("INSERT OR IGNORE INTO matches VALUES (?, ?, ?, ?, ?, ?)", row)
+            self._db.execute(
+                "INSERT OR IGNORE INTO matches VALUES (?, ?, ?, ?, ?, ?)", row
+            )
 
     def note_floor(self, platform: str, tier: str) -> None:
         """Remember the lowest tier a platform's latest crawl listed players from."""
         with self._lock, self._db:
-            self._db.execute("INSERT OR REPLACE INTO ladder_floors VALUES (?, ?)", [platform, tier])
+            self._db.execute(
+                "INSERT OR REPLACE INTO ladder_floors VALUES (?, ?)", [platform, tier]
+            )
 
     def floors(self) -> dict[str, str]:
         """Each platform's lowest tier in its latest crawl. A platform never crawled is absent."""
         with self._lock:
-            return dict(self._db.execute("SELECT platform, tier FROM ladder_floors ORDER BY platform"))
+            return dict(
+                self._db.execute(
+                    "SELECT platform, tier FROM ladder_floors ORDER BY platform"
+                )
+            )
 
     def prune(self, before: datetime) -> int:
         """Delete every match that started before a moment, and return how many went.
@@ -109,7 +120,9 @@ class Store:
         pruned on a schedule stops growing without being rewritten.
         """
         with self._lock, self._db:
-            return self._db.execute("DELETE FROM matches WHERE started_at < ?", [before.timestamp()]).rowcount
+            return self._db.execute(
+                "DELETE FROM matches WHERE started_at < ?", [before.timestamp()]
+            ).rowcount
 
     def missing(self, match_ids: Iterable[str]) -> list[str]:
         """The given IDs that the store does not hold, in the given order."""
@@ -118,7 +131,8 @@ class Store:
             held = {
                 row[0]
                 for row in self._db.execute(
-                    f"SELECT match_id FROM matches WHERE match_id IN ({', '.join('?' * len(ids))})", ids
+                    f"SELECT match_id FROM matches WHERE match_id IN ({', '.join('?' * len(ids))})",
+                    ids,
                 )
             }
         return [match_id for match_id in ids if match_id not in held]
@@ -126,12 +140,16 @@ class Store:
     def count(self, selection: Selection) -> int:
         where, values = selection._where()
         with self._lock:
-            return self._db.execute(f"SELECT COUNT(*) FROM matches WHERE {where}", values).fetchone()[0]
+            return self._db.execute(
+                f"SELECT COUNT(*) FROM matches WHERE {where}", values
+            ).fetchone()[0]
 
     def matches(self, selection: Selection) -> Iterator[dict[str, Any]]:
         where, values = selection._where()
         with self._lock:
-            rows = self._db.execute(f"SELECT payload FROM matches WHERE {where} ORDER BY started_at", values).fetchall()
+            rows = self._db.execute(
+                f"SELECT payload FROM matches WHERE {where} ORDER BY started_at", values
+            ).fetchall()
         for (payload,) in rows:
             yield json.loads(zlib.decompress(payload))
 
@@ -155,7 +173,9 @@ class Store:
         """When the latest match of a selection started, or None when it holds no match."""
         where, values = selection._where()
         with self._lock:
-            started = self._db.execute(f"SELECT MAX(started_at) FROM matches WHERE {where}", values).fetchone()[0]
+            started = self._db.execute(
+                f"SELECT MAX(started_at) FROM matches WHERE {where}", values
+            ).fetchone()[0]
         return datetime.fromtimestamp(started, UTC) if started else None
 
     def holdings(self) -> list[Holding]:
@@ -166,6 +186,12 @@ class Store:
                 " GROUP BY set_number, queue_id ORDER BY set_number, COUNT(*) DESC"
             ).fetchall()
         return [
-            Holding(set_number, queue_id, count, datetime.fromtimestamp(first, UTC), datetime.fromtimestamp(last, UTC))
+            Holding(
+                set_number,
+                queue_id,
+                count,
+                datetime.fromtimestamp(first, UTC),
+                datetime.fromtimestamp(last, UTC),
+            )
             for set_number, queue_id, count, first, last in rows
         ]

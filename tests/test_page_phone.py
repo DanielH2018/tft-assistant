@@ -3,9 +3,15 @@
 import pytest
 from playwright.sync_api import expect
 
-UPRIGHT = pytest.mark.browser_context_args(viewport={"width": 360, "height": 740}, is_mobile=True, has_touch=True)
-WIDEST = pytest.mark.browser_context_args(viewport={"width": 430, "height": 932}, is_mobile=True, has_touch=True)
-SIDEWAYS = pytest.mark.browser_context_args(viewport={"width": 844, "height": 390}, is_mobile=True, has_touch=True)
+UPRIGHT = pytest.mark.browser_context_args(
+    viewport={"width": 360, "height": 740}, is_mobile=True, has_touch=True
+)
+WIDEST = pytest.mark.browser_context_args(
+    viewport={"width": 430, "height": 932}, is_mobile=True, has_touch=True
+)
+SIDEWAYS = pytest.mark.browser_context_args(
+    viewport={"width": 844, "height": 390}, is_mobile=True, has_touch=True
+)
 TABS = ["Comps", "Items", "Planner", "Tables", "Explorer"]
 
 # How far the page scrolls sideways, and what sticks out of the screen's right edge. A phone's
@@ -22,7 +28,14 @@ def assert_fits(app):
     assert app.page.evaluate(PAST_THE_EDGE) == [0, []]
 
 
-@pytest.mark.parametrize("held", [pytest.param("upright", marks=UPRIGHT), pytest.param("widest", marks=WIDEST), pytest.param("sideways", marks=SIDEWAYS)])
+@pytest.mark.parametrize(
+    "held",
+    [
+        pytest.param("upright", marks=UPRIGHT),
+        pytest.param("widest", marks=WIDEST),
+        pytest.param("sideways", marks=SIDEWAYS),
+    ],
+)
 def test_every_tab_and_a_comp_fit_the_screen_at_full_size(app, held):
     for tab in TABS:
         app.page.locator("#tabs").get_by_text(tab, exact=True).tap()
@@ -124,7 +137,10 @@ def test_a_tapped_unit_goes_on_the_planners_board_above_the_roster(app):
     app.page.locator("#roster .pick").first.tap()
 
     expect(app.detail.locator(".planner-board .hex[data-tip]")).to_have_count(1)
-    board, roster = app.section("Board").bounding_box(), app.page.locator("#roster").bounding_box()
+    board, roster = (
+        app.section("Board").bounding_box(),
+        app.page.locator("#roster").bounding_box(),
+    )
     assert board["y"] < roster["y"] < app.section("Items").bounding_box()["y"]
 
 
@@ -134,16 +150,25 @@ def test_a_wide_window_keeps_the_list_beside_the_comp_and_no_back_button(app):
     expect(app.page.locator("#comps")).to_be_visible()
     expect(app.detail.locator("h1")).to_be_visible()
     expect(app.page.locator("#back")).to_be_hidden()
-    assert app.page.evaluate("history.length") == app.page.evaluate("(document.querySelector('#comps li').click(), history.length)")
+    assert app.page.evaluate("history.length") == app.page.evaluate(
+        "(document.querySelector('#comps li').click(), history.length)"
+    )
 
 
 @UPRIGHT
 def test_the_explorer_shows_its_figures_then_the_one_table_its_button_names(app):
     app.tab("Explorer")
-    tables = app.page.locator(".explore-part:visible .explore-caption > span:first-child")
+    tables = app.page.locator(
+        ".explore-part:visible .explore-caption > span:first-child"
+    )
     expect(tables).to_have_text(["Units"])
     top = lambda selector: app.page.locator(selector).first.bounding_box()["y"]
-    assert top("#filters") < top(".explore-figures") < top(".explore-tabs") < top(".explore-table:visible")
+    assert (
+        top("#filters")
+        < top(".explore-figures")
+        < top(".explore-tabs")
+        < top(".explore-table:visible")
+    )
 
     app.page.locator(".explore-tabs").get_by_role("button", name="Traits").tap()
 

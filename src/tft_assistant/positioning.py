@@ -29,7 +29,11 @@ def built_as_tanks(boards: Sequence[Board], static: StaticData) -> set[str]:
     A unit that holds a finished item on fewer than `_JUDGED_BOARDS` of them is not judged.
     """
     itemised, held, defensive = items_held(boards, static)
-    return {unit for unit, count in itemised.items() if count >= _JUDGED_BOARDS and defensive[unit] >= _FRONT_SHARE * held[unit]}
+    return {
+        unit
+        for unit, count in itemised.items()
+        if count >= _JUDGED_BOARDS and defensive[unit] >= _FRONT_SHARE * held[unit]
+    }
 
 
 def usual_row(unit: Unit, built_as_tank: bool = False) -> int:

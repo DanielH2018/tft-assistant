@@ -51,7 +51,9 @@ def _as_a_group(trait_name: str) -> str:
     return f"{trait_name}s" if trait_name.endswith(("er", "or")) else trait_name
 
 
-def _wishes(comps: Sequence[Comp], comp_ids: Sequence[str], static: StaticData) -> list[Wish]:
+def _wishes(
+    comps: Sequence[Comp], comp_ids: Sequence[str], static: StaticData
+) -> list[Wish]:
     """The names each comp could have.
 
     The best is its main trait and its main carry, its plain name. For when another comp has that,
@@ -64,18 +66,37 @@ def _wishes(comps: Sequence[Comp], comp_ids: Sequence[str], static: StaticData) 
         return static.traits[trait].name if trait in static.traits else ""
 
     def names(identity: Identity) -> list[str]:
-        main, carry = trait_name(identity.main_trait), static.units[identity.carries[0]].name if identity.carries else ""
+        main, carry = (
+            trait_name(identity.main_trait),
+            static.units[identity.carries[0]].name if identity.carries else "",
+        )
         plain = f"{main} {carry}".strip() or "Unnamed"
-        by_trait = identity.carry_trait in static.traits and identity.carry_trait != identity.main_trait
-        others = sorted((unit for unit in identity.core if unit not in identity.carries[:1]), key=lambda unit: having[plain, unit])
-        return [plain, *([f"{main} {_as_a_group(trait_name(identity.carry_trait))}"] if by_trait else []), *(f"{plain} · {static.units[unit].name}" for unit in others)]
+        by_trait = (
+            identity.carry_trait in static.traits
+            and identity.carry_trait != identity.main_trait
+        )
+        others = sorted(
+            (unit for unit in identity.core if unit not in identity.carries[:1]),
+            key=lambda unit: having[plain, unit],
+        )
+        return [
+            plain,
+            *(
+                [f"{main} {_as_a_group(trait_name(identity.carry_trait))}"]
+                if by_trait
+                else []
+            ),
+            *(f"{plain} · {static.units[unit].name}" for unit in others),
+        ]
 
     having: Counter[tuple[str, str]] = Counter()
     having.update([(names(comp)[0], unit) for comp in comps for unit in comp.core])
     wishes = []
     for comp, comp_id in zip(comps, comp_ids):
         own = names(comp)
-        fits = {name: given[0] for given in [*map(names, comp.parts), own] for name in given}
+        fits = {
+            name: given[0] for given in [*map(names, comp.parts), own] for name in given
+        }
         wishes.append(Wish(comp_id, comp.boards, tuple(own), fits))
     return wishes
 
@@ -105,14 +126,19 @@ def _group(group: ItemGroup) -> dict[str, Any]:
             unit: {
                 "boards": held.boards,
                 "avg": round(held.avg_placement, 3),
-                "items": {item: [round(share, 3), round(avg, 3)] for item, (share, avg) in held.items.items()},
+                "items": {
+                    item: [round(share, 3), round(avg, 3)]
+                    for item, (share, avg) in held.items.items()
+                },
             }
             for unit, held in group.held.items()
         },
     }
 
 
-def tank_groups_last(groups: Sequence[ItemGroup], comps: Sequence[Comp]) -> list[ItemGroup]:
+def tank_groups_last(
+    groups: Sequence[ItemGroup], comps: Sequence[Comp]
+) -> list[ItemGroup]:
     """The groups with the ones tanks build in at the end, each part in the order given.
 
     A group is a tank group when more of its units are some comp's tank than some comp's carry.
@@ -133,7 +159,8 @@ def below_master(floors: dict[str, str], selection: Selection) -> list[list[str]
     return [
         [platform, tier]
         for platform, tier in sorted(floors.items())
-        if tier not in APEX_TIERS and (not selection.platforms or platform in selection.platforms)
+        if tier not in APEX_TIERS
+        and (not selection.platforms or platform in selection.platforms)
     ]
 
 
@@ -145,7 +172,11 @@ def roster(static: StaticData) -> list[str]:
     For a set the team planner does not list, every playable unit counts.
     """
     listed = any(unit.planner_code for unit in static.units.values())
-    return sorted(name for name, unit in static.units.items() if (unit.planner_code or not listed) and unit.playable)
+    return sorted(
+        name
+        for name, unit in static.units.items()
+        if (unit.planner_code or not listed) and unit.playable
+    )
 
 
 COMPONENT_ORDER = (
@@ -171,7 +202,9 @@ def components_in_order(recipes: dict[str, list[str]], static: StaticData) -> li
     """The components the recipes use, in `COMPONENT_ORDER`, then any other by name."""
 
     def place(part: str) -> tuple[int, str, str]:
-        known = [at for at, ending in enumerate(COMPONENT_ORDER) if part.endswith(ending)]
+        known = [
+            at for at, ending in enumerate(COMPONENT_ORDER) if part.endswith(ending)
+        ]
         name = static.items[part].name if part in static.items else part
         return (known[0] if known else len(COMPONENT_ORDER), name, part)
 
@@ -189,7 +222,11 @@ def _pick(pick: ItemPick) -> dict[str, Any]:
 
 
 def _swap(swap: Swap) -> dict[str, Any]:
-    return {"unit": swap.unit, "share_with": swap.share_with, "share_without": swap.share_without}
+    return {
+        "unit": swap.unit,
+        "share_with": swap.share_with,
+        "share_without": swap.share_without,
+    }
 
 
 def _trend(trend: Trend | None) -> dict[str, Any] | None:
@@ -209,19 +246,31 @@ def _guide(guide: Guide | None, static: StaticData) -> dict[str, Any] | None:
     """A guide as the page reads it, with the augments the set's data knows, under the ids the page lists them by."""
     if guide is None:
         return None
-    listed = {name: augment.api_name for augment in static.augments.values() for name in (augment.api_name, *augment.aliases)}
+    listed = {
+        name: augment.api_name
+        for augment in static.augments.values()
+        for name in (augment.api_name, *augment.aliases)
+    }
     return {
         "title": guide.title,
         "tier": guide.tier,
         "url": GUIDE_URL.format(slug=guide.slug),
-        "augments": list(dict.fromkeys(listed[name] for name in guide.augments if name in listed)),
+        "augments": list(
+            dict.fromkeys(listed[name] for name in guide.augments if name in listed)
+        ),
         "priority": [kind.capitalize() for kind in guide.priority],
         "tip": guide.tip,
         "stages": [list(note) for note in guide.stages],
     }
 
 
-def _comp(comp: Comp, comp_id: str, name: str, static: StaticData, guides: Sequence[Guide] = ()) -> dict[str, Any]:
+def _comp(
+    comp: Comp,
+    comp_id: str,
+    name: str,
+    static: StaticData,
+    guides: Sequence[Guide] = (),
+) -> dict[str, Any]:
     return {
         "guide": _guide(guide_for(comp.core, comp.carries, guides), static),
         "id": comp_id,
@@ -250,7 +299,11 @@ def _comp(comp: Comp, comp_id: str, name: str, static: StaticData, guides: Seque
                         "avg_without": note.avg_without,
                         "critical": note.critical,
                         "needs": [
-                            {"item": pair.partner, "avg_together": pair.avg_together, "avg_apart": pair.avg_apart}
+                            {
+                                "item": pair.partner,
+                                "avg_together": pair.avg_together,
+                                "avg_apart": pair.avg_apart,
+                            }
                             for pair in note.needs
                         ],
                     }
@@ -283,7 +336,12 @@ def _comp(comp: Comp, comp_id: str, name: str, static: StaticData, guides: Seque
             for sub in comp.subcomps
         ],
         "traits": [
-            {"trait": trait.name, "units": trait.units, "tier": trait.tier, "tiers": trait.tiers}
+            {
+                "trait": trait.name,
+                "units": trait.units,
+                "tier": trait.tier,
+                "tiers": trait.tiers,
+            }
             for trait in comp.traits
         ],
         "levels": [[level, share] for level, share in comp.tempo.levels],
@@ -293,13 +351,19 @@ def _comp(comp: Comp, comp_id: str, name: str, static: StaticData, guides: Seque
         "items": [_pick(pick) for pick in comp.item_priority],
         "take": list(comp.take),
         "spare": [
-            {"component": spare.component, "share": spare.share, "uses": list(spare.uses)}
+            {
+                "component": spare.component,
+                "share": spare.share,
+                "uses": list(spare.uses),
+            }
             for spare in comp.spare
         ],
         "specials": [
             {
                 "item": special.item,
-                "kind": "emblem" if static.items[special.item].emblem_of else "artifact",
+                "kind": "emblem"
+                if static.items[special.item].emblem_of
+                else "artifact",
                 "share": special.share,
                 "avg_placement": special.avg_placement,
                 "holder": special.holder,
@@ -315,8 +379,14 @@ def _comp(comp: Comp, comp_id: str, name: str, static: StaticData, guides: Seque
                 "level": up.level,
                 "share": up.share,
                 "avg_placement": up.avg_placement,
-                "adds": [{"unit": s.unit, "share": s.share, "share_below": s.share_below} for s in up.adds],
-                "drops": [{"unit": s.unit, "share": s.share, "share_below": s.share_below} for s in up.drops],
+                "adds": [
+                    {"unit": s.unit, "share": s.share, "share_below": s.share_below}
+                    for s in up.adds
+                ],
+                "drops": [
+                    {"unit": s.unit, "share": s.share, "share_below": s.share_below}
+                    for s in up.drops
+                ],
             }
             for up in comp.level_ups
         ],
@@ -351,36 +421,90 @@ def build_snapshot(
     the top of the ladder.
     """
     groups = tank_groups_last(find_item_groups(boards, static), report.comps)
-    comp_ids = ids.assign(selection.set_number, [sorted(recognised_by(comp.core, static)) for comp in report.comps])
-    names = ids.name(selection.set_number, patch, _wishes(report.comps, comp_ids, static))
-    comps = [_comp(comp, comp_id, names[comp_id], static, guides) for comp, comp_id in zip(report.comps, comp_ids)]
+    comp_ids = ids.assign(
+        selection.set_number,
+        [sorted(recognised_by(comp.core, static)) for comp in report.comps],
+    )
+    names = ids.name(
+        selection.set_number, patch, _wishes(report.comps, comp_ids, static)
+    )
+    comps = [
+        _comp(comp, comp_id, names[comp_id], static, guides)
+        for comp, comp_id in zip(report.comps, comp_ids)
+    ]
 
     units = {unit for comp in comps for unit in [*comp["core"], *comp["three_stars"]]}
-    units |= {unit for comp in comps for slot in comp["flex"] for package in slot for unit in package["units"]}
-    units |= {unit for comp in comps for sub in comp["subcomps"] for unit in sub["units"]}
-    units |= {pick["holder"] for comp in comps for pick in comp["items"]} | {u for g in groups for u in g.units}
+    units |= {
+        unit
+        for comp in comps
+        for slot in comp["flex"]
+        for package in slot
+        for unit in package["units"]
+    }
+    units |= {
+        unit for comp in comps for sub in comp["subcomps"] for unit in sub["units"]
+    }
+    units |= {pick["holder"] for comp in comps for pick in comp["items"]} | {
+        u for g in groups for u in g.units
+    }
     specials = [special for comp in comps for special in comp["specials"]]
     units |= {special["holder"] for special in specials}
-    units |= {swap["unit"] for special in specials for swap in [*special["adds"], *special["drops"]]}
-    units |= {s["unit"] for comp in comps for up in comp["level_ups"] for s in [*up["adds"], *up["drops"]]}
+    units |= {
+        swap["unit"]
+        for special in specials
+        for swap in [*special["adds"], *special["drops"]]
+    }
+    units |= {
+        s["unit"]
+        for comp in comps
+        for up in comp["level_ups"]
+        for s in [*up["adds"], *up["drops"]]
+    }
     units |= set(roster(static))
     units |= {key["unit"] for comp in comps for key in comp["key_units"]}
-    items = {pick["item"] for comp in comps for pick in comp["items"]} | {i for g in groups for i in g.items}
-    items |= {item for group in groups for held in group.held.values() for item in held.items}
+    items = {pick["item"] for comp in comps for pick in comp["items"]} | {
+        i for g in groups for i in g.items
+    }
+    items |= {
+        item for group in groups for held in group.held.values() for item in held.items
+    }
     items |= {item for comp in comps for item in comp["take"]}
-    items |= {item for comp in comps for spare in comp["spare"] for item in [spare["component"], *spare["uses"]]}
-    items |= {special["item"] for special in specials} | {item for special in specials for item in special["beside"]}
-    items |= {note["item"] for comp in comps for key in comp["key_units"] for note in key["build"]}
+    items |= {
+        item
+        for comp in comps
+        for spare in comp["spare"]
+        for item in [spare["component"], *spare["uses"]]
+    }
+    items |= {special["item"] for special in specials} | {
+        item for special in specials for item in special["beside"]
+    }
+    items |= {
+        note["item"]
+        for comp in comps
+        for key in comp["key_units"]
+        for note in key["build"]
+    }
     # The planner offers every emblem of the set, held on a board or not.
-    items |= {name for name, item in static.items.items() if item.emblem_of in static.traits}
+    items |= {
+        name for name, item in static.items.items() if item.emblem_of in static.traits
+    }
     stats = find_item_stats(boards, static)
     items |= {stat.item for stat in stats}
     recipes = _recipes(static, items)
     items |= set(recipes) | {part for parts in recipes.values() for part in parts}
     traits = {trait["trait"] for comp in comps for trait in comp["traits"]}
     traits |= {trait for unit in units for trait in static.units[unit].traits}
-    traits |= {static.items[item].emblem_of for item in items if item in static.items and static.items[item].emblem_of in static.traits}
-    traits |= {name.removeprefix(TRAIT) for comp in comps for name in comp["categories"] if name.startswith(TRAIT)}
+    traits |= {
+        static.items[item].emblem_of
+        for item in items
+        if item in static.items and static.items[item].emblem_of in static.traits
+    }
+    traits |= {
+        name.removeprefix(TRAIT)
+        for comp in comps
+        for name in comp["categories"]
+        if name.startswith(TRAIT)
+    }
 
     tanks = built_as_tanks(boards, static)
 
@@ -437,7 +561,10 @@ def build_snapshot(
             item: {
                 "name": static.items[item].name,
                 "icon": static.items[item].icon,
-                "recipe": [static.items[part].name if part in static.items else part for part in static.items[item].components],
+                "recipe": [
+                    static.items[part].name if part in static.items else part
+                    for part in static.items[item].components
+                ],
                 "emblem_of": static.items[item].emblem_of,
                 "radiant_of": static.items[item].radiant_of,
                 "desc": static.items[item].description,
@@ -456,13 +583,18 @@ def build_snapshot(
                 "traits": [trait for trait in augment.traits if trait in traits],
                 "stages": list(augment.stages),
             }
-            for augment in sorted(static.augments.values(), key=lambda augment: augment.name)
+            for augment in sorted(
+                static.augments.values(), key=lambda augment: augment.name
+            )
         },
         "traits": {
             trait: {
                 "name": static.traits[trait].name,
                 "icon": static.traits[trait].icon,
-                "breakpoints": [breakpoint.min_units for breakpoint in static.traits[trait].breakpoints],
+                "breakpoints": [
+                    breakpoint.min_units
+                    for breakpoint in static.traits[trait].breakpoints
+                ],
                 "desc": static.traits[trait].description,
                 "rows": list(static.traits[trait].rows),
                 "origin": static.traits[trait].origin,

@@ -8,7 +8,13 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from tft_assistant.riot import APEX_TIERS, CRAWLED_PLATFORMS, AlwaysFails, NotFound, RiotClient
+from tft_assistant.riot import (
+    APEX_TIERS,
+    CRAWLED_PLATFORMS,
+    AlwaysFails,
+    NotFound,
+    RiotClient,
+)
 from tft_assistant.store import Store
 
 
@@ -87,7 +93,9 @@ def _walk(
     started = clock()
     skipped: set[str] = set()
     failing = 0
-    for players in client.ladder(platform, below_master=lambda: report.players_listed < min_players):
+    for players in client.ladder(
+        platform, below_master=lambda: report.players_listed < min_players
+    ):
         report.requests += 1
         for player in players:
             report.seconds = clock() - started
@@ -109,7 +117,9 @@ def _walk(
                         if failing == MOST_FAILING:
                             raise
                     skipped.add(match_id)
-                    print(f"{platform}: skipped match {match_id}: {failure}", flush=True)
+                    print(
+                        f"{platform}: skipped match {match_id}: {failure}", flush=True
+                    )
                     continue
                 store.add_match(platform, match)
                 report.matches_stored += 1
@@ -136,7 +146,15 @@ def crawl_platforms(
     platforms = platforms or sorted(CRAWLED_PLATFORMS)
     with ThreadPoolExecutor(len(platforms)) as pool:
         walks = {
-            platform: pool.submit(crawl, client, store, platform, since=since, budget_seconds=minutes * 60, min_players=min_players)
+            platform: pool.submit(
+                crawl,
+                client,
+                store,
+                platform,
+                since=since,
+                budget_seconds=minutes * 60,
+                min_players=min_players,
+            )
             for platform in platforms
         }
     failures: dict[str, Exception] = {}
@@ -154,7 +172,9 @@ def crawl_platforms(
     for bucket, limits in sorted(client.limits_seen.items()):
         print(f"rate limit, {bucket}: {limits}")
     if failures:
-        raise ExceptionGroup(f"no whole crawl of {', '.join(failures)}", list(failures.values()))
+        raise ExceptionGroup(
+            f"no whole crawl of {', '.join(failures)}", list(failures.values())
+        )
 
 
 def crawl_and_prune(

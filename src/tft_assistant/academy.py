@@ -70,22 +70,33 @@ def parse(html: str, set_number: int) -> tuple[Guide, ...]:
     while start > 0 and not (html[start] == '"' and html[start - 1] != "\\"):
         start -= 1
     end = at
-    while end < len(html) and not (html[end] == '"' and (len(html[:end]) - len(html[:end].rstrip("\\"))) % 2 == 0):
+    while end < len(html) and not (
+        html[end] == '"' and (len(html[:end]) - len(html[:end].rstrip("\\"))) % 2 == 0
+    ):
         end += 1
     try:
         records = json.loads(json.loads(html[start : end + 1]))["guides"]
-    except (ValueError, KeyError, TypeError):
+    except ValueError, KeyError, TypeError:
         return ()
     if not isinstance(records, list):
         return ()
     found = []
     for place, record in enumerate(records, 1):
         try:
-            if record.get("set") == set_number and record.get("isPublic") and record.get("tier") in _TIERS:
+            if (
+                record.get("set") == set_number
+                and record.get("isPublic")
+                and record.get("tier") in _TIERS
+            ):
                 found.append(_guide(record))
         except (AttributeError, KeyError, TypeError) as failure:
-            named = isinstance(record, dict) and (record.get("compSlug") or record.get("title"))
-            print(f"skipped a TFT Academy guide that could not be read, {named or f'number {place}'!r}: {failure!r}", flush=True)
+            named = isinstance(record, dict) and (
+                record.get("compSlug") or record.get("title")
+            )
+            print(
+                f"skipped a TFT Academy guide that could not be read, {named or f'number {place}'!r}: {failure!r}",
+                flush=True,
+            )
     return tuple(found)
 
 
@@ -96,27 +107,61 @@ def _guide(record: dict[str, Any]) -> Guide:
         record["tier"],
         (record.get("mainChampion") or {}).get("apiName", ""),
         frozenset(unit["apiName"] for unit in record.get("finalComp") or ()),
-        tuple(augment["apiName"] for augment in record.get("augments") or () if not augment.get("disabled")),
+        tuple(
+            augment["apiName"]
+            for augment in record.get("augments") or ()
+            if not augment.get("disabled")
+        ),
         tuple(record.get("augmentTypes") or ()),
         (record.get("augmentsTip") or "").strip(),
-        tuple((note["stage"], note["tip"].strip()) for note in record.get("tips") or () if note.get("stage") and (note.get("tip") or "").strip()),
+        tuple(
+            (note["stage"], note["tip"].strip())
+            for note in record.get("tips") or ()
+            if note.get("stage") and (note.get("tip") or "").strip()
+        ),
     )
 
 
 def kept_page[Found](
-    url: str, name: str, read: Callable[[str], Found | None], *, cache: Path | None = None, fetch: Callable[[str], bytes] = download
+    url: str,
+    name: str,
+    read: Callable[[str], Found | None],
+    *,
+    cache: Path | None = None,
+    fetch: Callable[[str], bytes] = download,
 ) -> Found | None:
     """What `read` finds in a page of the site, or None where neither the site nor the cache has one it can read."""
     try:
-        return kept(url, name, lambda content: read(content.decode()), max_age=_MAX_AGE_SECONDS, cache=cache, fetch=fetch)
+        return kept(
+            url,
+            name,
+            lambda content: read(content.decode()),
+            max_age=_MAX_AGE_SECONDS,
+            cache=cache,
+            fetch=fetch,
+        )
     except DownloadFailed as failure:
         print(f"the page goes without it: {failure}", flush=True)
         return None
 
 
-def guides(set_number: int, *, cache: Path | None = None, fetch: Callable[[str], bytes] = download) -> tuple[Guide, ...]:
+def guides(
+    set_number: int,
+    *,
+    cache: Path | None = None,
+    fetch: Callable[[str], bytes] = download,
+) -> tuple[Guide, ...]:
     """The set's published guides."""
-    return kept_page(URL, _CACHE_NAME, lambda html: parse(html, set_number), cache=cache, fetch=fetch) or ()
+    return (
+        kept_page(
+            URL,
+            _CACHE_NAME,
+            lambda html: parse(html, set_number),
+            cache=cache,
+            fetch=fetch,
+        )
+        or ()
+    )
 
 
 @dataclass(frozen=True)
@@ -134,19 +179,41 @@ def parse_offers(text: str, set_number: int) -> dict[str, Offer]:
     try:
         return {
             record["apiName"]: Offer(
-                record["name"], record["tier"], tuple(sorted(_PICKS[stage] for stage in record["stages"] or () if stage in _PICKS))
+                record["name"],
+                record["tier"],
+                tuple(
+                    sorted(
+                        _PICKS[stage]
+                        for stage in record["stages"] or ()
+                        if stage in _PICKS
+                    )
+                ),
             )
             for record in json.loads(text)["augments"]
             if record["set"] == set_number and record["tier"] in (1, 2, 3)
         }
-    except (ValueError, KeyError, TypeError):
+    except ValueError, KeyError, TypeError:
         return {}
 
 
-def offers(set_number: int, *, cache: Path | None = None, fetch: Callable[[str], bytes] = download) -> dict[str, Offer]:
+def offers(
+    set_number: int,
+    *,
+    cache: Path | None = None,
+    fetch: Callable[[str], bytes] = download,
+) -> dict[str, Offer]:
     """The set's augments as TFT Academy lists them."""
     url = AUGMENTS_URL.format(number=set_number)
-    return kept_page(url, "academy-augments.json", lambda text: parse_offers(text, set_number), cache=cache, fetch=fetch) or {}
+    return (
+        kept_page(
+            url,
+            "academy-augments.json",
+            lambda text: parse_offers(text, set_number),
+            cache=cache,
+            fetch=fetch,
+        )
+        or {}
+    )
 
 
 def with_offers(static: StaticData, listed: dict[str, Offer]) -> StaticData:
@@ -163,12 +230,18 @@ def with_offers(static: StaticData, listed: dict[str, Offer]) -> StaticData:
         same = [listed[api_name]] if api_name in listed else named.get(augment.name, [])
         tiers, stages = {offer.tier for offer in same}, {offer.stages for offer in same}
         if augment.tier is None and len(tiers) == 1:
-            augment = replace(augment, tier=tiers.pop(), stages=stages.pop() if len(stages) == 1 else ())
+            augment = replace(
+                augment,
+                tier=tiers.pop(),
+                stages=stages.pop() if len(stages) == 1 else (),
+            )
         augments[api_name] = augment
     return replace(static, augments=augments)
 
 
-def guide_for(core: Sequence[str], carries: Sequence[str], found: Sequence[Guide]) -> Guide | None:
+def guide_for(
+    core: Sequence[str], carries: Sequence[str], found: Sequence[Guide]
+) -> Guide | None:
     """The guide that describes a comp, or None.
 
     A guide describes a comp when it is built around one of the comp's key units and its final
@@ -176,8 +249,16 @@ def guide_for(core: Sequence[str], carries: Sequence[str], found: Sequence[Guide
     own carry wins, then the one whose board holds more of the core, then the better tier.
     """
     fits = [
-        (guide.carry != (carries[0] if carries else None), -len(guide.units & set(core)) / len(core), _TIERS.index(guide.tier), place, guide)
+        (
+            guide.carry != (carries[0] if carries else None),
+            -len(guide.units & set(core)) / len(core),
+            _TIERS.index(guide.tier),
+            place,
+            guide,
+        )
         for place, guide in enumerate(found)
-        if core and (guide.carry in carries or guide.carry in core) and len(guide.units & set(core)) / len(core) >= _CORE_HELD
+        if core
+        and (guide.carry in carries or guide.carry in core)
+        and len(guide.units & set(core)) / len(core) >= _CORE_HELD
     ]
     return min(fits)[-1] if fits else None

@@ -9,11 +9,17 @@ def heat(name, *lobby_players):
     return {
         "__typename": "CompeteHeatStandings",
         "name": name,
-        "sectionStandings": {"participants": [{"displayName": p} for players in lobby_players for p in players]},
+        "sectionStandings": {
+            "participants": [
+                {"displayName": p} for players in lobby_players for p in players
+            ]
+        },
         "lobbies": [
             {
                 "__typename": "CompeteLobbyStandings",
-                "standings": {"participants": [{"displayName": p, "rank": None} for p in players]},
+                "standings": {
+                    "participants": [{"displayName": p, "rank": None} for p in players]
+                },
                 "games": [],
             }
             for players in lobby_players
@@ -26,8 +32,10 @@ def page_of(*heats):
     stream = "5f:" + json.dumps([{"heats": list(heats)}], separators=(",", ":")) + "\n"
     middle = len(stream) // 2
     pushes = [[0], [1, stream[:middle]], [1, stream[middle:]]]
-    scripts = "".join(f"<script>self.__next_f.push({json.dumps(push)})</script>" for push in pushes)
-    return f"<html><body><table><tr><td>decoy \"__typename\"</td></tr></table>{scripts}</body></html>"
+    scripts = "".join(
+        f"<script>self.__next_f.push({json.dumps(push)})</script>" for push in pushes
+    )
+    return f'<html><body><table><tr><td>decoy "__typename"</td></tr></table>{scripts}</body></html>'
 
 
 PAGE = page_of(

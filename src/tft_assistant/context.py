@@ -54,14 +54,18 @@ def recent_days(boards: Sequence[Board]) -> float:
     return min(RECENT_DAYS, span / 2)
 
 
-def direction(share: float, boards: int, baseline_share: float, baseline_boards: int) -> int:
+def direction(
+    share: float, boards: int, baseline_share: float, baseline_boards: int
+) -> int:
     """1 when a share of `boards` clearly rose from a share of `baseline_boards`, -1 when it clearly fell, 0 within noise.
 
     Clearly means the two proportions are `_CLEAR` standard errors of their difference apart.
     """
     if not boards or not baseline_boards:
         return 0
-    pooled = (share * boards + baseline_share * baseline_boards) / (boards + baseline_boards)
+    pooled = (share * boards + baseline_share * baseline_boards) / (
+        boards + baseline_boards
+    )
     error = sqrt(pooled * (1 - pooled) * (1 / boards + 1 / baseline_boards))
     apart = (share - baseline_share) / error if error else 0.0
     return (apart >= _CLEAR) - (apart <= -_CLEAR)
@@ -71,19 +75,29 @@ class Context:
     """The boards a group is measured against: every board of the selection."""
 
     def __init__(self, boards: Sequence[Board]) -> None:
-        self._overall = sum(board.placement for board in boards) / len(boards) if boards else 0.0
+        self._overall = (
+            sum(board.placement for board in boards) / len(boards) if boards else 0.0
+        )
         placed: dict[int, list[int]] = {}
         for board in boards:
             placed.setdefault(board.level, []).append(board.placement)
-        self._by_level = {level: sum(places) / len(places) for level, places in placed.items()}
-        self._cut = max((board.played for board in boards), default=0) - recent_days(boards) * _DAY_MS
+        self._by_level = {
+            level: sum(places) / len(places) for level, places in placed.items()
+        }
+        self._cut = (
+            max((board.played for board in boards), default=0)
+            - recent_days(boards) * _DAY_MS
+        )
         self._recent = sum(1 for board in boards if board.played > self._cut)
         self._earlier = len(boards) - self._recent
         self._by_day = Counter(board.played // _DAY_MS for board in boards)
 
     def adjusted(self, members: Sequence[Board]) -> float:
         """The members' average placement, each compared with the boards that ended at its level."""
-        apart = sum(board.placement - self._by_level.get(board.level, self._overall) for board in members)
+        apart = sum(
+            board.placement - self._by_level.get(board.level, self._overall)
+            for board in members
+        )
         return self._overall + apart / len(members)
 
     def trend(self, members: Sequence[Board]) -> Trend | None:
@@ -92,7 +106,10 @@ class Context:
             return None
         recent = [board.placement for board in members if board.played > self._cut]
         earlier = [board.placement for board in members if board.played <= self._cut]
-        recent_share, earlier_share = len(recent) / self._recent, len(earlier) / self._earlier
+        recent_share, earlier_share = (
+            len(recent) / self._recent,
+            len(earlier) / self._earlier,
+        )
         by_day = Counter(board.played // _DAY_MS for board in members)
         return Trend(
             recent_share,
@@ -101,7 +118,12 @@ class Context:
             sum(earlier) / len(earlier) if earlier else None,
             direction(recent_share, self._recent, earlier_share, self._earlier),
             tuple(
-                (datetime.fromtimestamp(day * _DAY_MS / 1000, UTC).date().isoformat(), by_day[day] / total)
+                (
+                    datetime.fromtimestamp(day * _DAY_MS / 1000, UTC)
+                    .date()
+                    .isoformat(),
+                    by_day[day] / total,
+                )
                 for day, total in sorted(self._by_day.items())
                 if total >= _DAY_BOARDS
             ),

@@ -62,7 +62,9 @@ class GameSet:
         cls,
         number: int,
         sets_dir: Path = SETS_DIR,
-        published: Callable[[int], Sequence[tuple[str, datetime]]] = patch_notes.published,
+        published: Callable[
+            [int], Sequence[tuple[str, datetime]]
+        ] = patch_notes.published,
     ) -> GameSet:
         """A set's facts, its calendar extended by the patches Riot published notes for since it opens.
 
@@ -73,7 +75,11 @@ class GameSet:
             facts = tomllib.load(file)
         written = {p["name"]: Patch(p["name"], p["starts"]) for p in facts["patches"]}
         opens = min(patch.starts for patch in written.values())
-        derived = {name: Patch(name, out + ROLLOUT, out) for name, out in published(number) if out > opens}
+        derived = {
+            name: Patch(name, out + ROLLOUT, out)
+            for name, out in published(number)
+            if out > opens
+        }
         patches = sorted((derived | written).values(), key=lambda p: p.starts)
         return cls(
             number,
@@ -100,7 +106,9 @@ class GameSet:
                 version,
                 files,
                 document(),
-                data_dragon.Observed.of(store.matches(store.capped(self.selection(), ROSTER_MATCHES))),
+                data_dragon.Observed.of(
+                    store.matches(store.capped(self.selection(), ROSTER_MATCHES))
+                ),
                 self.static_data,
                 self.defensive_components,
                 self.offensive_components,
@@ -120,7 +128,11 @@ class GameSet:
     def mark_traits(self, static: StaticData) -> StaticData:
         """`static` with each trait marked as the set file names it: an origin, or one that counts stars."""
         traits = {
-            name: replace(trait, origin=name in self.origins, counts_stars=name in self.star_traits)
+            name: replace(
+                trait,
+                origin=name in self.origins,
+                counts_stars=name in self.star_traits,
+            )
             for name, trait in static.traits.items()
         }
         return replace(static, traits=traits)
@@ -130,8 +142,12 @@ class GameSet:
         for index, candidate in enumerate(self.patches):
             if candidate.name == patch:
                 following = self.patches[index + 1 :]
-                return candidate.starts, following[0].announced or following[0].starts if following else None
-        raise KeyError(f"set {self.number} has no patch {patch!r}; it has {[p.name for p in self.patches]}")
+                return candidate.starts, following[0].announced or following[
+                    0
+                ].starts if following else None
+        raise KeyError(
+            f"set {self.number} has no patch {patch!r}; it has {[p.name for p in self.patches]}"
+        )
 
     def patch_at(self, moment: datetime) -> str | None:
         """The latest patch that has started at a moment, or None before the calendar's first entry."""
@@ -144,15 +160,22 @@ class GameSet:
         A patch that has just started has few matches, and the page stays on the one before it
         until it has enough. When no patch has, it is the latest that has started.
         """
-        begun = [patch.name for patch in self.patches].index(self.patch_at(now) or self.patches[0].name)
+        begun = [patch.name for patch in self.patches].index(
+            self.patch_at(now) or self.patches[0].name
+        )
         candidates = self.patches[begun::-1]
-        return next((patch for patch in candidates if enough(self.selection(patch=patch.name))), candidates[0])
+        return next(
+            (patch for patch in candidates if enough(self.selection(patch=patch.name))),
+            candidates[0],
+        )
 
     def patch_before(self, patch: Patch) -> Patch | None:
         at = self.patches.index(patch)
         return self.patches[at - 1] if at else None
 
-    def standing_selections(self, now: datetime, live: Patch) -> list[tuple[str, str, Selection]]:
+    def standing_selections(
+        self, now: datetime, live: Patch
+    ) -> list[tuple[str, str, Selection]]:
         """The selections a build always produces, each with the label the page shows for it and the patch it covers.
 
         The selection of every match of the set covers no one patch, and has the set's name there.
@@ -163,12 +186,32 @@ class GameSet:
         latest = min(now, ends) if ends else now
         standing = [
             (f"Patch {live.name}", live.name, self.selection(patch=live.name)),
-            (f"Patch {live.name}, last 3 days", live.name, self.selection(patch=live.name, since=latest - timedelta(days=3))),
-            (f"Patch {live.name}, last 24 hours", live.name, self.selection(patch=live.name, since=latest - timedelta(days=1))),
+            (
+                f"Patch {live.name}, last 3 days",
+                live.name,
+                self.selection(patch=live.name, since=latest - timedelta(days=3)),
+            ),
+            (
+                f"Patch {live.name}, last 24 hours",
+                live.name,
+                self.selection(patch=live.name, since=latest - timedelta(days=1)),
+            ),
         ]
         if previous := self.patch_before(live):
-            standing.append((f"Patch {previous.name}", previous.name, self.selection(patch=previous.name)))
-        standing.append((f"Set {self.number}, every stored match", f"Set {self.number}", self.selection()))
+            standing.append(
+                (
+                    f"Patch {previous.name}",
+                    previous.name,
+                    self.selection(patch=previous.name),
+                )
+            )
+        standing.append(
+            (
+                f"Set {self.number}, every stored match",
+                f"Set {self.number}",
+                self.selection(),
+            )
+        )
         return standing
 
     def selection(

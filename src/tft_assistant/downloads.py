@@ -22,7 +22,12 @@ class DownloadFailed(Exception):
 
 
 def download(url: str) -> bytes:
-    response = httpx.get(url, timeout=60.0, follow_redirects=True, headers={"User-Agent": "tft-assistant (a personal comp reference)"})
+    response = httpx.get(
+        url,
+        timeout=60.0,
+        follow_redirects=True,
+        headers={"User-Agent": "tft-assistant (a personal comp reference)"},
+    )
     return response.raise_for_status().content
 
 
@@ -48,10 +53,14 @@ def kept[Found](
     def held() -> Found | None:
         try:
             return read(copy.read_bytes())
-        except (OSError, ValueError):
+        except OSError, ValueError:
             return None
 
-    if copy.exists() and time.time() - copy.stat().st_mtime <= max_age and (found := held()):
+    if (
+        copy.exists()
+        and time.time() - copy.stat().st_mtime <= max_age
+        and (found := held())
+    ):
         return found
     try:
         content = fetch(url)

@@ -24,7 +24,9 @@ URL = "https://teamfighttactics.leagueoflegends.com/en-us/news/game-updates/"
 
 _MAX_AGE_SECONDS = 6 * 3600
 _CACHE_NAME = "patch-notes.json"
-_DATA = re.compile(r'<script id="__NEXT_DATA__" type="application/json">(.*?)</script>', re.DOTALL)
+_DATA = re.compile(
+    r'<script id="__NEXT_DATA__" type="application/json">(.*?)</script>', re.DOTALL
+)
 _SLUG = re.compile(r"/teamfight-tactics-patch-(\d+)-(\d+[a-z]?)/?$")
 
 
@@ -43,8 +45,10 @@ def parse(html: str) -> tuple[tuple[str, datetime], ...]:
         url = record["action"]["payload"]["url"]
         match = _SLUG.search(url)
         try:
-            published = datetime.fromisoformat(record["analytics"]["publishDate"]).astimezone(UTC)
-        except (KeyError, TypeError, ValueError):
+            published = datetime.fromisoformat(
+                record["analytics"]["publishDate"]
+            ).astimezone(UTC)
+        except KeyError, TypeError, ValueError:
             continue
         if match:
             name = f"{match[1]}.{match[2]}"
@@ -55,7 +59,9 @@ def parse(html: str) -> tuple[tuple[str, datetime], ...]:
 def _records(node: Any) -> Iterator[dict[str, Any]]:
     if isinstance(node, dict):
         action = node.get("action")
-        if isinstance(action, dict) and isinstance((action.get("payload") or {}).get("url"), str):
+        if isinstance(action, dict) and isinstance(
+            (action.get("payload") or {}).get("url"), str
+        ):
             yield node
         for value in node.values():
             yield from _records(value)
@@ -66,18 +72,36 @@ def _records(node: Any) -> Iterator[dict[str, Any]]:
 
 def _dated(content: bytes) -> tuple[tuple[str, datetime], ...]:
     # A copy kept by a release before 0.2.64 has a third column.
-    return tuple((name, datetime.fromisoformat(out)) for name, out, *_ in json.loads(content))
+    return tuple(
+        (name, datetime.fromisoformat(out)) for name, out, *_ in json.loads(content)
+    )
 
 
-def published(set_number: int, *, cache: Path | None = None, fetch: Callable[[str], bytes] = download) -> tuple[tuple[str, datetime], ...]:
+def published(
+    set_number: int,
+    *,
+    cache: Path | None = None,
+    fetch: Callable[[str], bytes] = download,
+) -> tuple[tuple[str, datetime], ...]:
     """The set's patches with published notes. The copy the cache keeps is the patches, not the page."""
 
     def patches(url: str) -> bytes:
-        return json.dumps([(name, out.isoformat()) for name, out in parse(fetch(url).decode())]).encode()
+        return json.dumps(
+            [(name, out.isoformat()) for name, out in parse(fetch(url).decode())]
+        ).encode()
 
     try:
-        found = kept(URL, _CACHE_NAME, _dated, max_age=_MAX_AGE_SECONDS, cache=cache, fetch=patches)
+        found = kept(
+            URL,
+            _CACHE_NAME,
+            _dated,
+            max_age=_MAX_AGE_SECONDS,
+            cache=cache,
+            fetch=patches,
+        )
     except DownloadFailed as failure:
         print(f"the calendar has the set file's patches alone: {failure}", flush=True)
         return ()
-    return tuple((name, out) for name, out in found if name.split(".")[0] == str(set_number))
+    return tuple(
+        (name, out) for name, out in found if name.split(".")[0] == str(set_number)
+    )

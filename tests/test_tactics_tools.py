@@ -16,7 +16,12 @@ def answering(response):
 
 
 def test_a_name_becomes_the_riot_id_of_the_first_game_found_for_the_set():
-    found = {"matches": [{"info": {"name": "TM Player", "tag": "XYZ"}}, {"info": {"name": "Other", "tag": "1"}}]}
+    found = {
+        "matches": [
+            {"info": {"name": "TM Player", "tag": "XYZ"}},
+            {"info": {"name": "Other", "tag": "1"}},
+        ]
+    }
     transport, requests = answering(httpx.Response(200, json=found))
 
     assert riot_id("na1", "TM Player", 19, transport=transport) == "TM Player#XYZ"
@@ -34,7 +39,12 @@ def test_no_player_or_no_games_is_no_one():
 
 @pytest.mark.parametrize(
     "answer",
-    [httpx.Response(503), httpx.Response(200, text="<html>"), httpx.Response(200, json=[]), httpx.ConnectError("down")],
+    [
+        httpx.Response(503),
+        httpx.Response(200, text="<html>"),
+        httpx.Response(200, json=[]),
+        httpx.ConnectError("down"),
+    ],
     ids=["server error", "not json", "another shape", "no network"],
 )
 def test_a_search_that_gives_no_answer_is_not_no_one(answer):

@@ -29,7 +29,9 @@ class Lobby:
 
 def _stream(page: str) -> str:
     pushed = (json.loads(call) for call in _PUSH.findall(page))
-    return "".join(chunk[1] for chunk in pushed if len(chunk) > 1 and isinstance(chunk[1], str))
+    return "".join(
+        chunk[1] for chunk in pushed if len(chunk) > 1 and isinstance(chunk[1], str)
+    )
 
 
 def lobbies(page: str) -> list[Lobby]:
@@ -53,7 +55,9 @@ def lobby_of(page: str, player: str) -> Lobby:
     wanted = player.casefold()
     found = lobbies(page)
     if not any(lobby.players for lobby in found):
-        raise LookupError("the stage seats no one yet; run the scout again once its lobbies are drawn")
+        raise LookupError(
+            "the stage seats no one yet; run the scout again once its lobbies are drawn"
+        )
     for lobby in found:
         if any(name.casefold() == wanted for name in lobby.players):
             return lobby
@@ -61,6 +65,11 @@ def lobby_of(page: str, player: str) -> Lobby:
 
 
 def stage_page(url: str) -> str:
-    response = httpx.get(url, follow_redirects=True, timeout=30.0, headers={"User-Agent": "tft-assistant"})
+    response = httpx.get(
+        url,
+        follow_redirects=True,
+        timeout=30.0,
+        headers={"User-Agent": "tft-assistant"},
+    )
     response.raise_for_status()
     return response.text

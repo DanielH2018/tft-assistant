@@ -75,15 +75,23 @@ def find_item_groups(
     each other group that `_SECOND_SHARE` of its builds fit best.
     """
     # Each itemised board of a unit: its finished items, the emblems it wears, the placement.
-    seen: dict[str, list[tuple[frozenset[str], frozenset[str], int]]] = defaultdict(list)
+    seen: dict[str, list[tuple[frozenset[str], frozenset[str], int]]] = defaultdict(
+        list
+    )
     for board in boards:
         for unit in board.units:
             if any(_FILLS_THE_SLOTS in item for item in unit.items):
                 continue
             build = static.finished_items(unit.items)
             if len(build) >= 2 and unit.character_id in static.units:
-                worn = {item for item in unit.items if item in static.items and static.items[item].emblem_of}
-                seen[unit.character_id].append((frozenset(build), frozenset(worn), board.placement))
+                worn = {
+                    item
+                    for item in unit.items
+                    if item in static.items and static.items[item].emblem_of
+                }
+                seen[unit.character_id].append(
+                    (frozenset(build), frozenset(worn), board.placement)
+                )
 
     def how(entries: Sequence[tuple[frozenset[str], frozenset[str], int]]) -> Held:
         counts: Counter[str] = Counter()
@@ -98,20 +106,31 @@ def find_item_groups(
                 return count >= _RARE_BOARDS and count / len(entries) >= _RARE_FLOOR
             return count / len(entries) >= _ITEM_FLOOR
 
-        often = {item: count for item, count in counts.items() if often_enough(item, count)}
+        often = {
+            item: count for item, count in counts.items() if often_enough(item, count)
+        }
         return Held(
             len(entries),
             sum(placement for _, _, placement in entries) / len(entries),
-            {item: (count / len(entries), placed_with[item] / count) for item, count in sorted(often.items())},
+            {
+                item: (count / len(entries), placed_with[item] / count)
+                for item, count in sorted(often.items())
+            },
         )
 
     units = sorted(unit for unit, entries in seen.items() if len(entries) >= min_builds)
     if len(units) < 2:
         return ()
-    items = sorted({item for unit in units for build, _, _ in seen[unit] for item in build})
+    items = sorted(
+        {item for unit in units for build, _, _ in seen[unit] for item in build}
+    )
     column = {item: number for number, item in enumerate(items)}
     holds = {
-        unit: np.array([[item in build for item in items] for build, _, _ in seen[unit]], dtype=float) for unit in units
+        unit: np.array(
+            [[item in build for item in items] for build, _, _ in seen[unit]],
+            dtype=float,
+        )
+        for unit in units
     }
     rates = np.array([holds[unit].mean(axis=0) for unit in units])
     labels = AgglomerativeClustering(
@@ -119,7 +138,10 @@ def find_item_groups(
     ).fit_predict(rates)
 
     order = sorted(set(labels))
-    members = {label: [unit for unit, own in zip(units, labels) if own == label] for label in order}
+    members = {
+        label: [unit for unit, own in zip(units, labels) if own == label]
+        for label in order
+    }
     typical = {label: rates[labels == label].mean(axis=0) for label in order}
     also: dict[int, dict[str, Held]] = {label: {} for label in order}
     for row, (unit, own) in enumerate(zip(units, labels)):
@@ -127,12 +149,18 @@ def find_item_groups(
         # without the unit, so the unit's second build does not pass for the group's.
         others = dict(typical)
         if len(members[own]) > 1:
-            others[own] = (typical[own] * len(members[own]) - rates[row]) / (len(members[own]) - 1)
-        scaled = np.array([others[label] / (np.linalg.norm(others[label]) or 1.0) for label in order])
+            others[own] = (typical[own] * len(members[own]) - rates[row]) / (
+                len(members[own]) - 1
+            )
+        scaled = np.array(
+            [others[label] / (np.linalg.norm(others[label]) or 1.0) for label in order]
+        )
         fits = (holds[unit] @ scaled.T).argmax(axis=1)
         for number, label in enumerate(order):
             fitting = [entry for entry, fit in zip(seen[unit], fits) if fit == number]
-            if label != own and len(fitting) >= max(min_builds, _SECOND_SHARE * len(seen[unit])):
+            if label != own and len(fitting) >= max(
+                min_builds, _SECOND_SHARE * len(seen[unit])
+            ):
                 also[label][unit] = how(fitting)
 
     by_cost = lambda unit: (static.units[unit].cost, unit)

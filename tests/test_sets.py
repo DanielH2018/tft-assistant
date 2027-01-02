@@ -32,7 +32,11 @@ def test_a_selection_intersects_a_patch_with_a_time_window():
     assert (SET.selection().since, SET.selection().until) == (None, None)
 
     whole_patch = SET.selection(patch="19.1", platforms=("kr",))
-    assert (whole_patch.set_number, whole_patch.queue_id, whole_patch.platforms) == (19, 1100, ("kr",))
+    assert (whole_patch.set_number, whole_patch.queue_id, whole_patch.platforms) == (
+        19,
+        1100,
+        ("kr",),
+    )
     assert (whole_patch.since, whole_patch.until) == (at(2), at(16))
 
     last_days = SET.selection(patch="19.1", since=at(10), until=at(20))
@@ -44,7 +48,10 @@ def test_a_selection_intersects_a_patch_with_a_time_window():
 def test_the_standing_selections_cover_the_live_patch_its_recent_days_the_previous_patch_and_the_set():
     standing = SET.standing_selections(at(20), SET.patches[1])
 
-    assert [(label, patch, selection.since, selection.until) for label, patch, selection in standing] == [
+    assert [
+        (label, patch, selection.since, selection.until)
+        for label, patch, selection in standing
+    ] == [
         ("Patch 19.2", "19.2", at(16), None),
         ("Patch 19.2, last 3 days", "19.2", at(17), None),
         ("Patch 19.2, last 24 hours", "19.2", at(19), None),
@@ -56,13 +63,18 @@ def test_the_standing_selections_cover_the_live_patch_its_recent_days_the_previo
 def test_the_previous_patch_is_the_one_before_the_live_one_while_a_later_patch_waits():
     waiting = dataclasses.replace(SET, patches=(*SET.patches, Patch("19.3", at(30))))
 
-    assert [label for label, _, _ in waiting.standing_selections(at(31), SET.patches[1])][3:] == ["Patch 19.1", "Set 19, every stored match"]
+    assert [
+        label for label, _, _ in waiting.standing_selections(at(31), SET.patches[1])
+    ][3:] == ["Patch 19.1", "Set 19, every stored match"]
 
 
 def test_the_last_days_of_a_patch_that_has_ended_run_to_its_end():
     standing = SET.standing_selections(at(17), SET.patches[0])
 
-    assert [(label, selection.since, selection.until) for label, _, selection in standing[:3]] == [
+    assert [
+        (label, selection.since, selection.until)
+        for label, _, selection in standing[:3]
+    ] == [
         ("Patch 19.1", at(2), at(16)),
         ("Patch 19.1, last 3 days", at(13), at(16)),
         ("Patch 19.1, last 24 hours", at(15), at(16)),
@@ -70,7 +82,10 @@ def test_the_last_days_of_a_patch_that_has_ended_run_to_its_end():
 
 
 @pytest.mark.skipif(
-    not all((CACHE_DIR / name).exists() for name in ("cdragon-latest.json", "cdragon-planner-latest.json")),
+    not all(
+        (CACHE_DIR / name).exists()
+        for name in ("cdragon-latest.json", "cdragon-planner-latest.json")
+    ),
     reason="needs Community Dragon's files in the cache; any command that loads static data fetches them",
 )
 def test_a_sets_roster_knows_its_defensive_items_from_the_components_the_set_file_names():
@@ -80,7 +95,11 @@ def test_a_sets_roster_knows_its_defensive_items_from_the_components_the_set_fil
     named = [*game_set.defensive_components, *game_set.offensive_components]
     assert len(named) == 7
     assert all(roster.items[component].is_component for component in named)
-    assert 5 <= sum(item.is_defensive for item in roster.items.values()) < len(roster.items) / 2
+    assert (
+        5
+        <= sum(item.is_defensive for item in roster.items.values())
+        < len(roster.items) / 2
+    )
 
 
 def test_a_set_file_loads_its_queue_and_a_calendar_of_timezone_aware_starts():
@@ -116,13 +135,26 @@ def test_a_patchs_notes_end_the_patch_before_and_the_patch_starts_17_and_a_half_
     assert game_set.patch_at(starts) == "19.2"
 
 
-def test_the_set_file_names_the_origins_and_the_star_traits_and_the_roster_marks_them(planted_static):
-    game_set = GameSet(19, "TFTSet19", 1100, (Patch("19.1", at(1)),), origins=frozenset({"T_A", "T_Gone"}), star_traits=frozenset({"T_B"}))
+def test_the_set_file_names_the_origins_and_the_star_traits_and_the_roster_marks_them(
+    planted_static,
+):
+    game_set = GameSet(
+        19,
+        "TFTSet19",
+        1100,
+        (Patch("19.1", at(1)),),
+        origins=frozenset({"T_A", "T_Gone"}),
+        star_traits=frozenset({"T_B"}),
+    )
 
     marked = game_set.mark_traits(planted_static)
 
     loaded = GameSet.load(19, published=lambda number: ())
-    assert {"DA_KDA19", "DA_TrueDamage19"} <= loaded.origins and loaded.star_traits == {"DA_KDA19"}
+    assert {"DA_KDA19", "DA_TrueDamage19"} <= loaded.origins and loaded.star_traits == {
+        "DA_KDA19"
+    }
     assert [name for name, trait in marked.traits.items() if trait.origin] == ["T_A"]
-    assert [name for name, trait in marked.traits.items() if trait.counts_stars] == ["T_B"]
+    assert [name for name, trait in marked.traits.items() if trait.counts_stars] == [
+        "T_B"
+    ]
     assert marked.units == planted_static.units

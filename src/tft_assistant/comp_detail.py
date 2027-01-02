@@ -101,10 +101,17 @@ def typical_traits(members: Sequence[Board]) -> tuple[CompTrait, ...]:
         for name, found in active.items()
         if len(found) / len(members) >= _TRAIT_FLOOR
     ]
-    return tuple(sorted(traits, key=lambda trait: (-trait.units, -trait.tier / trait.tiers, trait.name)))
+    return tuple(
+        sorted(
+            traits,
+            key=lambda trait: (-trait.units, -trait.tier / trait.tiers, trait.name),
+        )
+    )
 
 
-def main_trait(traits: Sequence[CompTrait], carries: Sequence[str], static: StaticData) -> str | None:
+def main_trait(
+    traits: Sequence[CompTrait], carries: Sequence[str], static: StaticData
+) -> str | None:
     """The trait a comp is named for: its largest vertical, or else its carry's largest trait.
 
     Only a trait with more than one tier counts, because a one-tier trait says nothing its unit's
@@ -116,17 +123,28 @@ def main_trait(traits: Sequence[CompTrait], carries: Sequence[str], static: Stat
 
     def rank(trait: CompTrait) -> tuple:
         vertical = trait.units if trait.units >= _VERTICAL else 0
-        return (-vertical, trait.name not in own, -trait.units, -trait.tier / trait.tiers, trait.name)
+        return (
+            -vertical,
+            trait.name not in own,
+            -trait.units,
+            -trait.tier / trait.tiers,
+            trait.name,
+        )
 
     return min(tiered, key=rank).name if tiered else None
 
 
-def carry_trait(traits: Sequence[CompTrait], carries: Sequence[str], static: StaticData) -> str | None:
+def carry_trait(
+    traits: Sequence[CompTrait], carries: Sequence[str], static: StaticData
+) -> str | None:
     """The largest tiered trait the comp has active that its carry and its second carry both have."""
     if len(carries) < 2:
         return None
     shared = set(static.units[carries[0]].traits) & set(static.units[carries[1]].traits)
-    return next((trait.name for trait in traits if trait.name in shared and trait.tiers > 1), None)
+    return next(
+        (trait.name for trait in traits if trait.name in shared and trait.tiers > 1),
+        None,
+    )
 
 
 def tempo(members: Sequence[Board], carry: str | None, static: StaticData) -> Tempo:
@@ -140,19 +158,41 @@ def tempo(members: Sequence[Board], carry: str | None, static: StaticData) -> Te
     and not three-starred has no such level, and takes the one most of its boards end at.
     """
     levels = Counter(board.level for board in members)
-    starred = Counter(unit for board in members for unit in {u.character_id for u in board.units if u.stars >= 3})
+    starred = Counter(
+        unit
+        for board in members
+        for unit in {u.character_id for u in board.units if u.stars >= 3}
+    )
     three_stars = [
-        unit for unit, count in starred.items() if unit in static.units and count / len(members) >= _THREE_STAR_FLOOR
+        unit
+        for unit, count in starred.items()
+        if unit in static.units and count / len(members) >= _THREE_STAR_FLOOR
     ]
     cost = static.units[carry].cost if carry else 0
-    rerolled = [static.units[unit].cost for unit in three_stars if static.units[unit].cost <= _REROLL_COST]
+    rerolled = [
+        static.units[unit].cost
+        for unit in three_stars
+        if static.units[unit].cost <= _REROLL_COST
+    ]
     if rerolled:
-        reroll_cost = cost if carry in three_stars and cost <= _REROLL_COST else max(rerolled)
-        style, roll_level = f"{reroll_cost}-cost reroll", reroll_cost + _LEVELS_ABOVE_COST
+        reroll_cost = (
+            cost if carry in three_stars and cost <= _REROLL_COST else max(rerolled)
+        )
+        style, roll_level = (
+            f"{reroll_cost}-cost reroll",
+            reroll_cost + _LEVELS_ABOVE_COST,
+        )
     else:
         usual_level = levels.most_common(1)[0][0]
-        roll_level = min(cost + _LEVELS_ABOVE_COST if cost > _REROLL_COST else usual_level, _FAST_LEVEL)
-        style = f"Fast {_FAST_LEVEL}" if roll_level == _FAST_LEVEL else f"Level {roll_level}"
+        roll_level = min(
+            cost + _LEVELS_ABOVE_COST if cost > _REROLL_COST else usual_level,
+            _FAST_LEVEL,
+        )
+        style = (
+            f"Fast {_FAST_LEVEL}"
+            if roll_level == _FAST_LEVEL
+            else f"Level {roll_level}"
+        )
     return Tempo(
         tuple((level, count / len(members)) for level, count in sorted(levels.items())),
         tuple(sorted(three_stars, key=lambda unit: (static.units[unit].cost, unit))),
@@ -173,7 +213,9 @@ class _Holdings:
         for board in members:
             builds: dict[str, set[str]] = {}
             for unit in board.units:
-                builds.setdefault(unit.character_id, set()).update(static.finished_items(unit.items))
+                builds.setdefault(unit.character_id, set()).update(
+                    static.finished_items(unit.items)
+                )
             for holder, build in builds.items():
                 self._present[holder] += 1
                 self._present_places[holder] += board.placement
@@ -231,10 +273,16 @@ def _emblem_components(static: StaticData) -> set[str]:
         for component in set(item.components):
             recipes[component] += 1
             emblems[component] += item.emblem_of is not None
-    return {component for component, count in recipes.items() if emblems[component] * 2 > count}
+    return {
+        component
+        for component, count in recipes.items()
+        if emblems[component] * 2 > count
+    }
 
 
-def spare_components(members: Sequence[Board], static: StaticData) -> tuple[SpareComponent, ...]:
+def spare_components(
+    members: Sequence[Board], static: StaticData
+) -> tuple[SpareComponent, ...]:
     """Where a comp puts the components it uses least, least used first.
 
     A component's use is counted over the recipes of every finished item on the comp's boards.
@@ -254,14 +302,21 @@ def spare_components(members: Sequence[Board], static: StaticData) -> tuple[Spar
         for component in static.items[item].components:
             used[component] += count
     spare: list[SpareComponent] = []
-    for component, count in sorted(used.items(), key=lambda entry: (entry[1], entry[0])):
+    for component, count in sorted(
+        used.items(), key=lambda entry: (entry[1], entry[0])
+    ):
         uses = [
             item
             for item, held in built.most_common()
-            if component in static.items[item].components and held / len(members) >= _SPARE_USE_FLOOR
+            if component in static.items[item].components
+            and held / len(members) >= _SPARE_USE_FLOOR
         ]
         if uses and component not in emblem_makers and len(spare) < _SPARE_COMPONENTS:
-            spare.append(SpareComponent(component, count / used.total(), tuple(uses[:_SPARE_USES])))
+            spare.append(
+                SpareComponent(
+                    component, count / used.total(), tuple(uses[:_SPARE_USES])
+                )
+            )
     return tuple(spare)
 
 
@@ -300,7 +355,9 @@ def _mean(placements: Sequence[int]) -> float:
     return sum(placements) / len(placements)
 
 
-def build_notes(members: Sequence[Board], unit: str, static: StaticData) -> tuple[BuildItem, ...]:
+def build_notes(
+    members: Sequence[Board], unit: str, static: StaticData
+) -> tuple[BuildItem, ...]:
     """The items one unit builds in a comp, most common first, with what the comp's boards say of each.
 
     A build is a board on which the unit holds its usual number of finished items, two or more.
@@ -321,20 +378,29 @@ def build_notes(members: Sequence[Board], unit: str, static: StaticData) -> tupl
     if not itemised:
         return ()
     usual_size = Counter(len(held) for held, _ in itemised).most_common(1)[0][0]
-    builds = [(held, placement) for held, placement in itemised if len(held) == usual_size]
+    builds = [
+        (held, placement) for held, placement in itemised if len(held) == usual_size
+    ]
 
-    def placements(*, having: Sequence[str] = (), lacking: Sequence[str] = ()) -> list[int]:
+    def placements(
+        *, having: Sequence[str] = (), lacking: Sequence[str] = ()
+    ) -> list[int]:
         return [
             placement
             for held, placement in builds
-            if all(item in held for item in having) and not any(item in held for item in lacking)
+            if all(item in held for item in having)
+            and not any(item in held for item in lacking)
         ]
 
     def compared(first: list[int], second: list[int]) -> bool:
         return len(first) >= _NOTE_BUILDS and len(second) >= _NOTE_BUILDS
 
     counts = Counter(item for held, _ in builds for item in sorted(held))
-    common = [item for item, count in counts.most_common() if count / len(builds) >= _NOTE_SHARE]
+    common = [
+        item
+        for item, count in counts.most_common()
+        if count / len(builds) >= _NOTE_SHARE
+    ]
     shown = common[:_NOTE_ITEMS]
     critical = set()
     for item in shown:
@@ -352,9 +418,20 @@ def build_notes(members: Sequence[Board], unit: str, static: StaticData) -> tupl
         with_item, without_item = placements(having=[item]), placements(lacking=[item])
         needs = []
         for partner in common:
-            together, apart = placements(having=[item, partner]), placements(having=[item], lacking=[partner])
-            alone, neither = placements(having=[partner], lacking=[item]), placements(lacking=[item, partner])
-            if partner == item or partner in critical or not compared(together, apart) or not compared(alone, neither):
+            together, apart = (
+                placements(having=[item, partner]),
+                placements(having=[item], lacking=[partner]),
+            )
+            alone, neither = (
+                placements(having=[partner], lacking=[item]),
+                placements(lacking=[item, partner]),
+            )
+            if (
+                partner == item
+                or partner in critical
+                or not compared(together, apart)
+                or not compared(alone, neither)
+            ):
                 continue
             gain = _mean(apart) - _mean(together)
             partner_alone_helps = _mean(neither) - _mean(alone)
@@ -374,7 +451,9 @@ def build_notes(members: Sequence[Board], unit: str, static: StaticData) -> tupl
     return tuple(notes)
 
 
-def items_held(boards: Sequence[Board], static: StaticData) -> tuple[Counter[str], Counter[str], Counter[str]]:
+def items_held(
+    boards: Sequence[Board], static: StaticData
+) -> tuple[Counter[str], Counter[str], Counter[str]]:
     """For each unit: the boards it holds a finished item on, those items, and the defensive ones."""
     itemised: Counter[str] = Counter()
     held: Counter[str] = Counter()
@@ -382,7 +461,9 @@ def items_held(boards: Sequence[Board], static: StaticData) -> tuple[Counter[str
     for board in boards:
         builds: dict[str, set[str]] = {}
         for unit in board.units:
-            builds.setdefault(unit.character_id, set()).update(static.finished_items(unit.items))
+            builds.setdefault(unit.character_id, set()).update(
+                static.finished_items(unit.items)
+            )
         for unit, build in builds.items():
             itemised[unit] += bool(build)
             held[unit] += len(build)
@@ -390,7 +471,9 @@ def items_held(boards: Sequence[Board], static: StaticData) -> tuple[Counter[str
     return itemised, held, defensive
 
 
-def itemised_units(members: Sequence[Board], static: StaticData) -> tuple[list[str], list[str]]:
+def itemised_units(
+    members: Sequence[Board], static: StaticData
+) -> tuple[list[str], list[str]]:
     """The carries among a comp's boards and its tanks, the main one of each first.
 
     A carry holds `_KEY_ITEMS` finished items on an average board of the comp. The one that holds the
@@ -403,13 +486,25 @@ def itemised_units(members: Sequence[Board], static: StaticData) -> tuple[list[s
     _, held, defensive = items_held(members, static)
 
     def itemised(floor: float) -> list[str]:
-        return [unit for unit, count in held.most_common() if count / len(members) >= floor and unit in static.units]
+        return [
+            unit
+            for unit, count in held.most_common()
+            if count / len(members) >= floor and unit in static.units
+        ]
 
-    tanks = [unit for unit in itemised(_TANK_ITEMS) if defensive[unit] / held[unit] >= _TANK_SHARE]
+    tanks = [
+        unit
+        for unit in itemised(_TANK_ITEMS)
+        if defensive[unit] / held[unit] >= _TANK_SHARE
+    ]
     left = [unit for unit in itemised(_KEY_ITEMS) if unit not in tanks]
     carries: list[str] = []
     while left:
-        near = [unit for unit in left if held[left[0]] - held[unit] <= _NEAR_TIE * len(members)]
+        near = [
+            unit
+            for unit in left
+            if held[left[0]] - held[unit] <= _NEAR_TIE * len(members)
+        ]
         carries.append(min(near, key=lambda unit: (-static.units[unit].cost, unit)))
         left.remove(carries[-1])
     return carries, tanks
@@ -418,8 +513,13 @@ def itemised_units(members: Sequence[Board], static: StaticData) -> tuple[list[s
 def key_units(members: Sequence[Board], static: StaticData) -> tuple[KeyUnit, ...]:
     """The units a comp itemises: its carry, its second carry and its tank, in that order."""
     carries, tanks = itemised_units(members, static)
-    roles = [*zip(carries, (CARRY, SECOND_CARRY)), *((unit, TANK) for unit in tanks[:1])]
-    return tuple(KeyUnit(unit, role, build_notes(members, unit, static)) for unit, role in roles)
+    roles = [
+        *zip(carries, (CARRY, SECOND_CARRY)),
+        *((unit, TANK) for unit in tanks[:1]),
+    ]
+    return tuple(
+        KeyUnit(unit, role, build_notes(members, unit, static)) for unit, role in roles
+    )
 
 
 @dataclass(frozen=True)
@@ -454,17 +554,28 @@ def level_ups(members: Sequence[Board], static: StaticData) -> tuple[LevelUp, ..
     usual = max(by_level, key=lambda level: len(by_level[level]))
 
     def shares(level: int) -> Counter[str]:
-        held = Counter(unit for board in by_level[level] for unit in static.playable(u.character_id for u in board.units))
-        return Counter({unit: count / len(by_level[level]) for unit, count in held.items()})
+        held = Counter(
+            unit
+            for board in by_level[level]
+            for unit in static.playable(u.character_id for u in board.units)
+        )
+        return Counter(
+            {unit: count / len(by_level[level]) for unit, count in held.items()}
+        )
 
     ups = []
     for level in sorted(by_level):
         boards = by_level[level]
-        enough = len(boards) >= _LEVEL_BOARDS and len(boards) / len(members) >= _LEVEL_SHARE
+        enough = (
+            len(boards) >= _LEVEL_BOARDS and len(boards) / len(members) >= _LEVEL_SHARE
+        )
         if level <= usual or not enough or level - 1 not in by_level:
             continue
         here, below = shares(level), shares(level - 1)
-        shifts = [UnitShift(unit, here[unit], below[unit]) for unit in here.keys() | below.keys()]
+        shifts = [
+            UnitShift(unit, here[unit], below[unit])
+            for unit in here.keys() | below.keys()
+        ]
         gained = [s for s in shifts if s.share - s.share_below >= _LEVEL_SHIFT]
         lost = [s for s in shifts if s.share_below - s.share >= _LEVEL_SHIFT]
         adds = sorted(gained, key=lambda s: (s.share_below - s.share, s.unit))
@@ -506,7 +617,9 @@ class SpecialItem:
     drops: tuple[Swap, ...]
 
 
-def special_items(members: Sequence[Board], static: StaticData) -> tuple[SpecialItem, ...]:
+def special_items(
+    members: Sequence[Board], static: StaticData
+) -> tuple[SpecialItem, ...]:
     """The emblems a comp's boards hold and then the artifacts, commonest first, with what each changes.
 
     An item counts once `_SPECIAL_BOARDS` boards and `_SPECIAL_SHARE` of the comp hold it. A unit
@@ -514,13 +627,19 @@ def special_items(members: Sequence[Board], static: StaticData) -> tuple[Special
     item and the boards without. Each figure is a correlation: a player who was offered an
     emblem made other choices too.
     """
-    fielded = [static.playable(unit.character_id for unit in board.units) for board in members]
+    fielded = [
+        static.playable(unit.character_id for unit in board.units) for board in members
+    ]
     holding: dict[str, list[tuple[int, str]]] = {}
     for index, board in enumerate(members):
         for unit in board.units:
             for name in set(unit.items):
                 item = static.items.get(name)
-                if item and (item.emblem_of or item.is_artifact) and unit.character_id in static.units:
+                if (
+                    item
+                    and (item.emblem_of or item.is_artifact)
+                    and unit.character_id in static.units
+                ):
                     holding.setdefault(name, []).append((index, unit.character_id))
 
     def shares(boards: Sequence[int]) -> Counter[str]:
@@ -538,14 +657,23 @@ def special_items(members: Sequence[Board], static: StaticData) -> tuple[Special
             if unit == holder:
                 for placed in members[index].units:
                     if placed.character_id == holder:
-                        beside.update(sorted(static.finished_items(placed.items) - {name}))
+                        beside.update(
+                            sorted(static.finished_items(placed.items) - {name})
+                        )
         others = [index for index in range(len(members)) if index not in boards]
         swaps: list[Swap] = []
         if len(others) >= _SPECIAL_BOARDS:
             with_item, without = shares(list(boards)), shares(others)
-            swaps = [Swap(unit, with_item[unit], without[unit]) for unit in with_item.keys() | without.keys()]
-        adds = sorted(swaps, key=lambda swap: (swap.share_without - swap.share_with, swap.unit))
-        drops = sorted(swaps, key=lambda swap: (swap.share_with - swap.share_without, swap.unit))
+            swaps = [
+                Swap(unit, with_item[unit], without[unit])
+                for unit in with_item.keys() | without.keys()
+            ]
+        adds = sorted(
+            swaps, key=lambda swap: (swap.share_without - swap.share_with, swap.unit)
+        )
+        drops = sorted(
+            swaps, key=lambda swap: (swap.share_with - swap.share_without, swap.unit)
+        )
         found.append(
             SpecialItem(
                 name,
@@ -553,18 +681,30 @@ def special_items(members: Sequence[Board], static: StaticData) -> tuple[Special
                 _mean([members[index].placement for index in boards]),
                 holder,
                 min(1.0, holder_boards / len(boards)),
-                tuple(item for item, count in beside.most_common(2) if count / holder_boards >= _SPECIAL_BESIDE),
-                tuple(s for s in adds if s.share_with - s.share_without >= _SPECIAL_SHIFT)[:_SPECIAL_UNITS],
-                tuple(s for s in drops if s.share_without - s.share_with >= _SPECIAL_SHIFT)[:_SPECIAL_UNITS],
+                tuple(
+                    item
+                    for item, count in beside.most_common(2)
+                    if count / holder_boards >= _SPECIAL_BESIDE
+                ),
+                tuple(
+                    s for s in adds if s.share_with - s.share_without >= _SPECIAL_SHIFT
+                )[:_SPECIAL_UNITS],
+                tuple(
+                    s for s in drops if s.share_without - s.share_with >= _SPECIAL_SHIFT
+                )[:_SPECIAL_UNITS],
             )
         )
     found.sort(key=lambda special: (-special.share, special.item))
     emblems = [special for special in found if static.items[special.item].emblem_of]
-    artifacts = [special for special in found if not static.items[special.item].emblem_of]
+    artifacts = [
+        special for special in found if not static.items[special.item].emblem_of
+    ]
     return tuple(emblems[:_SPECIAL_EMBLEMS] + artifacts[:_SPECIAL_ARTIFACTS])
 
 
-def components_to_take(picks: Sequence[ItemPick], static: StaticData) -> tuple[str, ...]:
+def components_to_take(
+    picks: Sequence[ItemPick], static: StaticData
+) -> tuple[str, ...]:
     """The components the comp's item priority uses most, weighted by how often each pair is built."""
     wanted: Counter[str] = Counter()
     for pick in picks:

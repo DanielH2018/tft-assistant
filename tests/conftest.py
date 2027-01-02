@@ -27,10 +27,17 @@ expect.set_options(timeout=10_000)
 def planted_static():
     return StaticData(
         units={
-            name: Unit(name, name, 2, ("T",), 1.0, None, f"https://icons.test/{name}.png")
+            name: Unit(
+                name, name, 2, ("T",), 1.0, None, f"https://icons.test/{name}.png"
+            )
             for name in [*A_CORE, *B_CORE, *FILLERS, "X1", "X2", "Y1", "Y2", "Z1", "Z2"]
         }
-        | {name: Unit(name, name, 2, ("T", "T_C"), 1.0, None, f"https://icons.test/{name}.png") for name in B_CARRIES}
+        | {
+            name: Unit(
+                name, name, 2, ("T", "T_C"), 1.0, None, f"https://icons.test/{name}.png"
+            )
+            for name in B_CARRIES
+        }
         | {"Dummy": Unit("Dummy", "Target Dummy", 8, (), 0.0, None)},
         traits={
             "T": Trait("T", "Trait", (Breakpoint(2, 3, 1), Breakpoint(4, 25000, 3))),
@@ -43,14 +50,33 @@ def planted_static():
             "Whisper": Item("Whisper", "Whisper", ("Bow", "Glove"), None, None, False),
             "Plate": Item("Plate", "Plate", (), None, None, False),
             "Sword": Item("Sword", "Sword", (), None, None, True),
-            "Stone": Item("Stone", "Stone", ("Vest", "Vest"), None, None, False, is_defensive=True),
-            "Cape": Item("Cape", "Cape", ("Vest", "Belt"), None, None, False, is_defensive=True),
+            "Stone": Item(
+                "Stone", "Stone", ("Vest", "Vest"), None, None, False, is_defensive=True
+            ),
+            "Cape": Item(
+                "Cape", "Cape", ("Vest", "Belt"), None, None, False, is_defensive=True
+            ),
         },
-        augments={"Hunt": Augment("Hunt", "The Hunt", "Gain 4 gold.", None, 1, ("T", "T_Unplayed"), (2, 3))},
+        augments={
+            "Hunt": Augment(
+                "Hunt", "The Hunt", "Gain 4 gold.", None, 1, ("T", "T_Unplayed"), (2, 3)
+            )
+        },
     )
 
 
-def _board(units, placement, *, carry, items, trait="T_A", level=9, three_star=None, others=None, carry_trait=None):
+def _board(
+    units,
+    placement,
+    *,
+    carry,
+    items,
+    trait="T_A",
+    level=9,
+    three_star=None,
+    others=None,
+    carry_trait=None,
+):
     builds = {carry: items, **(others or {})}
     shared = {carry_trait: RiotTrait(2, 1, 3)} if carry_trait else {}
     return Board(
@@ -58,8 +84,16 @@ def _board(units, placement, *, carry, items, trait="T_A", level=9, three_star=N
         placement,
         level,
         34,
-        tuple(BoardUnit(unit, 3 if unit == three_star else 2, tuple(builds.get(unit, ()))) for unit in units),
-        {trait: RiotTrait(6, 2, 3), "T_Unique": RiotTrait(1, 1, 1), "T_Inactive": RiotTrait(1, 0, 3), **shared},
+        tuple(
+            BoardUnit(unit, 3 if unit == three_star else 2, tuple(builds.get(unit, ())))
+            for unit in units
+        ),
+        {
+            trait: RiotTrait(6, 2, 3),
+            "T_Unique": RiotTrait(1, 1, 1),
+            "T_Inactive": RiotTrait(1, 0, 3),
+            **shared,
+        },
     )
 
 
@@ -74,7 +108,9 @@ def planted_boards():
     """
     rng = random.Random(7)
     filler = lambda: rng.choice(FILLERS)
-    x_variant = dict(carry="A1", items=["Edge", "Whisper", "Sword"], three_star="A2", level=8)
+    x_variant = dict(
+        carry="A1", items=["Edge", "Whisper", "Sword"], three_star="A2", level=8
+    )
     y_variant = dict(carry="A1", items=["Edge", "Plate", "Sword"], level=9)
     comp_b = dict(
         carry="B1",
@@ -84,9 +120,27 @@ def planted_boards():
         carry_trait="T_C",
     )
     return (
-        [_board([*A_CORE, "X1", "X2", filler(), "Dummy"], 1 if n < 10 else 3 if n < 20 else 2, **x_variant) for n in range(60)]
+        [
+            _board(
+                [*A_CORE, "X1", "X2", filler(), "Dummy"],
+                1 if n < 10 else 3 if n < 20 else 2,
+                **x_variant,
+            )
+            for n in range(60)
+        ]
         + [_board([*A_CORE, "Y1", "Y2", filler()], 6, **y_variant) for _ in range(40)]
-        + [_board([*B_CORE, *(["Z1"] if n < 40 else []), *(["Z2"] if 20 <= n < 60 else [])], 4, **comp_b) for n in range(80)]
+        + [
+            _board(
+                [
+                    *B_CORE,
+                    *(["Z1"] if n < 40 else []),
+                    *(["Z2"] if 20 <= n < 60 else []),
+                ],
+                4,
+                **comp_b,
+            )
+            for n in range(80)
+        ]
         + [_board(rng.sample(FILLERS, 9), 8, carry=None, items=[]) for _ in range(20)]
         + [_board(A_CORE[:5], 8, carry=None, items=[]) for _ in range(10)]
     )
@@ -95,7 +149,9 @@ def planted_boards():
 @pytest.fixture(scope="session")
 def site(tmp_path_factory) -> Site:
     """The invented set's built page."""
-    return write_site(tmp_path_factory.mktemp("site"), tmp_path_factory.mktemp("scratch"))
+    return write_site(
+        tmp_path_factory.mktemp("site"), tmp_path_factory.mktemp("scratch")
+    )
 
 
 @pytest.fixture(scope="session")
@@ -202,11 +258,17 @@ class App:
 
     def edit_elsewhere(self, comp: str, /, **fields: str) -> None:
         """Saves fields of a comp's edit as a page open on another device does."""
-        assert self.page.request.put(f"{self.address}/api/edits/99/{self.comp(comp)['id']}", data=fields).ok
+        assert self.page.request.put(
+            f"{self.address}/api/edits/99/{self.comp(comp)['id']}", data=fields
+        ).ok
 
     def stored(self, name: str) -> dict:
         """What the server holds of a comp's edit."""
-        return self.page.request.get(f"{self.address}/api/edits/99").json().get(self.comp(name)["id"], {})
+        return (
+            self.page.request.get(f"{self.address}/api/edits/99")
+            .json()
+            .get(self.comp(name)["id"], {})
+        )
 
     def open_comp(self, name: str) -> None:
         self.rows.filter(has_text=name).click()
@@ -223,7 +285,13 @@ def app(site, page, running, tmp_path, monkeypatch):
     address = running(server(site.path, Edits(tmp_path / "edits.db"), 0))
     faults = []
     page.on("pageerror", lambda error: faults.append(f"the script threw: {error}"))
-    page.on("request", lambda sent: sent.url.startswith((address, "data:")) or faults.append(f"the page asked for {sent.url}"))
+    page.on(
+        "request",
+        lambda sent: (
+            sent.url.startswith((address, "data:"))
+            or faults.append(f"the page asked for {sent.url}")
+        ),
+    )
     page.clock.set_fixed_time(NOW)
     page.add_init_script(_COUNT_SAVES)
     opened = App(page, site, address)
