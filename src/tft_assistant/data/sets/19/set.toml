@@ -21,7 +21,7 @@ offensive_components = [
 ]
 
 # No source marks a trait as an origin or a class, so the origins are named here, and every other
-# trait is a class. The split follows tftactics.gg's lists of origins and classes for the set.
+# trait is a class.
 origins = [
     "DA_Alistar19_UniqueTrait",
     "DA_Amumu19_UniqueTrait",

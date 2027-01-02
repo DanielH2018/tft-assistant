@@ -60,7 +60,7 @@ export function augmentButtons(tier, stage) {
       .map(([value, name]) => `<button ${attribute}="${value === null ? "" : value}" class="${value === on ? "on" : ""}">${name}</button>`)
       .join("");
   const tiers = statesTier() ? `<div class="stat-kinds">${row("data-augment-tier", TIER_NAMES, tier, "All tiers")}</div>` : "";
-  const picks = `<div class="stat-kinds" ${tipOf("The pick that offers an augment: the first at stage 2-1, the second at 3-2, the third at 4-2.", "From marks in the game's data whose names are hidden, or from TFT Academy's list, so treat it as likely, not certain.")}>${row("data-augment-stage", STAGE_NAMES, stage, "Any stage")}</div>`;
+  const picks = `<div class="stat-kinds" ${tipOf("The pick that offers an augment: the first at stage 2-1, the second at 3-2, the third at 4-2.", "From marks in the game's data whose names are hidden, or from a published list, so treat it as likely, not certain.")}>${row("data-augment-stage", STAGE_NAMES, stage, "Any stage")}</div>`;
   return `${tiers}${statesStage() ? picks : ""}`;
 }
 
@@ -87,7 +87,7 @@ export function augmentsHtml(comp) {
       : "";
   return `<div class="augment-row">${chips.join("")}${add}${back}${augmentsProblemHtml(comp)}</div>`;
 }
-export const AUGMENTS_INFO = "The augments for this comp. No match records augments, so they come from TFT Academy's guide for the comp, where it has one, until you choose your own.\nThe guide's advice is in the comp's notes.\nThe button opens every augment with its picture: click one to put it on the comp, and again to take it off. An augment's × takes it off too.";
+export const AUGMENTS_INFO = "The augments for this comp. No match records augments, so they come from a published guide for the comp, where there is one, until you choose your own.\nThe guide's advice is in the comp's notes.\nThe button opens every augment with its picture: click one to put it on the comp, and again to take it off. An augment's × takes it off too.";
 
 export function startAugments() {
   el("detail").addEventListener("click", (event) => {

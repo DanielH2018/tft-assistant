@@ -11,11 +11,12 @@ from tft_assistant.boards import Board
 from tft_assistant.static_data import StaticData
 
 _TRAIT_FLOOR = 0.50
-_VERTICAL = 4
+VERTICAL = 4
+"""A tiered trait is a vertical once a usual board has this many of its units."""
 _THREE_STAR_FLOOR = 0.40
 _REROLL_COST = 3
 _LEVELS_ABOVE_COST = 4
-_FAST_LEVEL = 9
+FAST_LEVEL = 9
 _PICK_FLOOR = 0.20
 _PICKS_PER_HOLDER = 3
 _PICKS = 8
@@ -115,14 +116,14 @@ def main_trait(
     """The trait a comp is named for: its largest vertical, or else its carry's largest trait.
 
     Only a trait with more than one tier counts, because a one-tier trait says nothing its unit's
-    name does not. A vertical is a trait with `_VERTICAL` units. Without one, a trait of the main
+    name does not. A vertical is a trait with `VERTICAL` units. Without one, a trait of the main
     carry names the comp better than a larger trait its front line happens to share.
     """
     tiered = [trait for trait in traits if trait.tiers > 1]
     own = set(static.units[carries[0]].traits) if carries else set()
 
     def rank(trait: CompTrait) -> tuple:
-        vertical = trait.units if trait.units >= _VERTICAL else 0
+        vertical = trait.units if trait.units >= VERTICAL else 0
         return (
             -vertical,
             trait.name not in own,
@@ -154,7 +155,7 @@ def tempo(members: Sequence[Board], carry: str | None, static: StaticData) -> Te
     levels past the point at which its comp was built. A comp that usually three-stars a unit of
     cost `_REROLL_COST` or less rerolls for that cost, the main carry's when the carry is one of
     them. Any other comp plays at the level that finds its main carry. A player finds a unit at
-    `_LEVELS_ABOVE_COST` levels above its cost, up to `_FAST_LEVEL`. A comp whose carry is cheap
+    `_LEVELS_ABOVE_COST` levels above its cost, up to `FAST_LEVEL`. A comp whose carry is cheap
     and not three-starred has no such level, and takes the one most of its boards end at.
     """
     levels = Counter(board.level for board in members)
@@ -186,12 +187,10 @@ def tempo(members: Sequence[Board], carry: str | None, static: StaticData) -> Te
         usual_level = levels.most_common(1)[0][0]
         roll_level = min(
             cost + _LEVELS_ABOVE_COST if cost > _REROLL_COST else usual_level,
-            _FAST_LEVEL,
+            FAST_LEVEL,
         )
         style = (
-            f"Fast {_FAST_LEVEL}"
-            if roll_level == _FAST_LEVEL
-            else f"Level {roll_level}"
+            f"Fast {FAST_LEVEL}" if roll_level == FAST_LEVEL else f"Level {roll_level}"
         )
     return Tempo(
         tuple((level, count / len(members)) for level, count in sorted(levels.items())),

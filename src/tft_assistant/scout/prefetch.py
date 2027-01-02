@@ -23,7 +23,7 @@ from typing import TYPE_CHECKING, Any
 
 from tft_assistant.paths import write_whole
 from tft_assistant.riot import RiotClient, RiotError
-from tft_assistant.scout import (
+from tft_assistant.scout.report import (
     CACHE_DIR,
     Identity,
     IdBook,

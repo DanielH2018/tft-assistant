@@ -1,9 +1,16 @@
 from datetime import UTC, datetime
 
-from tft_assistant.competetft import Lobby
+from tft_assistant.scout.stage import Lobby
 from tft_assistant.riot import Rank
-from tft_assistant.scout import Contest, CompPlay, Identity, Profile, Report, Seat
-from tft_assistant.scout_page import render
+from tft_assistant.scout.report import (
+    Contest,
+    CompPlay,
+    Identity,
+    Profile,
+    Report,
+    Seat,
+)
+from tft_assistant.scout.report_page import render
 
 
 def seat(display, riot_id, *, guessed=False, others=()):

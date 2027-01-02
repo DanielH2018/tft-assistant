@@ -112,12 +112,12 @@ uv run python tests/page_speed.py --source http://<serve-host>:8080 --slow   # t
 
 ## Scout a tournament lobby
 
-`tft scout` writes one HTML report on the players of your lobby on a competetft.com stage. It
+`tft scout` writes one HTML report on the players of your lobby on a tournament stage. It
 reads each player's newest ranked games of the set from Riot's API. It names every board after
 the comps of a running `tft serve`, so the report uses the page's comp names.
 
 ```sh
-uv run tft scout https://competetft.com/en-US/tournament/<id>/stage/<id> \
+uv run tft scout <the stage page's address> \
   --me "<your display name>" --riot-id "<your display name>=<name>#<tag>" \
   --source http://<serve-host>:8080 --out scout.html
 ```
@@ -131,7 +131,7 @@ uv run tft scout https://competetft.com/en-US/tournament/<id>/stage/<id> \
 - **Contested comps.** A comp is in a player's pool when it is at least 20% of their games and
   two or more games. The report lists every comp in more than one pool, and every comp in yours.
 - **The site shows display names, not Riot IDs, so the scout guesses.** It first asks
-  tactics.tools' player search, which finds a name without its tag on your own platform. The
+  a statistics site's player search, which finds a name without its tag on your own platform. The
   search matches loosely, and its API is undocumented, so the scout goes on without a failed one.
   When the search finds no ranked account, the scout tries each name, and the name without a
   leading team tag, with common tags. It passes over accounts unranked this set, then keeps the
@@ -160,7 +160,7 @@ To make every later lobby scout quick, run `tft prefetch` on the first stage onc
 are drawn. It reads every player the stage seats into the scout's cache.
 
 ```sh
-uv run tft prefetch https://competetft.com/en-US/tournament/<id>/stage/<id> \
+uv run tft prefetch <the stage page's address> \
   --me "<your display name>" --riot-id "<your display name>=<name>#<tag>"
 ```
 

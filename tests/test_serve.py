@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 import httpx
 import pytest
 
-from tft_assistant import build
+from tft_assistant import web_page
 from tft_assistant.edits import Edits
 from tft_assistant.serve import dev_server, server
 
@@ -47,7 +47,7 @@ def test_a_browser_keeps_an_icon_for_good_and_asks_again_for_the_page(site, tmp_
 
 
 def test_a_browser_that_reads_brotli_gets_the_builds_copy_of_the_page(site, tmp_path):
-    page = build.build_site([], tmp_path / "site")
+    page = web_page.build_site([], tmp_path / "site")
 
     def answer(coding):
         reply = httpx.get(site, headers={"Accept-Encoding": coding})
@@ -269,14 +269,14 @@ def web(tmp_path, monkeypatch):
     )
     (tmp_path / "web" / "style.css").write_text("body {}")
     (tmp_path / "web" / "js" / "app.js").write_text("draw(1);")
-    monkeypatch.setattr(build, "WEB_DIR", tmp_path / "web")
+    monkeypatch.setattr(web_page, "WEB_DIR", tmp_path / "web")
     return tmp_path / "web"
 
 
 @pytest.fixture
 def dev(tmp_path, web, running):
     """The address of a dev server over a source server, whose site was built from one snapshot."""
-    build.build_site(
+    web_page.build_site(
         [{"label": "Patch 19.1", "note": "</script> stays in the data"}],
         tmp_path / "site",
     )

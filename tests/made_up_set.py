@@ -23,9 +23,9 @@ from pathlib import Path
 from typing import Any
 
 from tft_assistant import explorer
-from tft_assistant.academy import Guide
+from tft_assistant.comp_guides import Guide
 from tft_assistant.boards import Board, BoardUnit, RiotTrait
-from tft_assistant.build import build_site
+from tft_assistant.web_page import build_site
 from tft_assistant.comp_ids import CompIds
 from tft_assistant.comps import find_comps
 from tft_assistant.icons import mirror
@@ -368,11 +368,10 @@ TABLES = [
         ],
     },
 ]
-"""TFT Academy's tables, as a build reads them."""
+"""The guide site's tables, as a build reads them."""
 
 GUIDE = Guide(
     "Ember",
-    "ember",
     "S",
     "Cinder",
     frozenset(("Cinder", "Nix (Ember)", "Flint", "Coal", "Pip", "Moss")),

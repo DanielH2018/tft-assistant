@@ -1,4 +1,4 @@
-// The Tables tab: the set's augments, and the odds and rewards the build read from TFT Academy.
+// The Tables tab: the set's augments, and the odds and rewards the build read from the guide site.
 
 import { renderAugments } from "js/augments-tab.js";
 import { TIER_NAMES } from "js/augments.js";

@@ -1,6 +1,6 @@
-"""The lobbies of a competetft.com stage, read from the data its server embeds in the page.
+"""The lobbies of a tournament stage, read from the data its server embeds in the page.
 
-The page is rendered by Next.js, which ships the data it rendered from as a stream of
+The tournament site renders the page with Next.js, which ships the data behind it as a stream of
 `self.__next_f.push([1, "<text>"])` calls. Each heat of the stage is one JSON object in that
 stream, holding its lobbies in station order. A lobby names its players by their display name
 on the site, which is not their Riot ID.

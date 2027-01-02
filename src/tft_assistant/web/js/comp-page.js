@@ -222,7 +222,7 @@ function detailHtml(comp) {
     ${section("Positioning", `<div>${boardHtml(comp)}</div>`)}
     ${section("Early boards", `<div class="early-boards">${earlyBoardsHtml(comp)}</div>`, { info: EARLY_INFO })}
     ${compBoardsHtml(comp) ? section("Saved boards", `<div class="saved-cards">${compBoardsHtml(comp)}</div>`, { info: "Boards saved from the planner for this comp.\nClick one to open it in the planner." }) : ""}
-    ${section("Notes", planHtml(comp), { info: "The first lines are the advice of TFT Academy's guide for the comp, where it has one: its tips, a line for each stage, and the kinds of augment to take first.\nThe lines after them come from the data. The comp's full boards say which components to take, when to roll and the levels they end at. The cheaper units that can hold its carry's items come from every board, not only this comp's.\nWhen the page can save, type a line and press Enter to add it, and use a line's buttons to reword or remove it. A derived line you leave alone keeps following the data." })}
+    ${section("Notes", planHtml(comp), { info: "The first lines are the advice of a published guide for the comp, where there is one: its tips, a line for each stage, and the kinds of augment to take first.\nThe lines after them come from the data. The comp's full boards say which components to take, when to roll and the levels they end at. The cheaper units that can hold its carry's items come from every board, not only this comp's.\nWhen the page can save, type a line and press Enter to add it, and use a line's buttons to reword or remove it. A derived line you leave alone keeps following the data." })}
     </div>`;
 }
 

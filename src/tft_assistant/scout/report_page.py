@@ -4,7 +4,14 @@ from __future__ import annotations
 
 from html import escape
 
-from tft_assistant.scout import POOL_SHARE, Contest, Profile, Report, Seat, rank_text
+from tft_assistant.scout.report import (
+    POOL_SHARE,
+    Contest,
+    Profile,
+    Report,
+    Seat,
+    rank_text,
+)
 
 _STYLE = """
 :root { --bg:#f7f7f5; --card:#fff; --ink:#1d1d1f; --muted:#6b6b70; --line:#e2e2e0; --accent:#2f6fde;

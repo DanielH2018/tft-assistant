@@ -22,7 +22,7 @@ from itertools import combinations
 import numpy as np
 from sklearn.cluster import HDBSCAN
 
-from tft_assistant.boards import Board
+from tft_assistant.boards import Board, results
 from tft_assistant.comp_detail import (
     CompTrait,
     ItemPick,
@@ -314,9 +314,7 @@ def _flex(
             package = FlexPackage(
                 tuple(sorted(units, key=lambda unit: (-static.units[unit].cost, unit))),
                 len(holding) / len(members),
-                float(np.mean(placements)),
-                sum(1 for placement in placements if placement <= 4) / len(holding),
-                placements.count(1) / len(holding),
+                *results(placements),
             )
             found.append((package, holding))
     found.sort(key=lambda entry: (-entry[0].share, entry[0].units))
@@ -399,10 +397,7 @@ def _subcomps(
         Subcomp(
             tuple(sorted(units, key=lambda unit: (-static.units[unit].cost, unit))),
             len(holding[units]) / len(members),
-            float(np.mean(holding[units])),
-            sum(1 for placement in holding[units] if placement <= 4)
-            / len(holding[units]),
-            holding[units].count(1) / len(holding[units]),
+            *results(holding[units]),
         )
         for units in common[:_SUBCOMPS_SHOWN]
     )
@@ -436,7 +431,6 @@ def _comp(
     identity = _identity(members, core_share, static)
     core, carries = identity.core, identity.carries
     every = [*members, *short]
-    placements = [board.placement for board in every]
     picks = item_priority(members, static)
     pace = tempo(members, carries[0] if carries else None, static)
     return Comp(
@@ -446,9 +440,7 @@ def _comp(
         identity.carry_trait,
         len(every),
         len(every) / total,
-        float(np.mean(placements)),
-        sum(1 for placement in placements if placement <= 4) / len(every),
-        placements.count(1) / len(every),
+        *results([board.placement for board in every]),
         len(members),
         float(np.mean([board.placement for board in members])),
         _flex(members, set(core), static),

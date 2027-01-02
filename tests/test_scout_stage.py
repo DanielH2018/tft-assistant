@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from tft_assistant.competetft import Lobby, lobbies, lobby_of
+from tft_assistant.scout.stage import Lobby, lobbies, lobby_of
 
 
 def heat(name, *lobby_players):

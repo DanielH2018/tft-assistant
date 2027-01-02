@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from tft_assistant.comp_detail import CARRY
+from tft_assistant.comp_detail import CARRY, FAST_LEVEL, VERTICAL
 
 if TYPE_CHECKING:
     from tft_assistant.comps import Comp
@@ -27,17 +27,13 @@ ITEMS = "items"
 TRAIT = "trait:"
 """Before a trait's id: the comp fields that trait as a vertical."""
 
-_FAST_LEVEL = 9
-_VERTICAL = 4
-"""A tiered trait is a vertical once a usual board has this many of its units."""
-
 
 def categories_of(comp: Comp) -> tuple[str, ...]:
     """The comp's categories: the tempo it plays, whether it leans on an item, and its verticals."""
     found = []
     if comp.tempo.three_stars:
         found.append(REROLL)
-    elif comp.tempo.roll_level >= _FAST_LEVEL:
+    elif comp.tempo.roll_level >= FAST_LEVEL:
         found.append(FAST_9)
     if any(
         note.critical
@@ -49,6 +45,6 @@ def categories_of(comp: Comp) -> tuple[str, ...]:
     found += [
         f"{TRAIT}{trait.name}"
         for trait in comp.traits
-        if trait.tiers > 1 and trait.units >= _VERTICAL
+        if trait.tiers > 1 and trait.units >= VERTICAL
     ]
     return tuple(found)

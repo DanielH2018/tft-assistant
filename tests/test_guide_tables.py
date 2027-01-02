@@ -1,6 +1,6 @@
 import httpx
 
-from tft_assistant.academy_tables import URL, parse, tables
+from tft_assistant.guide_tables import URL, parse, tables
 
 INDEX = """<nav aria-label="Tables">
 <p>Game systems</p><ul><li><a href="/tools/tables/shop-odds"><span>Shop Odds</span></a></li><li><a href="/tools/tables/orbs">Orbs</a></li></ul>
