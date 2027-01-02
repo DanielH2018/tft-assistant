@@ -7,6 +7,7 @@ import { nameHtml, nameStateHtml } from "js/comp-name.js";
 import { EARLY_INFO, earlyBoardsHtml } from "js/early-boards.js";
 import { nameOf } from "js/edits.js";
 import { delta, placementGap, trendCell, trendLine, windowText } from "js/figures.js";
+import { openGameView } from "js/game-view.js";
 import { showTip } from "js/hover.js";
 import { el, esc, pct, redraw, tipOf } from "js/html.js";
 import { fitWidth, MAXIMIZE } from "js/layout.js";
@@ -90,7 +91,8 @@ export function renderDetail() {
   shownComp = shown;
 }
 
-function detailHtml(comp) {
+// A comp's flex units, in the slots they take. Each package carries the key that picks it.
+export function flexHtml(comp) {
   const threeStar = (id) => comp.three_stars.includes(id);
   const picked = pickedFlex(comp);
   const full = fullBoards(comp);
@@ -108,7 +110,12 @@ function detailHtml(comp) {
         return joint + packageHtml(p, `${slot}.${option}`);
       })
       .join("");
-  const packages = comp.flex.map((options, slot) => `<div class="slot ${options.length > 1 ? "shared" : ""}">${slotHtml(options, slot)}</div>`).join("");
+  return comp.flex.map((options, slot) => `<div class="slot ${options.length > 1 ? "shared" : ""}">${slotHtml(options, slot)}</div>`).join("");
+}
+
+function detailHtml(comp) {
+  const threeStar = (id) => comp.three_stars.includes(id);
+  const full = fullBoards(comp);
   const team = teamUnits(comp);
   const teamNote = team.length > TEAM_PLACES ? `the first ${TEAM_PLACES} of ${team.length} units` : `${team.length} units`;
   const sharedSlots = comp.flex.some((options) => options.length > 1);
@@ -173,12 +180,13 @@ function detailHtml(comp) {
   return `<div id="sheet">
     <header><div class="title">${MAXIMIZE}<h1>${tierMark(comp)}${nameHtml(comp)}</h1>${nameStateHtml(comp)}
       ${hasTeamCodes() ? `<button id="copy-team" ${tipOf(teamCode(comp), `${teamNote}: the core and the picked flex units`)}>Copy team code</button>` : ""}
+      <button id="open-game" ${tipOf("Open this comp at a glance in a window of its own, for a second screen beside the game.", "It reads the live patch, and nothing from your game.")}>Game view</button>
       <button id="open-planner" ${tipOf("Put this board on the planner: the core and the picked flex units, where they stand here.", "It replaces the planner's working board.")}>Open in planner</button></div>
       <p class="facts"><b>${esc(comp.style)}</b> · avg <b>${comp.avg_placement.toFixed(2)}</b>${comp.avg_adjusted == null ? "" : ` <span ${tipOf("Its average placement among boards that ended at the same levels.")}>(level-adjusted <b>${comp.avg_adjusted.toFixed(2)}</b>)</span>`} · top 4 <b>${pct(comp.top4)}</b> · win <b>${pct(comp.win_rate)}</b> · play <b>${(comp.share * 100).toFixed(1)}%</b> · ${comp.boards.toLocaleString()} boards${comp.trend ? ` · <span>last ${windowText(snap().recent_days)} ${trendCell(comp)} ${trendLine(comp.trend)}</span>` : ""}${boardsNote}</p>${categoriesHtml(comp)}</header>
     <div class="flow">
       ${section("Core", `<div class="row">${comp.core.map((id) => unitTile(id, "l", { threeStar: threeStar(id) })).join("")}</div>`)}
       ${section("Traits", `<div class="row">${traits}</div>`, { width: "wraps" })}
-      ${section("Flex", `<div class="row">${packages || `<span class="note">no regular flex units</span>`}</div>`, {
+      ${section("Flex", `<div class="row">${flexHtml(comp) || `<span class="note">no regular flex units</span>`}</div>`, {
         info: `Units the comp's boards add to its core, with the share of full boards that hold each and how those boards place, in green where they place better than all the comp's full boards. Click one to put it in the team code, or to take it out.${
           sharedSlots ? "\nUnits in one outline take one slot: a board rarely holds both. An arrow points to the costlier unit, which the cheaper one is played until." : ""
         }`,
@@ -232,6 +240,8 @@ export function startCompPage() {
       openInPlanner(comp, [plans.dataset.item]);
     } else if (event.target.closest("#open-planner")) {
       openInPlanner(comp);
+    } else if (event.target.closest("#open-game")) {
+      openGameView();
     } else if (event.target.closest("#copy-team")) {
       copyFrom(el("copy-team"), teamCode(comp));
     }

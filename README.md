@@ -11,6 +11,9 @@ self-contained page:
 - **Tables** has the augments, the shop odds and the other numbers a game asks for.
 - **Explorer** filters every stored board by units, items, traits and level.
 
+A comp's **Game view** button opens that comp at a glance in a window of its own, for a second screen
+beside the game.
+
 [docs/design.md](docs/design.md) says how each part works and what Riot's data allows.
 
 ## Run it

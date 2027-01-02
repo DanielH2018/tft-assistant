@@ -13,6 +13,7 @@ reader write the rest. This page says how it works, why, and what Riot's data al
 - [The reader's own changes](#the-readers-own-changes)
 - [The planner](#the-planner)
 - [The Explorer](#the-explorer)
+- [The game view](#the-game-view)
 - [How the page behaves](#how-the-page-behaves)
 - [Ideas not built](#ideas-not-built)
 
@@ -318,6 +319,23 @@ that pass.
 - **Small samples are hidden** under a minimum the reader can change. When fewer boards pass than
   that, every row shows, under a warning.
 - **The address holds the filters,** so a reload, a bookmark and the back button work.
+
+## The game view
+
+The game view shows one comp in a window of its own, beside a running game: the team with its items,
+the components to take first, the flex units, the positions, the boards by level and the plan. It has no
+tabs, and at its usual size nothing scrolls.
+
+- **It follows nothing in the game.** Riot accepts a recommendation that was chosen before the game and
+  stays on screen. It refuses an app that makes suggestions from the player's current game state, and
+  one that tracks opponents ([TFT policy](https://developer.riotgames.com/docs/tft)). So the reader
+  clicks the level and the stage, and nothing moves by itself.
+- **It offers no way to enter a live board.** Riot's words do not settle whether that counts as the game
+  state, so the planner and the Explorer stay out of it.
+- **The address names the comp,** so the window survives a reload. The browser keeps one such window, and
+  the button on another comp's page changes what it shows.
+- **A narrow window shows one level and one stage at a time.** A phone opens it in the page's place.
+- **A note that opens on a stage,** such as `Stage 3: roll to 30 gold`, stands under that stage.
 
 ## How the page behaves
 
